@@ -4,16 +4,24 @@ import { useAppStore } from "../../store/useAppStore";
 import { NitiBotModal } from "./NitiBotModal";
 import { NotificationDrawer } from "./NotificationDrawer";
 import { WriteReviewModal } from "./WriteReviewModal";
-import { ConceptDetailModal } from "./ConceptDetailModal";
+import { ConceptDetailModal, ConceptDetailData } from "./ConceptDetailModal";
 import { CompetitorBenchmarkModal } from "./CompetitorBenchmarkModal";
 import { OrderSheetModal } from "./OrderSheetModal";
-import { getDemoPortfolio } from "../portfolio/demoPortfolioData";
+import { getDemoPortfolio, PortfolioData } from "../portfolio/demoPortfolioData";
 
 const PortfolioReportCard = React.lazy(() =>
   import("./PortfolioReportCard").then((mod) => ({
     default: mod.PortfolioReportCard,
   }))
 );
+
+interface ModalPayloadShape {
+  targetType?: "stock" | "basket" | "portfolio" | "strategy" | "platform";
+  targetId?: string;
+  onSuccess?: () => void;
+  concept?: ConceptDetailData | null;
+  portfolio?: PortfolioData | null;
+}
 
 export const ModalRoot: React.FC = () => {
   const {
@@ -38,8 +46,12 @@ export const ModalRoot: React.FC = () => {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [activeModal, closeModal]);
 
+  const payload = (modalPayload ?? null) as ModalPayloadShape | null;
+  const typedPortfolios = portfolios as PortfolioData[];
+  const typedActivePortfolio = (activePortfolio ?? null) as PortfolioData | null;
   const currentPortfolio =
-    activePortfolio || (portfolios.length > 0 ? portfolios[0] : getDemoPortfolio());
+    typedActivePortfolio ||
+    (typedPortfolios.length > 0 ? typedPortfolios[0] : getDemoPortfolio());
 
   return (
     <>
@@ -59,8 +71,8 @@ export const ModalRoot: React.FC = () => {
       <WriteReviewModal
         isOpen={activeModal === "review"}
         onClose={closeModal}
-        targetType={modalPayload?.targetType}
-        targetId={modalPayload?.targetId}
+        targetType={payload?.targetType}
+        targetId={payload?.targetId}
         onSuccess={modalPayload?.onSuccess}
       />
 
@@ -68,7 +80,7 @@ export const ModalRoot: React.FC = () => {
       <ConceptDetailModal
         isOpen={activeModal === "concept"}
         onClose={closeModal}
-        concept={modalPayload?.concept}
+        concept={payload?.concept}
       />
 
       {/* 5. Competitor Benchmark Modal */}
@@ -82,7 +94,7 @@ export const ModalRoot: React.FC = () => {
       <OrderSheetModal
         isOpen={activeModal === "orderSheet"}
         onClose={closeModal}
-        portfolio={modalPayload?.portfolio || currentPortfolio}
+        portfolio={payload?.portfolio || currentPortfolio}
       />
 
       {/* 7. Portfolio Audit Report Card */}
@@ -90,21 +102,24 @@ export const ModalRoot: React.FC = () => {
         <PortfolioReportCard
           isOpen={activeModal === "reportCard"}
           onClose={closeModal}
-          portfolio={modalPayload?.portfolio || currentPortfolio}
+          portfolio={payload?.portfolio || currentPortfolio}
         />
       </React.Suspense>
 
-      {/* 8. Floating NitiBot FAB button (Persistent on desktop & mobile above bottom nav) */}
-      <div className="fixed bottom-24 right-4 sm:right-6 z-40">
+      {/* 8. Floating NitiBot FAB button (Mobile only: desktop uses sidebar launcher) */}
+      <div className="md:hidden fixed bottom-24 right-4 z-40">
         <button
           type="button"
           onClick={() => openModal("nitibot")}
           aria-label="Ask NitiBot AI"
           title="Ask NitiBot AI"
-          className="group relative flex items-center justify-center w-12 h-12 rounded-xl bg-slate-900 text-white dark:bg-teal-600 shadow-md hover:scale-105 active:scale-95 transition-transform duration-150 border border-slate-700 dark:border-teal-500 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+          className="group relative flex items-center justify-center w-12 h-12 rounded-card bg-accent text-accent-ink border border-accent-hover/30 shadow-card hover:bg-accent-hover motion-safe:hover:scale-105 active:scale-95 motion-safe:transition-transform motion-reduce:transition-none duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
         >
-          <Bot className="w-5 h-5 transition-transform group-hover:rotate-6" />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[var(--bg-primary)]" />
+          <Bot
+            className="w-5 h-5 motion-safe:transition-transform motion-reduce:transition-none motion-safe:group-hover:rotate-6"
+            aria-hidden="true"
+          />
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-profit border-2 border-paper" />
         </button>
       </div>
     </>

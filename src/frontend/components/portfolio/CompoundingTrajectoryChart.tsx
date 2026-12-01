@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef } from "react";
+import React, { useMemo, useEffect, useRef, useState } from "react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -9,6 +9,8 @@ import {
   Tooltip,
   Legend,
   Filler,
+  type TooltipItem,
+  type ChartOptions,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
 import { TrendingUp } from "lucide-react";
@@ -31,17 +33,86 @@ ChartJS.register(
 interface CompoundingTrajectoryChartProps {
   trajectory: CompoundingTrajectoryData;
   isDemo?: boolean;
+  className?: string;
+}
+
+function readCssToken(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  const val = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  return val || fallback;
+}
+
+function resolveTrajectoryPalette(isDark: boolean) {
+  const accent = readCssToken(
+    "--color-accent",
+    isDark ? "oklch(66% 0.165 256)" : "oklch(52% 0.19 258)"
+  );
+  const profit = readCssToken(
+    "--color-profit",
+    isDark ? "oklch(70% 0.145 156)" : "oklch(49% 0.145 156)"
+  );
+  const loss = readCssToken(
+    "--color-loss",
+    isDark ? "oklch(68% 0.175 22)" : "oklch(53% 0.195 22)"
+  );
+  const warning = readCssToken(
+    "--color-warning",
+    isDark ? "oklch(76% 0.145 72)" : "oklch(58% 0.155 68)"
+  );
+  const muted = readCssToken(
+    "--color-muted",
+    isDark ? "oklch(68% 0.015 254)" : "oklch(49% 0.018 258)"
+  );
+  const ink = readCssToken(
+    "--color-ink",
+    isDark ? "oklch(94.5% 0.008 250)" : "oklch(21% 0.028 262)"
+  );
+  const ink2 = readCssToken(
+    "--color-ink-2",
+    isDark ? "oklch(82% 0.012 252)" : "oklch(36% 0.022 260)"
+  );
+  const cardBg = readCssToken(
+    "--bg-card",
+    isDark ? "oklch(18.5% 0.016 256)" : "oklch(99.5% 0.003 250)"
+  );
+  const rule = readCssToken(
+    "--color-rule",
+    isDark ? "oklch(29% 0.016 256)" : "oklch(89.5% 0.009 252)"
+  );
+
+  return {
+    accent,
+    accentFill: isDark ? "oklch(66% 0.165 256 / 0.14)" : "oklch(52% 0.19 258 / 0.12)",
+    profit,
+    profitFill: isDark ? "oklch(70% 0.145 156 / 0.10)" : "oklch(49% 0.145 156 / 0.08)",
+    loss,
+    lossFill: isDark ? "oklch(68% 0.175 22 / 0.08)" : "oklch(53% 0.195 22 / 0.06)",
+    warning,
+    muted,
+    ink,
+    ink2,
+    cardBg,
+    rule,
+    gridLine: isDark ? "oklch(29% 0.016 256 / 0.45)" : "oklch(89.5% 0.009 252 / 0.7)",
+  };
 }
 
 export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProps> = ({
   trajectory,
+  className = "",
 }) => {
-  const chartRef = useRef<any>(null);
+  const chartRef = useRef<ChartJS<"line"> | null>(null);
   const { theme } = useTheme();
   const isDark = theme === "dark";
+  const [palette, setPalette] = useState(() => resolveTrajectoryPalette(isDark));
 
   useEffect(() => {
-    // Explicit cleanup on unmount
+    setPalette(resolveTrajectoryPalette(isDark));
+  }, [isDark]);
+
+  useEffect(() => {
     return () => {
       if (chartRef.current) {
         try {
@@ -69,8 +140,8 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         {
           label: "GBM 90th Percentile (Optimistic)",
           data: q90,
-          borderColor: "rgba(16, 185, 129, 0.8)", // Emerald
-          backgroundColor: "rgba(16, 185, 129, 0.08)",
+          borderColor: palette.profit,
+          backgroundColor: palette.profitFill,
           fill: "+1",
           borderWidth: 2,
           pointRadius: 2,
@@ -79,8 +150,8 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         {
           label: "GBM 50th Median (Base Case)",
           data: q50,
-          borderColor: "rgba(139, 92, 246, 1)", // Electric Violet
-          backgroundColor: "rgba(139, 92, 246, 0.15)",
+          borderColor: palette.accent,
+          backgroundColor: palette.accentFill,
           borderWidth: 3,
           pointRadius: 3,
           tension: 0.3,
@@ -88,8 +159,8 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         {
           label: "GBM 10th Percentile (Pessimistic)",
           data: q10,
-          borderColor: "rgba(244, 63, 94, 0.7)", // Rose
-          backgroundColor: "rgba(244, 63, 94, 0.05)",
+          borderColor: palette.loss,
+          backgroundColor: palette.lossFill,
           borderWidth: 1.5,
           pointRadius: 2,
           borderDash: [3, 3],
@@ -98,7 +169,7 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         {
           label: "7% Bank FD Hurdle",
           data: fd,
-          borderColor: "rgba(245, 158, 11, 0.85)", // Amber
+          borderColor: palette.warning,
           backgroundColor: "transparent",
           borderWidth: 2,
           pointRadius: 2,
@@ -107,43 +178,43 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         },
       ],
     };
-  }, [labels, trajectory]);
+  }, [labels, trajectory, palette]);
 
-  const options = useMemo(() => {
+  const options: ChartOptions<"line"> = useMemo(() => {
     return {
       responsive: true,
       maintainAspectRatio: false,
       interaction: {
-        mode: "index" as const,
+        mode: "index",
         intersect: false,
       },
       plugins: {
         legend: {
           display: true,
-          position: "top" as const,
+          position: "top",
           labels: {
             boxWidth: 10,
             boxHeight: 10,
-            color: isDark ? "#94A3B8" : "#475569",
+            color: palette.muted,
             font: {
               size: 10,
-              family: "Inter, sans-serif",
+              family: "IBM Plex Sans, system-ui, sans-serif",
               weight: 500,
             },
           },
         },
         tooltip: {
-          backgroundColor: isDark ? "rgba(15, 23, 42, 0.95)" : "rgba(255, 255, 255, 0.95)",
-          titleColor: isDark ? "#F8FAFC" : "#0F172A",
-          bodyColor: isDark ? "#CBD5E1" : "#334155",
-          borderColor: "rgba(139, 92, 246, 0.3)",
+          backgroundColor: palette.cardBg,
+          titleColor: palette.ink,
+          bodyColor: palette.ink2,
+          borderColor: palette.rule,
           borderWidth: 1,
           padding: 10,
-          titleFont: { size: 11, weight: "bold" as const },
+          titleFont: { size: 11, weight: "bold" },
           bodyFont: { size: 10 },
           callbacks: {
-            label: (context: any) => {
-              const val = context.parsed.y || 0;
+            label: (context: TooltipItem<"line">) => {
+              const val = context.parsed.y ?? 0;
               return ` ${context.dataset.label}: ₹${val.toLocaleString("en-IN")}`;
             },
           },
@@ -152,21 +223,22 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
       scales: {
         x: {
           grid: {
-            color: isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(124, 58, 237, 0.08)",
+            color: palette.gridLine,
           },
           ticks: {
-            color: isDark ? "#94A3B8" : "#64748B",
+            color: palette.muted,
             font: { size: 10 },
           },
         },
         y: {
           grid: {
-            color: isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(124, 58, 237, 0.08)",
+            color: palette.gridLine,
           },
           ticks: {
-            color: isDark ? "#94A3B8" : "#64748B",
+            color: palette.muted,
             font: { size: 10 },
-            callback: (val: any) => {
+            callback: (tickValue: string | number) => {
+              const val = typeof tickValue === "number" ? tickValue : Number(tickValue);
               if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
               if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
               if (val >= 1000) return `₹${(val / 1000).toFixed(0)}k`;
@@ -176,7 +248,7 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         },
       },
     };
-  }, [isDark]);
+  }, [palette]);
 
   const tenYearMedian =
     trajectory.yearly_trajectories[trajectory.yearly_trajectories.length - 1]
@@ -187,24 +259,29 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
   const alphaVal = tenYearMedian - tenYearFd;
 
   return (
-    <GlassCard className="p-5 space-y-4">
-      <div className="flex items-start justify-between">
+    <GlassCard className={`p-5 flex flex-col justify-between gap-4 ${className}`}>
+      <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-accent" />
-            <h3 className="text-xs font-semibold text-[var(--text-main)]">
+            <TrendingUp className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+            <h3 className="text-sm font-display font-semibold text-ink">
               10-year compounding wealth trajectory
             </h3>
           </div>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+          <p className="text-xs text-ink-muted mt-0.5">
             Geometric Brownian Motion (GBM) simulation vs 7% Bank FD Hurdle
           </p>
         </div>
 
-        <div className="text-right">
-          <span className="text-[10px] text-[var(--text-muted)] block">10Y Alpha vs FD</span>
-          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-            +{formatRupees(alphaVal)}
+        <div className="text-right shrink-0">
+          <span className="text-xs text-ink-muted block">10Y Alpha vs FD</span>
+          <span
+            className={`text-sm font-semibold font-mono num ${
+              alphaVal >= 0 ? "text-profit" : "text-loss"
+            }`}
+          >
+            {alphaVal >= 0 ? "+" : "-"}
+            {formatRupees(Math.abs(alphaVal))}
           </span>
         </div>
       </div>
@@ -214,24 +291,24 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         <Line ref={chartRef} data={chartData} options={options} />
       </div>
 
-      {/* Milestone / Legend Footer */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
-        <div className="p-2 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)]">
-          <span className="text-[10px] text-[var(--text-muted)] block">10Y Base Case (Q50)</span>
-          <span className="font-bold text-accent">
+      {/* Milestone / Legend Footer (borderless surface wells inside GlassCard) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-rule text-xs">
+        <div className="p-2.5 rounded-input bg-paper-2">
+          <span className="text-[11px] text-ink-muted block">10Y Base Case (Q50)</span>
+          <span className="font-semibold text-accent font-mono num">
             ₹{tenYearMedian.toLocaleString("en-IN")}
           </span>
         </div>
-        <div className="p-2 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)]">
-          <span className="text-[10px] text-[var(--text-muted)] block">10Y 7% Bank FD</span>
-          <span className="font-bold text-amber-600 dark:text-amber-300">
+        <div className="p-2.5 rounded-input bg-paper-2">
+          <span className="text-[11px] text-ink-muted block">10Y 7% Bank FD</span>
+          <span className="font-semibold text-warning font-mono num">
             ₹{tenYearFd.toLocaleString("en-IN")}
           </span>
         </div>
-        <div className="col-span-2 sm:col-span-1 p-2 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)]">
-          <span className="text-[10px] text-[var(--text-muted)] block">Monte Carlo Cones</span>
-          <span className="font-bold text-emerald-600 dark:text-emerald-300 text-[11px]">
-            Q10 Pessimistic - Q90 Optimistic
+        <div className="col-span-2 sm:col-span-1 p-2.5 rounded-input bg-paper-2">
+          <span className="text-[11px] text-ink-muted block">Monte Carlo Cones</span>
+          <span className="font-semibold text-profit text-[11px]">
+            Q10 Pessimistic to Q90 Optimistic
           </span>
         </div>
       </div>

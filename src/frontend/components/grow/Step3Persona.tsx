@@ -27,7 +27,7 @@ interface PersonaCardDef {
   icon: React.ComponentType<{ className?: string }>;
   tolerance: string;
   guardrail: string;
-  colorClass: string;
+  iconToneClass: string;
 }
 
 const PERSONAS: PersonaCardDef[] = [
@@ -38,7 +38,7 @@ const PERSONAS: PersonaCardDef[] = [
     tolerance:
       "Capital preservation first. Allocates heavily to G-Secs, Debt ETFs, and low-beta equities.",
     guardrail: "< 6% Max Drawdown",
-    colorClass: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+    iconToneClass: "text-profit bg-profit-dim",
   },
   {
     id: "Balanced",
@@ -47,7 +47,7 @@ const PERSONAS: PersonaCardDef[] = [
     tolerance:
       "Disciplined regime adaptation seeking solid risk-adjusted returns with balanced equity weights.",
     guardrail: "8–12% Max Drawdown",
-    colorClass: "text-violet-400 bg-violet-500/10 border-violet-500/30",
+    iconToneClass: "text-accent bg-accent-dim",
   },
   {
     id: "Aggressive",
@@ -56,7 +56,7 @@ const PERSONAS: PersonaCardDef[] = [
     tolerance:
       "Maximum upside compounding. High tolerance for cyclical volatility and aggressive factor tilts.",
     guardrail: "15–20% Max Drawdown",
-    colorClass: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    iconToneClass: "text-warning bg-warning-subtle",
   },
   {
     id: "ESG-Conscious",
@@ -65,7 +65,7 @@ const PERSONAS: PersonaCardDef[] = [
     tolerance:
       "Sustainable factor investing filtering strictly for top-tier ESG scores and clean governance.",
     guardrail: "10–14% Max Drawdown",
-    colorClass: "text-teal-400 bg-teal-500/10 border-teal-500/30",
+    iconToneClass: "text-profit bg-profit-dim",
   },
 ];
 
@@ -78,20 +78,20 @@ export const Step3Persona: React.FC<Step3PersonaProps> = ({
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <span className="text-xs font-medium text-teal-600 dark:text-teal-400">
-          Step 3 of 4
+        <span className="text-xs font-display font-medium text-accent">
+          Step 3 of 3
         </span>
-        <h2 className="text-2xl font-bold text-[var(--text-main)] tracking-tight">
+        <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
           Select your risk tolerance
         </h2>
-        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+        <p className="font-body text-xs sm:text-sm text-ink-muted">
           Dictates asset allocation bounds and maximum tolerable drawdown thresholds.
         </p>
       </div>
 
       {/* Advisory notice */}
-      <div className="flex items-center gap-2 p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-200">
-        <Info className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+      <div className="flex items-center gap-2 p-3 rounded-input bg-accent-dim border border-accent/20 text-xs font-body text-ink-2">
+        <Info className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
         <span>Pre-selected from your onboarding preferences. Feel free to adjust anytime.</span>
       </div>
 
@@ -104,29 +104,29 @@ export const Step3Persona: React.FC<Step3PersonaProps> = ({
             <motion.button
               key={p.id}
               type="button"
-              whileTap={{ scale: 0.98 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => onPersonaChange(p.id)}
               aria-label={`${p.name} - ${p.guardrail}`}
-              className={`w-full p-4 rounded-xl border text-left flex items-start justify-between gap-3.5 transition-colors duration-150 cursor-pointer focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none ${
+              className={`w-full p-4 rounded-card border text-left flex items-start justify-between gap-3.5 transition-colors duration-150 cursor-pointer focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-paper-2 disabled:opacity-50 disabled:cursor-not-allowed ${
                 isSelected
-                  ? "bg-teal-50 dark:bg-teal-950/40 border-teal-500 shadow-sm text-[var(--text-main)]"
-                  : "bg-[var(--bg-card)] hover:border-slate-300 dark:hover:border-slate-700 border-[var(--border-subtle)] text-[var(--text-main)]"
+                  ? "bg-accent-dim border-accent shadow-card text-ink"
+                  : "bg-[var(--bg-card)] hover:border-rule-strong border-rule text-ink"
               }`}
             >
               <div className="flex items-start gap-3.5">
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${p.colorClass}`}
+                  className={`w-10 h-10 rounded-input flex items-center justify-center shrink-0 ${p.iconToneClass}`}
                 >
-                  <IconComp className="w-5 h-5" />
+                  <IconComp className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-base text-[var(--text-main)]">{p.name}</span>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display font-bold text-base text-ink">{p.name}</span>
+                    <span className="text-xs font-display font-medium px-2.5 py-0.5 rounded-full bg-paper-2 text-ink-2">
                       {p.guardrail}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-sm">
+                  <p className="font-body text-xs text-ink-muted leading-relaxed max-w-md">
                     {p.tolerance}
                   </p>
                 </div>
@@ -136,11 +136,11 @@ export const Step3Persona: React.FC<Step3PersonaProps> = ({
               <div
                 className={`w-5 h-5 mt-1 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                   isSelected
-                    ? "border-violet-400 bg-violet-600 text-white"
-                    : "border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800"
+                    ? "border-accent bg-accent text-accent-ink"
+                    : "border-rule-strong bg-paper-2"
                 }`}
               >
-                {isSelected && <Check className="w-3 h-3 text-white" />}
+                {isSelected && <Check className="w-3 h-3 text-current" aria-hidden="true" />}
               </div>
             </motion.button>
           );

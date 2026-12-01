@@ -1,9 +1,9 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 export interface ProgressBarProps {
   totalSteps: number;
-  currentStep: number; // 1-indexed (e.g. 1 to totalSteps)
+  currentStep: number;
   className?: string;
   onStepClick?: (step: number) => void;
 }
@@ -14,6 +14,8 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   className = "",
   onStepClick,
 }) => {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <div
       role="progressbar"
@@ -35,21 +37,19 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
             disabled={!onStepClick}
             onClick={() => onStepClick?.(stepNum)}
             aria-label={`Step ${stepNum} of ${totalSteps}`}
-            className={`relative flex-1 h-1.5 rounded-full overflow-hidden transition-colors duration-200 ${
+            className={`relative flex-1 h-1.5 rounded-full overflow-hidden transition-colors duration-150 bg-paper-3 ${
               onStepClick ? "cursor-pointer hover:opacity-80" : "cursor-default"
-            } bg-slate-200 dark:bg-slate-800`}
+            }`}
           >
             <motion.div
               initial={false}
               animate={{
-                width: isCompleted ? "100%" : isCurrent ? "100%" : "0%",
+                width: isCompleted || isCurrent ? "100%" : "0%",
                 opacity: isCompleted || isCurrent ? 1 : 0,
               }}
-              transition={{ duration: 0.35, ease: "easeInOut" }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.25, ease: "easeInOut" }}
               className={`h-full rounded-full ${
-                isCompleted || isCurrent
-                  ? "bg-teal-600 dark:bg-teal-500"
-                  : "bg-transparent"
+                isCompleted || isCurrent ? "bg-accent" : "bg-transparent"
               }`}
             />
           </button>

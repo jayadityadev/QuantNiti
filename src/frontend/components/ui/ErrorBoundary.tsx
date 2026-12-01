@@ -25,7 +25,6 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // Keep the detail in the console for support; the user sees a recovery path.
     console.error("Unhandled UI error", error, info.componentStack);
   }
 
@@ -44,27 +43,26 @@ export class ErrorBoundary extends React.Component<
       return (
         <div
           role="alert"
-          className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 bg-[var(--bg-primary)] text-[var(--text-main)] text-center"
+          className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 bg-paper text-ink text-center"
         >
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
+          <div className="w-12 h-12 rounded-card bg-loss-dim border border-loss/25 flex items-center justify-center text-loss">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="space-y-1.5 max-w-xs">
-            <h1 className="text-lg font-bold tracking-tight">
+            <h1 className="text-lg font-display font-semibold tracking-tight text-ink">
               Something went wrong
             </h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              This screen hit an unexpected error. Reload to continue, your
-              saved data stays on this device.
+            <p className="text-sm text-ink-muted">
+              This screen hit an unexpected error. Reload to continue; your saved data stays on this device.
             </p>
           </div>
           <button
             type="button"
             onClick={this.handleReload}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm text-white bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] rounded-input font-display font-medium text-sm whitespace-nowrap text-accent-ink bg-accent hover:bg-accent-hover shadow-card transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <RotateCcw className="w-4 h-4" />
-            Reload app
+            <span>Reload app</span>
           </button>
         </div>
       );

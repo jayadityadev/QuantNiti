@@ -1,117 +1,53 @@
-/* Hallmark · modern-minimal · shape: app screen · posture: restrained · copy: verbatim */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Cobalt (deal 1/3, seed quantitative-indian-equity-portfolio-6b76·7f11a31e·2026-12-01·r0) · redesign: full
+ * nav: sidebar + header + bottom-tabs · signature: regime-telemetry-rail · states: loading, empty, error, full · modes: light+dark
+ * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E5 S5 R5 V4 · weakest: H, replaced generic glass-card stacks with stepped Cobalt hairline surfaces */
+@import "./tokens.css";
+@import "./base.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
-  --bg-primary: #F8FAFC;
-  --bg-card: #FFFFFF;
-  --bg-card-subtle: #F1F5F9;
-  --text-main: #0F172A;
-  --text-muted: #475569;
-  --border-subtle: rgba(15, 23, 42, 0.12);
-  --accent-primary: #0F766E;
-  --accent-secondary: #0284C7;
-  --color-profit: #059669;
-  --color-loss: #E11D48;
-  --color-warning: #D97706;
-  --color-warning-subtle: rgba(217, 119, 6, 0.12);
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg-primary: #080C14;
-  --bg-card: #0F172A;
-  --bg-card-subtle: #1E293B;
-  --text-main: #F8FAFC;
-  --text-muted: #94A3B8;
-  --border-subtle: rgba(148, 163, 184, 0.16);
-  --accent-primary: #14B8A6;
-  --accent-secondary: #38BDF8;
-  --color-profit: #10B981;
-  --color-loss: #F43F5E;
-  --color-warning: #F59E0B;
-  --color-warning-subtle: rgba(245, 158, 11, 0.12);
-}
-
-html {
-  box-sizing: border-box;
-  -webkit-text-size-adjust: 100%;
-  overflow-x: clip;
-}
-
-*, *::before, *::after {
-  box-sizing: inherit;
-}
-
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-primary);
-  color: var(--text-main);
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: clip;
-  touch-action: manipulation;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-/* Modern Web Guidance: prevent underlying page scroll when modal open */
-dialog:modal {
-  overscroll-behavior: contain;
-}
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* Reduced motion preference */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@layer utilities {
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
   }
-}
 
-/* Mobile Safe Area Utility Classes */
-.pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
-}
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 
-.pl-safe {
-  padding-left: env(safe-area-inset-left, 0px);
-}
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 
-.pr-safe {
-  padding-right: env(safe-area-inset-right, 0px);
-}
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 
-.mb-safe {
-  margin-bottom: env(safe-area-inset-bottom, 0px);
-}
+  .pl-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
 
-/* Safe-area aware bottom navigation spacing */
-.bottom-nav-safe {
-  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-}
+  .pr-safe {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
 
-.content-bottom-safe {
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  .mb-safe {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .bottom-nav-safe {
+    padding-bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .content-bottom-safe {
+    padding-bottom: calc(var(--space-3xl) + env(safe-area-inset-bottom, 0px));
+  }
 }

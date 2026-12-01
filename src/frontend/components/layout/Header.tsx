@@ -24,7 +24,6 @@ export function Header({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close overflow menu on outside click or Esc key
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -46,24 +45,42 @@ export function Header({
     };
   }, [isMenuOpen]);
 
-  // Regime display determination
   const regimeLabel = activeRegime?.regime || activeRegime?.name || "Bull market";
+  const normalizedRegime = regimeLabel.toLowerCase();
+
+  const regimeToneClasses =
+    normalizedRegime.includes("sideways") || normalizedRegime.includes("consolidation")
+      ? "bg-warning-subtle border-warning/25 text-warning"
+      : normalizedRegime.includes("bear")
+      ? "bg-loss-dim border-loss/25 text-loss"
+      : "bg-profit-dim border-profit/25 text-profit";
+
+  const clockToneClasses =
+    marketClock.state === "LIVE"
+      ? "bg-profit-dim border-profit/25 text-profit"
+      : marketClock.state === "SNAPSHOT"
+      ? "bg-accent-dim border-accent/25 text-accent"
+      : marketClock.state === "RESYNCING"
+      ? "bg-accent-dim border-accent/25 text-accent"
+      : "bg-warning-subtle border-warning/25 text-warning";
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[var(--bg-primary)]/80 backdrop-blur-md border-b border-[var(--border-subtle)] px-4 py-2.5 transition-colors duration-200">
-      <div className="flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 w-full bg-paper border-b border-rule px-4 py-2.5 transition-colors duration-150">
+      <div className="flex items-center justify-between gap-2 max-w-[var(--container)] mx-auto">
         {/* Brand Badge (Clickable -> Home) */}
         <Link
           to="/home"
-          className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-xl"
+          className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-input pr-1"
           aria-label="QuantNiti Home"
         >
-          <img src="/icon.svg" alt="QuantNiti Logo" className="w-8 h-8 rounded-xl shadow-sm group-hover:scale-105 transition-transform duration-150 object-cover" />
+          <div className="w-8 h-8 rounded-input bg-paper-2 border border-rule overflow-hidden flex items-center justify-center shrink-0 transition-colors group-hover:border-accent/40">
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="QuantNiti Logo" className="w-full h-full object-cover" />
+          </div>
           <div className="flex flex-col">
-            <span className="font-bold text-sm tracking-tight leading-none text-[var(--text-main)] group-hover:text-teal-600 transition-colors">
+            <span className="font-display font-semibold text-sm tracking-tight leading-none text-ink group-hover:text-accent transition-colors whitespace-nowrap">
               QuantNiti
             </span>
-            <span className="text-xs text-teal-600 dark:text-teal-400 font-medium mt-0.5">
+            <span className="font-display text-xs text-ink-muted font-medium mt-0.5 whitespace-nowrap">
               Intelligence
             </span>
           </div>
@@ -74,55 +91,24 @@ export function Header({
           {/* Centralized 5-State IST Market Session Clock */}
           <div
             data-testid="market-session-badge"
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold font-mono tracking-tight shadow-sm border transition-colors ${
-              marketClock.state === "LIVE"
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                : marketClock.state === "SNAPSHOT"
-                ? "bg-teal-500/10 border-teal-500/20 text-teal-700 dark:text-teal-400"
-                : marketClock.state === "STALE"
-                ? "bg-[var(--color-warning-subtle)] border-[var(--color-warning)]/30 text-[var(--color-warning)]"
-                : marketClock.state === "RESYNCING"
-                ? "bg-sky-500/10 border-sky-500/20 text-sky-600 dark:text-sky-400 animate-pulse"
-                : "bg-[var(--color-warning-subtle)] border-[var(--color-warning)]/20 text-[var(--color-warning)]"
-            }`}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-input text-xs font-display font-medium border whitespace-nowrap transition-colors ${clockToneClasses}`}
             title={marketClock.statusText}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                marketClock.state === "LIVE"
-                  ? "bg-emerald-500 animate-pulse"
-                  : marketClock.state === "SNAPSHOT"
-                  ? "bg-teal-500"
-                  : marketClock.state === "STALE" || marketClock.state === "CLOSED"
-                  ? "bg-[var(--color-warning)]"
-                  : "bg-sky-500 animate-ping"
-              }`}
+              aria-hidden="true"
+              className="w-1.5 h-1.5 rounded-full bg-current shrink-0"
             />
-            <span className="truncate max-w-[80px] sm:max-w-[120px]">{marketClock.label}</span>
+            <span className="truncate max-w-[84px] sm:max-w-[130px] num">{marketClock.label}</span>
           </div>
 
           {/* Market Regime Pill */}
           <div
             data-testid="regime-pill-badge"
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium tracking-tight shadow-sm ${
-              regimeLabel.toLowerCase().includes("sideways") || regimeLabel.toLowerCase().includes("consolidation")
-                ? "bg-[var(--color-warning-subtle)] border-[var(--color-warning)]/20 text-[var(--color-warning)]"
-                : regimeLabel.toLowerCase().includes("bear")
-                ? "bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400"
-                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-            }`}
+            className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-input border text-xs font-display font-medium whitespace-nowrap ${regimeToneClasses}`}
             title={`Active Market Regime: ${regimeLabel}`}
           >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                regimeLabel.toLowerCase().includes("sideways") || regimeLabel.toLowerCase().includes("consolidation")
-                  ? "bg-[var(--color-warning)]"
-                  : regimeLabel.toLowerCase().includes("bear")
-                  ? "bg-rose-500"
-                  : "bg-emerald-500"
-              }`}
-            />
-            <span className="truncate max-w-[90px] sm:max-w-[120px]">{regimeLabel}</span>
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+            <span className="truncate max-w-[110px]">{regimeLabel}</span>
           </div>
 
           {/* Notification Bell */}
@@ -130,14 +116,15 @@ export function Header({
             data-testid="notification-bell-btn"
             type="button"
             onClick={() => openModal("notifications")}
-            className="relative p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card)] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors duration-150"
+            className="relative p-2 rounded-input text-ink-muted hover:text-ink hover:bg-paper-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-150"
             aria-label="Notifications"
             title="Notifications"
           >
             <Bell className="w-4 h-4" />
             <span
               data-testid="notification-unread-dot"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-teal-600 ring-2 ring-[var(--bg-primary)]"
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent ring-2 ring-paper"
             />
           </button>
 
@@ -146,11 +133,11 @@ export function Header({
             data-testid="theme-toggle-btn"
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card)] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors duration-150"
+            className="p-2 rounded-input text-ink-muted hover:text-ink hover:bg-paper-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-150"
             aria-label="Toggle Theme"
             title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
           >
-            {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-400" />}
+            {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-warning" />}
           </button>
 
           {/* Overflow Menu Anchor */}
@@ -159,7 +146,7 @@ export function Header({
               data-testid="overflow-menu-btn"
               type="button"
               onClick={() => setIsMenuOpen((prev) => !prev)}
-              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card)] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors duration-150"
+              className="p-2 rounded-input text-ink-muted hover:text-ink hover:bg-paper-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-150"
               aria-label="More options"
               aria-haspopup="menu"
               aria-expanded={isMenuOpen}
@@ -174,11 +161,11 @@ export function Header({
                 <motion.div
                   role="menu"
                   aria-orientation="vertical"
-                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                  initial={{ opacity: 0, scale: 0.96, y: -4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute right-0 mt-2 w-52 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-xl py-1.5 z-50 text-xs font-medium"
+                  exit={{ opacity: 0, scale: 0.96, y: -4 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 mt-2 w-56 rounded-card bg-[var(--bg-card)] border border-rule-strong py-1.5 z-50 text-xs font-medium"
                 >
                   <button
                     type="button"
@@ -188,9 +175,9 @@ export function Header({
                       if (onCompareClick) onCompareClick();
                       else openModal("competitors");
                     }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-[var(--text-main)] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
-                    <Layers className="w-4 h-4 text-teal-600" />
+                    <Layers className="w-4 h-4 text-accent shrink-0" />
                     <span>Compare vs competitors</span>
                   </button>
 
@@ -207,9 +194,9 @@ export function Header({
                         promptPWAInstall();
                       }
                     }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-[var(--text-main)] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
-                    <Download className="w-4 h-4 text-teal-600" />
+                    <Download className="w-4 h-4 text-accent shrink-0" />
                     <span>Install PWA</span>
                   </button>
 
@@ -220,9 +207,9 @@ export function Header({
                       setIsMenuOpen(false);
                       onViewportToggle?.();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-[var(--text-main)] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
-                    <Maximize2 className="w-4 h-4 text-teal-600" />
+                    <Maximize2 className="w-4 h-4 text-accent shrink-0" />
                     <span>Toggle viewport</span>
                   </button>
                 </motion.div>

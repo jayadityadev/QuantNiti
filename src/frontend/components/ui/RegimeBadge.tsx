@@ -19,20 +19,20 @@ export const RegimeBadge: React.FC<RegimeBadgeProps> = ({
 }) => {
   const normalized = regime.toUpperCase();
 
-  let colorClasses = "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700";
+  let colorClasses = "bg-paper-2 text-ink-2 border-rule";
   let displayLabel = regime;
 
   if (normalized.includes("BULL")) {
-    colorClasses = "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20";
+    colorClasses = "bg-profit-dim text-emerald-700 dark:text-emerald-400 border-profit/25";
     displayLabel = "Bull market";
   } else if (normalized.includes("BEAR")) {
-    colorClasses = "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20";
+    colorClasses = "bg-loss-dim text-rose-700 dark:text-rose-400 border-loss/25";
     displayLabel = "Bear market";
   } else if (normalized.includes("SIDEWAYS") || normalized.includes("NEUTRAL") || normalized.includes("CONSOLIDAT")) {
-    colorClasses = "bg-[var(--color-warning-subtle)] text-[var(--color-warning)] border-[var(--color-warning)]/20";
+    colorClasses = "bg-[var(--color-warning-subtle)] text-[var(--color-warning)] border-[var(--color-warning)]/25";
     displayLabel = "Sideways range";
   } else if (normalized.includes("VOLATIL")) {
-    colorClasses = "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20";
+    colorClasses = "bg-accent-dim text-accent border-accent/25";
     displayLabel = "High volatility";
   }
 
@@ -47,8 +47,8 @@ export const RegimeBadge: React.FC<RegimeBadgeProps> = ({
       role={onClick ? "button" : "status"}
       onClick={onClick}
       tabIndex={onClick ? 0 : undefined}
-      className={`inline-flex items-center rounded-md font-medium border transition-colors duration-150 ${
-        onClick ? "cursor-pointer hover:opacity-85 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none" : ""
+      className={`inline-flex items-center rounded-input font-display font-medium border whitespace-nowrap transition-colors duration-150 ${
+        onClick ? "cursor-pointer hover:opacity-85 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none" : ""
       } ${colorClasses} ${sizeClasses} ${className}`}
     >
       {showDot && (

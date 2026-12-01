@@ -2,6 +2,15 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Layers, Trophy, Check, RefreshCw } from "lucide-react";
 import { apiUrl } from "../../config";
 
+export interface ShootoutBestInClass {
+  cagr?: boolean;
+  sharpe_ratio?: boolean;
+  sortino_ratio?: boolean;
+  max_drawdown?: boolean;
+  calmar_ratio?: boolean;
+  win_rate?: boolean;
+}
+
 export interface ShootoutStrategy {
   id: string;
   name: string;
@@ -15,14 +24,12 @@ export interface ShootoutStrategy {
   win_rate_pct: number;
   total_return_pct: number;
   final_equity: number;
-  best_in_class?: {
-    cagr?: boolean;
-    sharpe_ratio?: boolean;
-    sortino_ratio?: boolean;
-    max_drawdown?: boolean;
-    calmar_ratio?: boolean;
-    win_rate?: boolean;
-  };
+  best_in_class?: ShootoutBestInClass;
+}
+
+export interface ShootoutCurvePoint {
+  date: string;
+  [strategyId: string]: number | string | undefined;
 }
 
 export interface ShootoutResponse {
@@ -32,16 +39,19 @@ export interface ShootoutResponse {
   initial_capital: number;
   active_regime: string;
   strategies: ShootoutStrategy[];
-  normalized_curves: Array<{
-    date: string;
-    [key: string]: any;
-  }>;
+  normalized_curves: ShootoutCurvePoint[];
   best_in_class_summary?: Record<string, string>;
 }
 
 interface StrategyShootoutProps {
   symbol?: string;
   className?: string;
+}
+
+function isShootoutResponse(value: unknown): value is ShootoutResponse {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { strategies?: unknown; normalized_curves?: unknown };
+  return Array.isArray(candidate.strategies) && Array.isArray(candidate.normalized_curves);
 }
 
 export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
@@ -65,12 +75,14 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     fetch(apiUrl(`/api/backtest/shootout?symbol=${encodeURIComponent(symbol)}`), {
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res): Promise<unknown> => (res.ok ? res.json() : Promise.resolve(null)))
       .then((json) => {
-        if (json) setData(json);
+        if (isShootoutResponse(json)) {
+          setData(json);
+        }
       })
-      .catch((err) => {
-        if (err.name !== "AbortError") {
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name !== "AbortError") {
           console.warn("Failed to fetch strategy shootout:", err);
         }
       })
@@ -92,7 +104,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     setActiveStrategies((prev) => {
       const activeCount = Object.values(prev).filter(Boolean).length;
       if (prev[id] && activeCount <= 2) {
-        return prev; // Keep at least 2 strategies selected for comparison
+        return prev;
       }
       return {
         ...prev,
@@ -101,9 +113,9 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     });
   }, []);
 
-  const curves = data?.normalized_curves || [];
+  const curves = data?.normalized_curves ?? [];
   const visibleRuns = useMemo(
-    () => (data?.strategies || []).filter((s) => activeStrategies[s.id]),
+    () => (data?.strategies ?? []).filter((s) => activeStrategies[s.id]),
     [data?.strategies, activeStrategies]
   );
 
@@ -114,7 +126,6 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
   const plotW = svgWidth - padX * 2;
   const plotH = svgHeight - padY * 2;
 
-  // Memoize SVG curve computations to prevent DOM lag on hover
   const { minVal, maxVal, range, pathMap } = useMemo(() => {
     let min = 100;
     let max = 100;
@@ -124,7 +135,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
       const pt = curves[i];
       for (let j = 0; j < visibleRuns.length; j++) {
         const v = pt[visibleRuns[j].id];
-        if (typeof v === "number" && !isNaN(v)) {
+        if (typeof v === "number" && !Number.isNaN(v)) {
           if (!hasVal) {
             min = v;
             max = v;
@@ -143,7 +154,8 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     visibleRuns.forEach((run) => {
       const pts = curves.map((pt, i) => {
         const x = padX + (i / Math.max(1, curves.length - 1)) * plotW;
-        const v = typeof pt[run.id] === "number" ? pt[run.id] : 100;
+        const raw = pt[run.id];
+        const v = typeof raw === "number" ? raw : 100;
         const y = padY + plotH - ((v - min) / calculatedRange) * plotH;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       });
@@ -151,7 +163,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     });
 
     return { minVal: min, maxVal: max, range: calculatedRange, pathMap: paths };
-  }, [curves, visibleRuns]);
+  }, [curves, visibleRuns, plotW, plotH]);
 
   const handleSvgMouseMove = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
@@ -171,19 +183,19 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
       );
       setHoverIndex(index);
     },
-    [curves.length]
+    [curves.length, plotW]
   );
 
   const hoveredPoint = hoverIndex !== null && curves[hoverIndex] ? curves[hoverIndex] : null;
 
   if (isLoading) {
     return (
-      <div className={`p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-4 ${className}`}>
+      <div className={`p-5 rounded-card bg-paper-2 space-y-4 ${className}`}>
         <div className="flex items-center justify-between">
-          <div className="h-5 w-48 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
-          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
+          <div className="h-5 w-48 bg-paper-3 rounded motion-safe:animate-pulse" />
+          <div className="h-4 w-20 bg-paper-3 rounded motion-safe:animate-pulse" />
         </div>
-        <div className="h-48 bg-slate-100 dark:bg-slate-800/50 rounded-xl animate-pulse" />
+        <div className="h-48 bg-paper-3/80 rounded-input motion-safe:animate-pulse" />
       </div>
     );
   }
@@ -195,29 +207,31 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
   return (
     <div
       data-testid="strategy-shootout-view"
-      className={`p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-5 ${className}`}
+      className={`p-4 sm:p-5 rounded-card bg-paper-2 space-y-5 ${className}`}
     >
       {/* Header and Toggle Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rule">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
             <Layers className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="font-extrabold text-sm tracking-tight text-[var(--text-main)]">
+          <div className="min-w-0">
+            <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Multi-Strategy Shootout
             </h3>
-            <span className="text-xs text-[var(--text-muted)] font-mono">
-              Synchronized 4-way institutional simulation · {data.symbol}
-            </span>
+            <p className="text-xs text-ink-muted">
+              Synchronized 4-way quantitative simulation ·{" "}
+              <span className="font-mono font-tabular num text-ink-2">{data.symbol}</span>
+            </p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={fetchShootout}
+          disabled={isLoading}
           aria-label="Refresh Shootout"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-card-subtle)] transition-colors text-[var(--text-muted)] self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-input border border-rule bg-transparent text-ink-2 hover:bg-paper-3 hover:text-ink active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors transition-transform duration-150 motion-reduce:transition-none self-start sm:self-auto"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Rerun</span>
@@ -226,22 +240,25 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
 
       {/* Strategy Selector Chips (Compare 2-4) */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-[var(--text-muted)] mr-1">Active runs:</span>
+        <span className="text-xs font-medium text-ink-muted mr-1">Active runs:</span>
         {data.strategies.map((strat) => {
-          const isActive = !!activeStrategies[strat.id];
+          const isActive = Boolean(activeStrategies[strat.id]);
           return (
             <button
               key={strat.id}
               type="button"
               onClick={() => toggleStrategy(strat.id)}
-              className={`inline-flex items-center gap-2 px-3 py-1 rounded-xl text-xs font-semibold border transition-colors ${
+              disabled={false}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[32px] rounded-full text-xs font-medium active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors transition-transform duration-150 motion-reduce:transition-none ${
                 isActive
-                  ? "bg-[var(--bg-card-subtle)] border-current text-[var(--text-main)] shadow-sm"
-                  : "opacity-40 border-transparent hover:opacity-75"
+                  ? "bg-paper text-ink"
+                  : "opacity-40 bg-transparent text-ink-muted hover:opacity-75"
               }`}
-              style={{ borderColor: isActive ? strat.color : "transparent" }}
+              style={{
+                boxShadow: isActive ? `inset 0 0 0 1.5px ${strat.color}` : undefined,
+              }}
             >
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: strat.color }} />
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: strat.color }} />
               <span className="truncate max-w-[170px]">{strat.name}</span>
             </button>
           );
@@ -250,16 +267,24 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
 
       {/* Synchronized Normalized Equity Curve Overlay */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)]">
-          <span>Normalized Equity (Base 100)</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+          <span>
+            Normalized Equity (Base <span className="font-mono font-tabular num">100</span>)
+          </span>
           {hoveredPoint ? (
-            <span className="font-bold text-[var(--text-main)]">{hoveredPoint.date}</span>
+            <span className="font-mono font-tabular num font-semibold text-ink">
+              {hoveredPoint.date}
+            </span>
           ) : (
-            <span>Range: {curves[0]?.date || ""} to {curves[curves.length - 1]?.date || ""}</span>
+            <span>
+              Range:{" "}
+              <span className="font-mono font-tabular num">{curves[0]?.date || "—"}</span> to{" "}
+              <span className="font-mono font-tabular num">{curves[curves.length - 1]?.date || "—"}</span>
+            </span>
           )}
         </div>
 
-        <div className="relative rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] p-2">
+        <div className="relative rounded-input bg-paper p-3">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
             className="w-full h-44 overflow-visible cursor-crosshair"
@@ -282,10 +307,10 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                   y1={base100Y}
                   x2={svgWidth - padX}
                   y2={base100Y}
-                  stroke="#94A3B8"
+                  stroke="var(--color-rule-2)"
                   strokeWidth="1"
                   strokeDasharray="4 2"
-                  strokeOpacity="0.4"
+                  strokeOpacity="0.6"
                 />
               );
             })()}
@@ -322,14 +347,14 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
 
           {/* Hover Value Bar */}
           {hoveredPoint && (
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs font-mono">
+            <div className="flex flex-wrap items-center gap-3 pt-2.5 mt-2 border-t border-rule text-xs">
               {visibleRuns.map((r) => {
                 const val = hoveredPoint[r.id];
                 return (
                   <div key={`hov-${r.id}`} className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: r.color }} />
-                    <span className="text-[var(--text-muted)] truncate max-w-[90px]">{r.name.split(":")[0]}:</span>
-                    <span className="font-bold text-[var(--text-main)]">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: r.color }} />
+                    <span className="text-ink-muted truncate max-w-[90px]">{r.name.split(":")[0]}:</span>
+                    <span className="font-mono font-tabular num font-semibold text-ink">
                       {typeof val === "number" ? val.toFixed(1) : "--"}
                     </span>
                   </div>
@@ -340,125 +365,127 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
         </div>
       </div>
 
-      {/* Comparative Financial Metrics Matrix (CAGR, Sharpe, Sortino, MaxDD, Calmar, Win Rate) */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
-          <span>Comparative Metrics Matrix</span>
-          <span className="text-[11px] text-teal-600 dark:text-teal-400 flex items-center gap-1">
-            <Trophy className="w-3.5 h-3.5" /> Best-in-class highlighted
+      {/* Comparative Financial Metrics Matrix */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-display font-semibold text-ink">Comparative Metrics Matrix</span>
+          <span className="text-xs text-accent inline-flex items-center gap-1 font-medium">
+            <Trophy className="w-3.5 h-3.5 shrink-0" /> Column leader highlighted
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
-          <table className="w-full text-left text-xs font-mono">
+        <div className="overflow-x-auto -mx-1 px-1">
+          <table className="w-full text-left text-xs border-y border-rule border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] text-[var(--text-muted)] font-semibold">
+              <tr className="border-b border-rule bg-paper-3/60 text-ink-muted font-medium">
                 <th className="py-2.5 px-3">Strategy</th>
-                <th className="py-2.5 px-3">CAGR</th>
-                <th className="py-2.5 px-3">Sharpe</th>
-                <th className="py-2.5 px-3">Sortino</th>
-                <th className="py-2.5 px-3">Max DD</th>
-                <th className="py-2.5 px-3">Calmar</th>
-                <th className="py-2.5 px-3">Win Rate</th>
+                <th className="py-2.5 px-3 text-right">CAGR</th>
+                <th className="py-2.5 px-3 text-right">Sharpe</th>
+                <th className="py-2.5 px-3 text-right">Sortino</th>
+                <th className="py-2.5 px-3 text-right">Max DD</th>
+                <th className="py-2.5 px-3 text-right">Calmar</th>
+                <th className="py-2.5 px-3 text-right">Win Rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody className="divide-y divide-rule">
               {data.strategies.map((strat) => {
                 const isSelected = activeStrategies[strat.id];
                 const bic = strat.best_in_class || {};
                 return (
                   <tr
                     key={`row-${strat.id}`}
-                    className={`transition-colors ${
-                      isSelected ? "hover:bg-[var(--bg-card-subtle)]/70" : "opacity-40"
+                    className={`transition-colors duration-150 motion-reduce:transition-none ${
+                      isSelected ? "hover:bg-paper/70" : "opacity-40"
                     }`}
                   >
-                    <td className="py-2.5 px-3 font-semibold text-[var(--text-main)] flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: strat.color }} />
-                      <span className="truncate max-w-[190px]">{strat.name}</span>
+                    <td className="py-2.5 px-3 font-medium text-ink">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: strat.color }} />
+                        <span className="truncate max-w-[190px]">{strat.name}</span>
+                      </div>
                     </td>
 
                     {/* CAGR */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.cagr
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20"
-                            : "text-[var(--text-main)]"
+                            ? "bg-profit-dim text-profit font-semibold"
+                            : "text-ink"
                         }`}
                       >
                         {strat.cagr > 0 ? `+${strat.cagr.toFixed(1)}%` : `${strat.cagr.toFixed(1)}%`}
-                        {bic.cagr && <Check className="w-3 h-3 text-emerald-500" />}
+                        {bic.cagr && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
 
                     {/* Sharpe Ratio */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.sharpe_ratio
-                            ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold border border-teal-500/20"
-                            : "text-[var(--text-main)]"
+                            ? "bg-accent-dim text-accent font-semibold"
+                            : "text-ink"
                         }`}
                       >
                         {strat.sharpe_ratio.toFixed(2)}
-                        {bic.sharpe_ratio && <Check className="w-3 h-3 text-teal-500" />}
+                        {bic.sharpe_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
                     {/* Sortino Ratio */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.sortino_ratio
-                            ? "bg-violet-500/10 text-violet-600 dark:text-violet-400 font-bold border border-violet-500/20"
-                            : "text-[var(--text-main)]"
+                            ? "bg-accent-dim text-accent font-semibold"
+                            : "text-ink"
                         }`}
                       >
                         {strat.sortino_ratio.toFixed(2)}
-                        {bic.sortino_ratio && <Check className="w-3 h-3 text-violet-500" />}
+                        {bic.sortino_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
                     {/* Max Drawdown */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.max_drawdown
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20"
-                            : "text-rose-500"
+                            ? "bg-profit-dim text-profit font-semibold"
+                            : "text-loss"
                         }`}
                       >
                         {strat.max_drawdown_pct.toFixed(1)}%
-                        {bic.max_drawdown && <Check className="w-3 h-3 text-emerald-500" />}
+                        {bic.max_drawdown && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
 
                     {/* Calmar Ratio */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.calmar_ratio
-                            ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold border border-sky-500/20"
-                            : "text-[var(--text-main)]"
+                            ? "bg-accent-dim text-accent font-semibold"
+                            : "text-ink"
                         }`}
                       >
                         {strat.calmar_ratio.toFixed(2)}
-                        {bic.calmar_ratio && <Check className="w-3 h-3 text-sky-500" />}
+                        {bic.calmar_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
                     {/* Win Rate */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-3 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
                           bic.win_rate
-                            ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold border border-teal-500/20"
-                            : "text-[var(--text-main)]"
+                            ? "bg-profit-dim text-profit font-semibold"
+                            : "text-ink"
                         }`}
                       >
                         {strat.win_rate_pct.toFixed(0)}%
-                        {bic.win_rate && <Check className="w-3 h-3 text-teal-500" />}
+                        {bic.win_rate && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
                   </tr>

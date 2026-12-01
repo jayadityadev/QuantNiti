@@ -25,6 +25,7 @@ export const SummaryPills: React.FC<SummaryPillsProps> = ({
     stepNumber: number;
     label: string;
     value: string;
+    isNumeric?: boolean;
   }> = [];
 
   if (currentStep > 1) {
@@ -32,6 +33,7 @@ export const SummaryPills: React.FC<SummaryPillsProps> = ({
       stepNumber: 1,
       label: "Capital",
       value: formatRupees(capital),
+      isNumeric: true,
     });
   }
 
@@ -55,25 +57,32 @@ export const SummaryPills: React.FC<SummaryPillsProps> = ({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 py-2 ${className}`}
+      className={`flex flex-wrap items-center gap-2 py-1 ${className}`}
       aria-label="Completed wizard steps"
     >
       {completedSteps.map((item) => (
         <motion.button
           key={item.label}
           type="button"
-          whileTap={{ scale: 0.96 }}
+          whileTap={{ scale: 0.97 }}
           onClick={() => onEditStep(item.stepNumber)}
           aria-label={`Edit ${item.label}: ${item.value}`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-teal-500/10 hover:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-500/20 transition-colors duration-150 group cursor-pointer focus-visible:ring-1 focus-visible:ring-teal-500 focus-visible:outline-none"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-display text-xs font-medium bg-paper-2 hover:bg-accent-dim active:bg-paper-3 text-ink-2 border border-rule hover:border-accent/30 transition-colors duration-150 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <Check className="w-3 h-3 text-emerald-500" />
+          <Check className="w-3 h-3 text-profit shrink-0" aria-hidden="true" />
           <span>
-            {item.label}: <strong className="font-semibold text-[var(--text-main)]">{item.value}</strong>
+            {item.label}:{" "}
+            <strong
+              className={`font-semibold text-ink ${
+                item.isNumeric ? "font-mono font-tabular" : ""
+              }`}
+            >
+              {item.value}
+            </strong>
           </span>
-          <span className="text-teal-600 dark:text-teal-400 group-hover:underline flex items-center gap-0.5 ml-0.5">
+          <span className="text-accent group-hover:underline flex items-center gap-0.5 ml-0.5">
             (edit)
-            <Edit3 className="w-2.5 h-2.5 ml-0.5 inline opacity-75" />
+            <Edit3 className="w-2.5 h-2.5 ml-0.5 inline opacity-75" aria-hidden="true" />
           </span>
         </motion.button>
       ))}

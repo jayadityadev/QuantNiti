@@ -2,46 +2,46 @@ import { Transition, Variants } from "framer-motion";
 
 export const springTransition: Transition = {
   type: "spring",
-  stiffness: 300,
-  damping: 25,
+  stiffness: 340,
+  damping: 30,
 };
 
 export const snappyTransition: Transition = {
   type: "spring",
-  stiffness: 450,
-  damping: 30,
+  stiffness: 440,
+  damping: 32,
 };
 
 export const smoothTransition: Transition = {
-  duration: 0.3,
-  ease: [0.25, 0.1, 0.25, 1.0],
+  duration: 0.22,
+  ease: [0.16, 1, 0.3, 1],
 };
 
 export const fadeInUpVariants: Variants = {
-  initial: { opacity: 0, y: 16 },
+  initial: { opacity: 0, y: 8 },
   animate: {
     opacity: 1,
     y: 0,
-    transition: springTransition,
+    transition: smoothTransition,
   },
   exit: {
     opacity: 0,
-    y: -12,
-    transition: smoothTransition,
+    y: -6,
+    transition: { duration: 0.14, ease: [0.7, 0, 0.84, 0] },
   },
 };
 
 export const slideUpVariants: Variants = {
-  initial: { y: "100%", opacity: 0.5 },
+  initial: { y: 24, opacity: 0 },
   animate: {
     y: 0,
     opacity: 1,
-    transition: springTransition,
+    transition: smoothTransition,
   },
   exit: {
-    y: "100%",
+    y: 16,
     opacity: 0,
-    transition: { duration: 0.25, ease: "easeInOut" },
+    transition: { duration: 0.16, ease: [0.7, 0, 0.84, 0] },
   },
 };
 

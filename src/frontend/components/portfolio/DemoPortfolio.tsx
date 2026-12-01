@@ -23,17 +23,17 @@ export const DemoPortfolio: React.FC<DemoPortfolioProps> = ({
   return (
     <div className="space-y-5">
       {/* 1. Prominent persistent visual banner */}
-      <GlassCard className="p-4 bg-violet-500/10 dark:bg-gradient-to-r dark:from-violet-950/50 dark:via-purple-950/40 dark:to-slate-900/60 border border-violet-500/25 dark:border-violet-500/40 shadow-lg shadow-violet-950/10">
+      <GlassCard className="p-4 sm:p-5 bg-accent-dim border-accent/25">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-accent shrink-0">
-              <Sparkles className="w-5 h-5 text-accent" />
+            <div className="w-10 h-10 rounded-input bg-accent/15 flex items-center justify-center text-accent shrink-0">
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[var(--text-main)] flex items-center gap-1.5">
+              <h3 className="text-sm font-display font-semibold text-ink">
                 This is a demo portfolio
               </h3>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="text-xs text-ink-2">
                 See what automated MTM tracking and compounding trajectories look like.
               </p>
             </div>
@@ -41,7 +41,7 @@ export const DemoPortfolio: React.FC<DemoPortfolioProps> = ({
 
           <PrimaryButton
             onClick={onNavigateToGrow}
-            icon={<ArrowRight className="w-3.5 h-3.5" />}
+            icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
             className="text-xs py-2 px-3.5 shrink-0 self-start sm:self-center whitespace-nowrap"
           >
             Build your own
@@ -49,8 +49,19 @@ export const DemoPortfolio: React.FC<DemoPortfolioProps> = ({
         </div>
       </GlassCard>
 
-      {/* 2. Hero Card */}
-      <PortfolioHeroCard portfolio={demoPortfolio} isDemo={true} />
+      {/* 2. Hero Card & Compounding Trajectory Chart in 12-col Bento summary split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <PortfolioHeroCard
+          portfolio={demoPortfolio}
+          isDemo={true}
+          className="h-full lg:col-span-5"
+        />
+        <CompoundingTrajectoryChart
+          trajectory={demoTrajectory}
+          isDemo={true}
+          className="h-full lg:col-span-7"
+        />
+      </div>
 
       {/* 3. Holdings Table */}
       <HoldingsTable
@@ -59,26 +70,23 @@ export const DemoPortfolio: React.FC<DemoPortfolioProps> = ({
         riskMetrics={demoPortfolio.risk_metrics}
       />
 
-      {/* 4. Compounding Trajectory Chart */}
-      <CompoundingTrajectoryChart trajectory={demoTrajectory} isDemo={true} />
-
       {/* 5. Bottom CTA card */}
-      <GlassCard className="p-6 text-center space-y-3 bg-violet-500/5 dark:bg-violet-950/20 border-violet-500/20">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-violet-500/20 flex items-center justify-center text-accent">
-          <TrendingUp className="w-6 h-6" />
+      <GlassCard className="p-6 text-center space-y-3 bg-paper-2 border-rule">
+        <div className="w-12 h-12 mx-auto rounded-card bg-accent-dim flex items-center justify-center text-accent">
+          <TrendingUp className="w-6 h-6" aria-hidden="true" />
         </div>
         <div>
-          <h4 className="text-sm font-bold text-[var(--text-main)]">
+          <h4 className="text-sm font-display font-semibold text-ink">
             Ready to track your own investments?
           </h4>
-          <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-ink-muted mt-1 max-w-sm mx-auto">
             Run the Grow tab wizard to discover an AI-tailored equity basket or create a custom virtual paper portfolio in 1-click.
           </p>
         </div>
         <div className="pt-2">
           <PrimaryButton
             onClick={onNavigateToGrow}
-            icon={<ArrowRight className="w-4 h-4" />}
+            icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
             className="mx-auto"
           >
             Start Building with Grow

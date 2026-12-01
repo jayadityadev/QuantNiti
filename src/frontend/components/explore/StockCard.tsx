@@ -1,7 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Sparkles, AlertCircle, MinusCircle } from "lucide-react";
-import { GlassCard } from "../ui/GlassCard";
 import { AnimatedNumber } from "../ui/AnimatedNumber";
 
 export interface ExploreStockItem {
@@ -27,41 +26,50 @@ export interface StockCardProps {
   onSelect: (stock: ExploreStockItem) => void;
 }
 
+interface RegimeBadgeStyle {
+  label: string;
+  badgeClass: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+function getRegimeBadgeStyle(regimeBadge: string): RegimeBadgeStyle {
+  const badgeLower = regimeBadge.toLowerCase();
+
+  if (badgeLower.includes("strong buy") || badgeLower.includes("buy")) {
+    return {
+      label: "Strong Buy",
+      badgeClass: "bg-profit-dim text-profit",
+      icon: Sparkles,
+    };
+  }
+
+  if (
+    badgeLower.includes("caution") ||
+    badgeLower.includes("reduce") ||
+    badgeLower.includes("sell")
+  ) {
+    return {
+      label: "Caution",
+      badgeClass: "bg-loss-dim text-loss",
+      icon: AlertCircle,
+    };
+  }
+
+  return {
+    label: "Hold",
+    badgeClass: "bg-warning-subtle text-warning",
+    icon: MinusCircle,
+  };
+}
+
 export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
   const dayChangePct = stock?.day_change_pct ?? 0;
   const isPositive = dayChangePct >= 0;
 
-  // Normalized badge styling
-  const badgeLower = (stock?.regime_badge || "").toLowerCase();
-  let badgeConfig = {
-    label: stock?.regime_badge || "Hold",
-    bgClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25",
-    icon: MinusCircle,
-  };
-
-  if (badgeLower.includes("strong buy") || badgeLower.includes("buy")) {
-    badgeConfig = {
-      label: "Strong Buy",
-      bgClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
-      icon: Sparkles,
-    };
-  } else if (badgeLower.includes("caution") || badgeLower.includes("reduce") || badgeLower.includes("sell")) {
-    badgeConfig = {
-      label: "Caution",
-      bgClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25",
-      icon: AlertCircle,
-    };
-  } else {
-    badgeConfig = {
-      label: "Hold",
-      bgClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25",
-      icon: MinusCircle,
-    };
-  }
-
+  const badgeConfig = getRegimeBadgeStyle(stock?.regime_badge || "");
   const BadgeIcon = badgeConfig.icon;
 
-  // Calculate 6M forecast bar percentage bounds (0 to 100% scale for visualization)
+  // Calculate 6M forecast bar percentage bounds
   const pessimisticPct = stock?.growth_6m_pessimistic_pct ?? 0;
   const optimisticPct = stock?.growth_6m_optimistic_pct ?? 20;
   const basePct = stock?.growth_6m_base_pct ?? 10;
@@ -77,102 +85,117 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
   return (
     <motion.div
       data-testid={`stock-card-${stock.symbol}`}
-      whileHover={{ y: -3 }}
+      tabIndex={0}
+      whileHover={{ y: -2 }}
       whileTap={{ scale: 0.985 }}
-      transition={{ duration: 0.18 }}
+      transition={{ duration: 0.15 }}
       onClick={() => onSelect(stock)}
-      className="cursor-pointer select-none"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(stock);
+        }
+      }}
+      className="w-full text-left cursor-pointer select-none rounded-card bg-[var(--bg-card)] border border-rule shadow-card p-4 flex flex-col justify-between h-full hover:border-rule-strong active:scale-[0.985] aria-disabled:opacity-50 aria-disabled:pointer-events-none transition-colors duration-150 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group"
     >
-      <GlassCard className="rounded-2xl p-4 flex flex-col justify-between h-full hover:border-violet-500/40 transition-colors duration-200 group">
-        {/* Top Row: Symbol, Sector, and Regime Suitability Badge */}
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-mono font-bold tracking-tight text-[var(--text-muted)] group-hover:text-accent transition-colors">
-                {stock.symbol}
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-300 font-medium">
-                {stock.sector}
-              </span>
-            </div>
-            <h3 className="font-bold text-base text-[var(--text-main)] mt-0.5 leading-snug line-clamp-1">
-              {stock.name}
-            </h3>
+      {/* Top Row: Symbol, Sector, and Regime Suitability Badge */}
+      <div className="flex items-start justify-between gap-2 w-full">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-mono num font-semibold tracking-tight text-ink-muted group-hover:text-accent transition-colors duration-150 motion-reduce:transition-none">
+              {stock.symbol}
+            </span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-dim text-accent font-medium whitespace-nowrap">
+              {stock.sector}
+            </span>
           </div>
-
-          {/* Color-coded Regime Suitability Badge */}
-          <div
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border shadow-sm ${badgeConfig.bgClass}`}
-          >
-            <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>{badgeConfig.label}</span>
-          </div>
+          <h3 className="font-display font-semibold text-base text-ink mt-1 leading-snug line-clamp-1">
+            {stock.name}
+          </h3>
         </div>
 
-        {/* Middle Row: Price & Day Change */}
-        <div className="my-3 flex items-baseline justify-between">
-          <div className="flex items-baseline gap-1">
-            <span className="text-xl font-black text-[var(--text-main)] tracking-tight">
-              ₹<AnimatedNumber value={stock.current_price} formatter={(v) => v.toFixed(2)} />
-            </span>
-          </div>
-
-          <div
-            className={`flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${
-              isPositive
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-            }`}
-          >
-            {isPositive ? (
-              <TrendingUp className="w-3 h-3" />
-            ) : (
-              <TrendingDown className="w-3 h-3" />
-            )}
-            <span>
-              {isPositive ? "+" : ""}
-              {dayChangePct.toFixed(2)}%
-            </span>
-          </div>
+        {/* Tonal Regime Suitability Badge */}
+        <div
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap ${badgeConfig.badgeClass}`}
+        >
+          <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>{badgeConfig.label}</span>
         </div>
+      </div>
 
-        {/* Bottom Row: 6M Forecast Range Visual Bar */}
-        <div className="pt-2 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1.5 font-medium">
-            <span className="flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-accent" />
-              6M Forecast Range
-            </span>
-            <span className="font-semibold text-accent">
+      {/* Middle Row: Price & Day Change */}
+      <div className="my-3.5 flex items-baseline justify-between gap-2 w-full">
+        <span className="font-display text-xl font-bold text-ink tracking-tight font-mono num">
+          ₹<AnimatedNumber value={stock.current_price} formatter={(v) => v.toFixed(2)} />
+        </span>
+
+        <div
+          className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full font-mono num ${
+            isPositive
+              ? "bg-profit-dim text-profit"
+              : "bg-loss-dim text-loss"
+          }`}
+        >
+          {isPositive ? (
+            <TrendingUp className="w-3 h-3 shrink-0" />
+          ) : (
+            <TrendingDown className="w-3 h-3 shrink-0" />
+          )}
+          <span>
+            {isPositive ? "+" : ""}
+            {dayChangePct.toFixed(2)}%
+          </span>
+        </div>
+      </div>
+
+      {/* Bottom Row: 6M Forecast Range Visual Bar */}
+      <div className="pt-2.5 border-t border-rule w-full">
+        <div className="flex items-center justify-between text-xs text-ink-muted mb-1.5 font-medium">
+          <span className="flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-accent shrink-0" />
+            <span>6M Forecast Range</span>
+          </span>
+          <span className="font-semibold text-accent">
+            <span className="font-mono num">
               {basePct >= 0 ? "+" : ""}
-              {basePct.toFixed(1)}% base
-            </span>
-          </div>
-
-          {/* Visual Progress / Range Bar */}
-          <div
-            data-testid="forecast-6m-bar"
-            className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 relative overflow-hidden flex items-center"
-            title={`6M Forecast: Pessimistic ${pessimisticPct}% to Optimistic ${optimisticPct}%`}
-          >
-            <div
-              className="h-full rounded-full bg-teal-600 dark:bg-teal-500 transition-transform duration-300"
-              style={{ width: `${baseOffsetPct}%` }}
-            />
-            {/* Base indicator pin */}
-            <div
-              className="absolute w-1.5 h-3 bg-white dark:bg-violet-200 rounded-full shadow-sm"
-              style={{ left: `calc(${baseOffsetPct}% - 3px)` }}
-            />
-          </div>
-
-          {/* Range Labels */}
-          <div className="flex justify-between text-[9px] text-[var(--text-muted)] mt-1 font-mono">
-            <span>Low: {pessimisticPct.toFixed(0)}%</span>
-            <span>High: +{optimisticPct.toFixed(0)}%</span>
-          </div>
+              {basePct.toFixed(1)}%
+            </span>{" "}
+            base
+          </span>
         </div>
-      </GlassCard>
+
+        {/* Visual Progress / Range Bar */}
+        <div
+          data-testid="forecast-6m-bar"
+          className="w-full h-2 rounded-full bg-paper-3 relative overflow-hidden flex items-center"
+          title={`6M Forecast: Pessimistic ${pessimisticPct}% to Optimistic ${optimisticPct}%`}
+        >
+          <div
+            className="h-full rounded-full bg-accent"
+            style={{ width: `${baseOffsetPct}%` }}
+          />
+          <div
+            className="absolute w-1.5 h-3 bg-paper rounded-full"
+            style={{ left: `calc(${baseOffsetPct}% - 3px)` }}
+          />
+        </div>
+
+        {/* Range Labels */}
+        <div className="flex justify-between text-[11px] text-ink-muted mt-1.5">
+          <span>
+            Low:{" "}
+            <span className="font-mono num text-ink-2">
+              {pessimisticPct.toFixed(0)}%
+            </span>
+          </span>
+          <span>
+            High:{" "}
+            <span className="font-mono num text-profit">
+              +{optimisticPct.toFixed(0)}%
+            </span>
+          </span>
+        </div>
+      </div>
     </motion.div>
   );
 };

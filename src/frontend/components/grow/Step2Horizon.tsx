@@ -81,13 +81,13 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <span className="text-xs font-medium text-teal-600 dark:text-teal-400">
-          Step 2 of 4
+        <span className="text-xs font-display font-medium text-accent">
+          Step 2 of 3
         </span>
-        <h2 className="text-2xl font-bold text-[var(--text-main)] tracking-tight">
+        <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
           Choose your investment horizon
         </h2>
-        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+        <p className="font-body text-xs sm:text-sm text-ink-muted">
           QuantNiti adjusts risk factor weights and quantile projections based on your timeframe.
         </p>
       </div>
@@ -100,44 +100,46 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
             <motion.button
               key={opt.id}
               type="button"
-              whileTap={{ scale: 0.98 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => handleSelectPreset(opt.id)}
               aria-label={`${opt.title} - ${opt.stance}`}
-              className={`relative p-4 rounded-xl border text-left flex flex-col justify-between gap-3 transition-colors duration-150 cursor-pointer focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none ${
+              className={`relative p-4 rounded-card border text-left flex flex-col justify-between gap-3 transition-colors duration-150 cursor-pointer focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-paper-2 disabled:opacity-50 disabled:cursor-not-allowed ${
                 isSelected
-                  ? "bg-teal-50 dark:bg-teal-950/40 border-teal-500 shadow-sm text-[var(--text-main)]"
-                  : "bg-[var(--bg-card)] hover:border-slate-300 dark:hover:border-slate-700 border-[var(--border-subtle)] text-[var(--text-main)]"
+                  ? "bg-accent-dim border-accent shadow-card text-ink"
+                  : "bg-[var(--bg-card)] hover:border-rule-strong border-rule text-ink"
               }`}
             >
               {/* Top Row: Title + Badge/Check */}
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-base text-[var(--text-main)]">{opt.title}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display font-bold text-base text-ink">{opt.title}</span>
                     {opt.recommended && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/30 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
-                        <Star className="w-2.5 h-2.5 fill-violet-600 dark:fill-violet-300" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-paper-2 text-xs font-display font-semibold text-accent">
+                        <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                         Recommended
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-medium text-violet-600 dark:text-violet-400">{opt.stance}</span>
+                  <span className="font-display text-xs font-medium text-accent block">
+                    {opt.stance}
+                  </span>
                 </div>
 
                 {/* Radio checkmark */}
                 <div
                   className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                     isSelected
-                      ? "border-violet-400 bg-violet-600 text-white"
-                      : "border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800"
+                      ? "border-accent bg-accent text-accent-ink"
+                      : "border-rule-strong bg-paper-2"
                   }`}
                 >
-                  {isSelected && <Check className="w-3 h-3 text-white" />}
+                  {isSelected && <Check className="w-3 h-3 text-current" aria-hidden="true" />}
                 </div>
               </div>
 
               {/* Description */}
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+              <p className="font-body text-xs text-ink-muted leading-relaxed">
                 {opt.description}
               </p>
             </motion.button>
@@ -147,21 +149,25 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
 
       {/* Manual / Custom Horizon Input Section */}
       <div
-        className={`p-4 rounded-xl border transition-colors duration-150 ${
+        className={`p-4 rounded-card border transition-colors duration-150 ${
           isCustomMode
-            ? "bg-teal-50 dark:bg-teal-950/40 border-teal-500 shadow-sm"
-            : "bg-[var(--bg-card)] border-[var(--border-subtle)]"
+            ? "bg-accent-dim border-accent shadow-card"
+            : "bg-[var(--bg-card)] border-rule"
         }`}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-            <span className="text-sm font-semibold text-[var(--text-main)]">
+            <Sliders className="w-4 h-4 text-accent" aria-hidden="true" />
+            <span className="font-display text-sm font-semibold text-ink">
               Custom horizon
             </span>
           </div>
-          <span className="font-mono text-sm font-semibold px-3 py-1 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
-            {customMonths} Months ({customMonths >= 12 ? (customMonths / 12).toFixed(1) + " Y" : `${customMonths * 30} Days`})
+          <span className="font-display text-xs sm:text-sm font-semibold px-3 py-1 rounded-input bg-paper-2 text-accent">
+            <span className="font-mono font-tabular">{customMonths}</span> Months (
+            <span className="font-mono font-tabular">
+              {customMonths >= 12 ? (customMonths / 12).toFixed(1) : customMonths * 30}
+            </span>{" "}
+            {customMonths >= 12 ? "Y" : "Days"})
           </span>
         </div>
 
@@ -171,11 +177,12 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
           max={36}
           step={1}
           value={customMonths}
+          aria-label="Custom horizon in months"
           onChange={handleCustomSliderChange}
-          className="w-full accent-violet-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none"
+          className="w-full accent-accent cursor-pointer h-2 bg-paper-3 rounded-full appearance-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
         />
 
-        <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-mono mt-1.5">
+        <div className="flex justify-between font-body text-xs text-ink-muted mt-1.5">
           <span>1 Month</span>
           <span>12 Months (1Y)</span>
           <span>24 Months (2Y)</span>

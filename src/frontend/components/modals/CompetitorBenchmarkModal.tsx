@@ -71,13 +71,17 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
-            <Layers className="w-4 h-4" />
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+            <Layers className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="font-bold text-[var(--text-main)] text-base">QuantNiti vs Competitors</h3>
-            <p className="text-[11px] text-[var(--text-muted)]">Algorithmic Advantage & Fee Drag Calculator</p>
+            <h3 className="font-display font-semibold text-ink text-base">
+              QuantNiti vs Competitors
+            </h3>
+            <p className="text-[11px] text-ink-muted">
+              Algorithmic Advantage &amp; Fee Drag Calculator
+            </p>
           </div>
         </div>
       }
@@ -85,58 +89,58 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
     >
       <div className="space-y-5 pt-1">
         {/* Comparison Matrix Table */}
-        <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)]">
+        <div className="overflow-x-auto rounded-card bg-paper-2">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)]">
-                <th className="py-2.5 px-3">Capability</th>
-                <th className="py-2.5 px-2 text-center text-accent font-bold bg-violet-500/10">
+              <tr className="border-b border-rule bg-paper-3 text-ink-muted">
+                <th scope="col" className="py-2.5 px-3">Capability</th>
+                <th scope="col" className="py-2.5 px-2 text-center text-accent font-semibold bg-accent-dim">
                   QuantNiti
                 </th>
-                <th className="py-2.5 px-2 text-center">Smallcase</th>
-                <th className="py-2.5 px-2 text-center">Groww</th>
-                <th className="py-2.5 px-2 text-center">Active MFs</th>
+                <th scope="col" className="py-2.5 px-2 text-center">Smallcase</th>
+                <th scope="col" className="py-2.5 px-2 text-center">Groww</th>
+                <th scope="col" className="py-2.5 px-2 text-center">Active MFs</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody className="divide-y divide-rule">
               {COMPARISON_ROWS.map((row, idx) => (
-                <tr key={idx} className="hover:bg-violet-500/10 transition-colors">
+                <tr key={idx} className="hover:bg-paper-3/60 transition-colors">
                   <td className="py-3 px-3">
-                    <span className="font-semibold text-[var(--text-main)] block">{row.feature}</span>
-                    <span className="text-[10px] text-[var(--text-muted)] block mt-0.5 line-clamp-1">
+                    <span className="font-semibold text-ink block">{row.feature}</span>
+                    <span className="text-[10px] text-ink-muted block mt-0.5 line-clamp-1">
                       {row.detail}
                     </span>
                   </td>
-                  <td className="py-3 px-2 text-center bg-violet-500/10">
+                  <td className="py-3 px-2 text-center bg-accent-dim">
                     {row.quantniti ? (
-                      <span className="inline-flex w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 items-center justify-center">
-                        <Check className="w-3.5 h-3.5" />
+                      <span className="inline-flex w-5 h-5 rounded-full bg-profit-dim text-profit items-center justify-center">
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     ) : (
-                      <span className="inline-flex w-5 h-5 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-300 items-center justify-center">
-                        <X className="w-3.5 h-3.5" />
+                      <span className="inline-flex w-5 h-5 rounded-full bg-loss-dim text-loss items-center justify-center">
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     )}
                   </td>
                   <td className="py-3 px-2 text-center">
                     {row.smallcase ? (
-                      <Check className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+                      <Check className="w-3.5 h-3.5 mx-auto text-ink-muted" aria-hidden="true" />
                     ) : (
-                      <X className="w-3.5 h-3.5 mx-auto text-slate-300 dark:text-slate-600" />
+                      <X className="w-3.5 h-3.5 mx-auto text-rule-strong" aria-hidden="true" />
                     )}
                   </td>
                   <td className="py-3 px-2 text-center">
                     {row.groww ? (
-                      <Check className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+                      <Check className="w-3.5 h-3.5 mx-auto text-ink-muted" aria-hidden="true" />
                     ) : (
-                      <X className="w-3.5 h-3.5 mx-auto text-slate-300 dark:text-slate-600" />
+                      <X className="w-3.5 h-3.5 mx-auto text-rule-strong" aria-hidden="true" />
                     )}
                   </td>
                   <td className="py-3 px-2 text-center">
                     {row.mutualFunds ? (
-                      <Check className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+                      <Check className="w-3.5 h-3.5 mx-auto text-ink-muted" aria-hidden="true" />
                     ) : (
-                      <X className="w-3.5 h-3.5 mx-auto text-slate-300 dark:text-slate-600" />
+                      <X className="w-3.5 h-3.5 mx-auto text-rule-strong" aria-hidden="true" />
                     )}
                   </td>
                 </tr>
@@ -146,49 +150,55 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
         </div>
 
         {/* Dynamic Fee Drag Calculator */}
-        <div className="p-4 rounded-2xl bg-violet-500/5 dark:bg-gradient-to-br dark:from-violet-950/40 dark:to-slate-900/60 border border-[var(--border-subtle)] space-y-3">
+        <div className="p-4 rounded-card bg-paper-2 space-y-3">
           <div className="flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-accent" />
-            <h4 className="text-xs font-semibold text-[var(--text-main)]">
+            <Calculator className="w-4 h-4 text-accent" aria-hidden="true" />
+            <h4 className="text-xs font-display font-semibold text-ink">
               10-year mutual fund fee drag calculator
             </h4>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] text-[var(--text-muted)] font-medium">Invested Capital (₹)</label>
+              <label htmlFor="benchmark-capital-input" className="text-[11px] text-ink-muted font-medium">
+                Invested Capital (₹)
+              </label>
               <input
+                id="benchmark-capital-input"
                 type="number"
                 value={capital}
                 onChange={(e) => setCapital(Number(e.target.value))}
                 step={10000}
-                className="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs focus:outline-none focus:border-accent shadow-sm"
+                className="w-full px-3 py-1.5 rounded-input bg-[var(--bg-card)] border border-rule text-ink font-mono num text-xs focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] text-[var(--text-muted)] font-medium">MF Expense Ratio (%)</label>
+              <label htmlFor="benchmark-expense-input" className="text-[11px] text-ink-muted font-medium">
+                MF Expense Ratio (%)
+              </label>
               <input
+                id="benchmark-expense-input"
                 type="number"
                 value={expenseRatioPct}
                 onChange={(e) => setExpenseRatioPct(Number(e.target.value))}
                 step={0.1}
                 min={0.5}
                 max={3.0}
-                className="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs focus:outline-none focus:border-accent shadow-sm"
+                className="w-full px-3 py-1.5 rounded-input bg-[var(--bg-card)] border border-rule text-ink font-mono num text-xs focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
               />
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-2">
+          <div className="p-3 rounded-input bg-loss-dim flex items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] text-rose-600 dark:text-rose-300 font-medium block">
+              <span className="text-[11px] text-loss font-medium block">
                 Estimated Wealth Siphoned by Fund Fees
               </span>
-              <span className="text-lg font-black text-rose-600 dark:text-rose-400">
+              <span className="text-lg font-display font-semibold text-loss font-mono num">
                 ₹{totalFeeLost.toLocaleString("en-IN")}
               </span>
             </div>
-            <span className="text-[10px] text-[var(--text-muted)] text-right max-w-[140px]">
+            <span className="text-[10px] text-ink-2 text-right max-w-[140px]">
               Direct stock baskets via QuantNiti charge zero ongoing AUM fee drag.
             </span>
           </div>
@@ -203,7 +213,7 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
                 onClose();
                 onNavigateToGrow();
               }}
-              icon={<ArrowRight className="w-4 h-4" />}
+              icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
             >
               Discover Your Zero-Commission AI Basket
             </PrimaryButton>

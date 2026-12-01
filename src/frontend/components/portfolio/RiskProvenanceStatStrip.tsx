@@ -144,50 +144,50 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
     <div
       role="region"
       aria-label="Portfolio risk exposure and data provenance"
-      className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-2 px-3 text-xs text-[var(--text-muted)] bg-[var(--bg-card-subtle)] rounded-xl border border-[var(--border-subtle)] ${className}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 px-3.5 text-xs text-ink-muted bg-paper-2 rounded-card border border-rule ${className}`}
     >
       {/* 1. Data Freshness & Provenance */}
       <div className="flex items-center gap-2">
         <span className="relative flex h-2 w-2" aria-hidden="true">
           {derived.isLive ? (
             <>
-              <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-profit opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-profit" />
             </>
           ) : (
-            <span className="inline-flex rounded-full h-2 w-2 bg-teal-500" />
+            <span className="inline-flex rounded-full h-2 w-2 bg-accent" />
           )}
         </span>
-        <span className="font-medium text-[var(--text-main)]">
+        <span className="font-medium text-ink">
           {derived.syncStatus}
         </span>
-        <span className="px-1.5 py-0.5 rounded text-[11px] text-[var(--text-muted)] bg-slate-500/10 border border-slate-500/20">
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium text-ink-2 bg-paper-3">
           {derived.sourceTag}
         </span>
       </div>
 
       <span
-        className="hidden sm:inline-block w-px h-3 bg-[var(--border-subtle)]"
+        className="hidden sm:inline-block w-px h-3.5 bg-rule"
         aria-hidden="true"
       />
 
       {/* 2. Beta vs NIFTY 50 */}
       <div className="flex items-center gap-1.5">
-        <span className="text-[var(--text-muted)]">Beta (vs NIFTY 50):</span>
-        <span className="font-semibold text-[var(--text-main)] tabular-nums">
+        <span className="text-ink-muted">Beta (vs NIFTY 50):</span>
+        <span className="font-semibold text-ink font-mono num">
           {derived.beta.toFixed(2)}
         </span>
       </div>
 
       <span
-        className="hidden sm:inline-block w-px h-3 bg-[var(--border-subtle)]"
+        className="hidden sm:inline-block w-px h-3.5 bg-rule"
         aria-hidden="true"
       />
 
       {/* 3. 1D VaR (95% Parametric) */}
       <div className="flex items-center gap-1.5">
-        <span className="text-[var(--text-muted)]">1D VaR (95% Parametric):</span>
-        <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+        <span className="text-ink-muted">1D VaR (95% Parametric):</span>
+        <span className="font-semibold text-loss font-mono num">
           {derived.var1d > 0
             ? `-${derived.var1d.toFixed(2)}%`
             : `${derived.var1d.toFixed(2)}%`}
@@ -195,48 +195,48 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       </div>
 
       <span
-        className="hidden sm:inline-block w-px h-3 bg-[var(--border-subtle)]"
+        className="hidden sm:inline-block w-px h-3.5 bg-rule"
         aria-hidden="true"
       />
 
       {/* 4. Max Sector Concentration */}
       <div className="flex items-center gap-1.5">
-        <span className="text-[var(--text-muted)]">Max Sector Concentration:</span>
-        <span className="font-semibold text-[var(--text-main)] tabular-nums">
+        <span className="text-ink-muted">Max Sector Concentration:</span>
+        <span className="font-semibold text-ink font-mono num">
           {derived.sectorConcentration.weightPct.toFixed(1)}%
         </span>
-        <span className="text-[var(--text-muted)]">
+        <span className="text-ink-2">
           {derived.sectorConcentration.sector}
         </span>
       </div>
 
       <span
-        className="hidden sm:inline-block w-px h-3 bg-[var(--border-subtle)]"
+        className="hidden sm:inline-block w-px h-3.5 bg-rule"
         aria-hidden="true"
       />
 
       {/* 5. Target Drift */}
-      <div className="flex items-center gap-1.5 font-mono">
-        <span className="text-[var(--text-muted)]">Target Drift:</span>
+      <div className="flex items-center gap-1.5">
+        <span className="text-ink-muted">Target Drift:</span>
         <span
-          className={`font-semibold tabular-nums px-1.5 py-0.5 rounded ${
+          className={`font-semibold font-mono num px-1.5 py-0.5 rounded-md ${
             derived.targetDriftStatus === "in_bounds"
-              ? "text-emerald-600 dark:text-emerald-400"
+              ? "text-profit bg-profit-dim"
               : derived.targetDriftStatus === "warning"
-              ? "text-[var(--color-warning)] bg-[var(--color-warning-subtle)] border border-[var(--color-warning)]/20"
-              : "text-rose-600 dark:text-rose-400"
+              ? "text-warning bg-warning-subtle"
+              : "text-loss bg-loss-dim"
           }`}
         >
           ±{derived.targetDriftPct.toFixed(1)}%
         </span>
         <span
-          className={
+          className={`font-medium ${
             derived.targetDriftStatus === "in_bounds"
-              ? "text-emerald-700 dark:text-emerald-400"
+              ? "text-profit"
               : derived.targetDriftStatus === "warning"
-              ? "text-[var(--color-warning)]"
-              : "text-rose-700 dark:text-rose-400"
-          }
+              ? "text-warning"
+              : "text-loss"
+          }`}
         >
           {derived.driftLabel}
         </span>

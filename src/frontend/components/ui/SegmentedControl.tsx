@@ -33,7 +33,7 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
   return (
     <div
       role="tablist"
-      className={`relative inline-flex p-1 rounded-2xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] backdrop-blur-sm ${className}`}
+      className={`relative inline-flex p-1 rounded-input bg-paper-3 border border-rule ${className}`}
     >
       {normalizedOptions.map((option) => {
         const isActive = option.value === value;
@@ -44,17 +44,17 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
             aria-selected={isActive}
             type="button"
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors duration-150 ${
+            className={`relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] font-display text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
-                ? "text-white"
-                : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                ? "text-paper dark:text-accent-ink"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
             {isActive && (
               <motion.div
                 layoutId={activeLayoutId}
                 transition={springTransition}
-                className="absolute inset-0 z-[-1] rounded-xl bg-slate-900 dark:bg-teal-600 shadow-sm"
+                className="absolute inset-0 z-[-1] rounded-[6px] bg-ink dark:bg-accent shadow-card"
               />
             )}
             {option.icon}

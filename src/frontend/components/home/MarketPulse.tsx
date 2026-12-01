@@ -5,6 +5,13 @@ import { marketStream, MarketTick } from "../../services/marketStream";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { apiUrl } from "../../config";
 
+export interface NiftyQuotePayload {
+  symbol?: string;
+  current_price?: number;
+  day_change?: number;
+  day_change_pct?: number;
+}
+
 export interface MarketPulseProps {
   className?: string;
 }
@@ -46,21 +53,27 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
     // Initial fetch for NIFTY 50 live quote snapshot
     const fetchSnapshot = async () => {
       try {
-        const data = await request<any>("market-pulse-init", apiUrl("/api/market/quote/^NSEI"));
+        const data = await request<NiftyQuotePayload>(
+          "market-pulse-init",
+          apiUrl("/api/market/quote/^NSEI")
+        );
         if (data && typeof data.current_price === "number") {
           setNiftyPrice(data.current_price);
-          setNiftyChange(data.day_change || 0);
-          setNiftyChangePct(data.day_change_pct || 0);
+          setNiftyChange(data.day_change ?? 0);
+          setNiftyChangePct(data.day_change_pct ?? 0);
           setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour12: false }));
         }
       } catch {
         // Fallback to alternative quote path or retain state
         try {
-          const fallbackData = await request<any>("market-pulse-fallback", apiUrl("/api/v1/market/quote/^NSEI"));
+          const fallbackData = await request<NiftyQuotePayload>(
+            "market-pulse-fallback",
+            apiUrl("/api/v1/market/quote/^NSEI")
+          );
           if (fallbackData && typeof fallbackData.current_price === "number") {
             setNiftyPrice(fallbackData.current_price);
-            setNiftyChange(fallbackData.day_change || 0);
-            setNiftyChangePct(fallbackData.day_change_pct || 0);
+            setNiftyChange(fallbackData.day_change ?? 0);
+            setNiftyChangePct(fallbackData.day_change_pct ?? 0);
           }
         } catch {
           // Keep resilient fallback
@@ -85,7 +98,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
         setNiftyPrice(tick.price);
         if (typeof tick.change === "number") {
           setNiftyChange(tick.change);
-          setNiftyChangePct(typeof tick.change_pct === "number" ? tick.change_pct : (tick.change / (tick.price - tick.change || 1)) * 100);
+          setNiftyChangePct(
+            typeof tick.change_pct === "number"
+              ? tick.change_pct
+              : (tick.change / (tick.price - tick.change || 1)) * 100
+          );
         } else if (typeof tick.priceDelta === "number") {
           setNiftyChange(tick.priceDelta);
           const pct = (tick.priceDelta / (tick.price - tick.priceDelta || 1)) * 100;
@@ -110,36 +127,37 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
       data-testid="market-pulse-card"
       className={`p-5 flex flex-col gap-3 ${className}`}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-xl bg-accent/10 flex items-center justify-center text-accent">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
             <Activity className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="font-extrabold text-sm tracking-tight text-[var(--text-main)]">
+          <div className="min-w-0">
+            <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               NIFTY 50
             </h3>
-            <span className="text-[10px] text-[var(--text-muted)] font-medium">
-              National Stock Exchange • {lastUpdated}
+            <span className="font-body text-xs text-ink-muted block truncate">
+              National Stock Exchange ·{" "}
+              <span className="font-mono font-tabular">{lastUpdated}</span>
             </span>
           </div>
         </div>
 
         {isMarketOpen ? (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border backdrop-blur-sm bg-accent/5 border-accent/20 text-accent">
-            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-accent-dim border-accent/25 text-accent whitespace-nowrap shrink-0">
+            <span className="w-2 h-2 rounded-full bg-accent motion-safe:animate-pulse motion-reduce:animate-none" />
             <span>Market Open</span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border backdrop-blur-sm bg-[var(--color-warning-subtle)] border-[var(--color-warning)]/20 text-[var(--color-warning)]">
-            <span className="w-2 h-2 rounded-full bg-[var(--color-warning)]" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-warning-subtle border-warning/25 text-warning whitespace-nowrap shrink-0">
+            <span className="w-2 h-2 rounded-full bg-warning" />
             <span>Market Closed</span>
           </div>
         )}
       </div>
 
-      <div className="flex items-baseline justify-between pt-1">
-        <div className="text-2xl font-black tracking-tight text-[var(--text-main)] font-mono">
+      <div className="flex items-baseline justify-between gap-3 pt-1">
+        <div className="text-2xl font-bold tracking-tight text-ink font-mono font-tabular">
           ₹
           <AnimatedNumber
             value={niftyPrice}
@@ -153,16 +171,16 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
         </div>
 
         <div
-          className={`inline-flex items-center gap-1 font-bold text-xs px-2 py-0.5 rounded-lg font-mono ${
+          className={`inline-flex items-center gap-1 font-semibold text-xs px-2.5 py-1 rounded-input font-mono font-tabular border whitespace-nowrap ${
             isPositive
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-              : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
+              ? "bg-profit-dim text-profit border-profit/25"
+              : "bg-loss-dim text-loss border-loss/25"
           }`}
         >
           {isPositive ? (
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
           ) : (
-            <ArrowDownRight className="w-3.5 h-3.5" />
+            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
           )}
           <span>
             {isPositive ? "+" : ""}

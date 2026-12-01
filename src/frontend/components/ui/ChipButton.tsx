@@ -24,13 +24,13 @@ export const ChipButton: React.FC<ChipButtonProps> = ({
 
   return (
     <motion.button
-      whileTap={disabled ? undefined : { scale: 0.97 }}
+      whileTap={disabled ? undefined : { scale: 0.975 }}
       disabled={disabled}
       type={type}
-      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors transition-transform duration-150 border disabled:opacity-50 disabled:pointer-events-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none ${
+      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-full font-display text-xs font-medium whitespace-nowrap transition-colors transition-transform duration-150 border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         isSelected
-          ? "bg-slate-900 text-white border-slate-900 dark:bg-teal-600 dark:border-teal-500 shadow-sm"
-          : "bg-[var(--bg-card-subtle)] text-[var(--text-main)] border-[var(--border-subtle)] hover:border-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+          ? "bg-slate-900 text-paper border-ink dark:bg-accent dark:text-accent-ink dark:border-accent shadow-card"
+          : "bg-paper-2 text-ink border-rule hover:border-rule-strong hover:bg-paper-3"
       } ${className}`}
       {...props}
     >

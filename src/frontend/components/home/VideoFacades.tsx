@@ -7,7 +7,6 @@ export interface VideoFacadeItem {
   title: string;
   duration: string;
   category: string;
-  gradient: string;
   watchUrl: string;
   summary: string;
   keyTakeaways: string[];
@@ -19,14 +18,13 @@ export const VIDEO_EXPLAINERS: VideoFacadeItem[] = [
     title: "Machine Learning & Regime Alpha in Asset Management",
     duration: "14:20",
     category: "Regime ML",
-    gradient: "from-violet-600 to-indigo-700",
     watchUrl: "https://www.youtube.com/results?search_query=machine+learning+market+regime+detection+gaussian+mixture+models",
     summary:
       "Discover how unsupervised Gaussian Mixture Models (GMM) cluster historical returns and volatility into Bull, Sideways, and Bear regimes to dynamically cushion portfolio downside without guessing market tops and bottoms.",
     keyTakeaways: [
       "Unsupervised GMM clusters historical volatility & returns into 3 discrete macro regimes.",
       "Automatically increases defensive cash reserves from 5% up to 40% in high-volatility turbulence.",
-      "Protects compounded capital from brutal drawdowns while capturing upside during expansions.",
+      "Protects compounded capital from deep drawdowns while capturing upside during expansions.",
     ],
   },
   {
@@ -34,7 +32,6 @@ export const VIDEO_EXPLAINERS: VideoFacadeItem[] = [
     title: "Monte Carlo Risk Simulators Demystified",
     duration: "11:45",
     category: "Risk Math",
-    gradient: "from-purple-600 to-violet-800",
     watchUrl: "https://www.youtube.com/results?search_query=monte+carlo+simulation+portfolio+risk+geometric+brownian+motion",
     summary:
       "Explore how 1,000 Geometric Brownian Motion (GBM) stochastic paths project probable portfolio outcomes so you know your worst-case drawdown and probability of ruin before committing capital.",
@@ -49,7 +46,6 @@ export const VIDEO_EXPLAINERS: VideoFacadeItem[] = [
     title: "Hierarchical Risk Parity (HRP) by Marcos López de Prado",
     duration: "18:30",
     category: "Quant Portfolio",
-    gradient: "from-emerald-600 to-teal-800",
     watchUrl: "https://www.youtube.com/results?search_query=hierarchical+risk+parity+marcos+lopez+de+prado+portfolio",
     summary:
       "Learn why traditional Markowitz mean-variance optimization fails in real markets and how tree clustering on correlation distance matrices builds robust risk-balanced portfolios without matrix inversion.",
@@ -64,7 +60,6 @@ export const VIDEO_EXPLAINERS: VideoFacadeItem[] = [
     title: "Systematic Trading & Virtual Paper Simulation",
     duration: "8:50",
     category: "Simulation",
-    gradient: "from-indigo-600 to-slate-800",
     watchUrl: "https://www.youtube.com/results?search_query=systematic+investing+rules+zerodha+varsity",
     summary:
       "Master systematic investing principles safely through zero-risk algorithmic paper simulation with a virtual ₹1,00,000 wallet before deploying real capital on Indian brokerages.",
@@ -89,27 +84,27 @@ export const VideoFacades: React.FC<VideoFacadesProps> = ({ className = "" }) =>
 
   return (
     <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-xl bg-accent/10 flex items-center justify-center text-accent">
-            <Video className="w-4 h-4 text-accent" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+            <Video className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="font-extrabold text-sm tracking-tight text-[var(--text-main)]">
+          <div className="min-w-0">
+            <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Video Explainers & Masterclasses
             </h3>
-            <span className="text-[10px] text-[var(--text-muted)] font-medium">
-              Verified Educational Resources & Primary Source Lectures
-            </span>
+            <p className="text-xs text-ink-muted">
+              Verified educational resources & primary source lectures
+            </p>
           </div>
         </div>
-        <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-[10px] font-bold text-violet-600 dark:text-violet-300 border border-violet-500/20">
-          {VIDEO_EXPLAINERS.length} Masterclasses
+        <span className="px-2.5 py-0.5 rounded-full bg-accent-dim text-xs font-medium text-accent shrink-0 whitespace-nowrap">
+          <span className="font-mono font-tabular num">{VIDEO_EXPLAINERS.length}</span> Masterclasses
         </span>
       </div>
 
       {/* Video Selection Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-2 px-2">
+      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
         {VIDEO_EXPLAINERS.map((v) => {
           const isSelected = v.id === selectedVideo.id;
           return (
@@ -118,10 +113,10 @@ export const VideoFacades: React.FC<VideoFacadesProps> = ({ className = "" }) =>
               type="button"
               data-testid="video-facade-card"
               onClick={() => setSelectedVideo(v)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 min-h-[34px] rounded-full text-xs font-medium shrink-0 whitespace-nowrap cursor-pointer active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors transition-transform duration-150 motion-reduce:transition-none ${
                 isSelected
-                  ? "bg-slate-900 text-white dark:bg-teal-600 shadow-sm"
-                  : "bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]"
+                  ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink shadow-card"
+                  : "bg-paper-2 text-ink-2 hover:bg-paper-3 hover:text-ink"
               }`}
             >
               {v.category}
@@ -130,47 +125,47 @@ export const VideoFacades: React.FC<VideoFacadesProps> = ({ className = "" }) =>
         })}
       </div>
 
-      {/* Active Video Resource Card */}
-      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] flex flex-col gap-3">
+      {/* Active Video Resource Well */}
+      <div className="p-4 rounded-card bg-paper-2 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-input bg-accent-dim text-accent">
                 {selectedVideo.category}
               </span>
-              <span className="text-xs text-[var(--text-muted)] flex items-center gap-1 font-mono">
-                <Clock className="w-3 h-3" />
-                {selectedVideo.duration}
+              <span className="text-xs text-ink-muted inline-flex items-center gap-1">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span className="font-mono font-tabular num">{selectedVideo.duration}</span>
               </span>
             </div>
-            <h4 className="font-bold text-base text-[var(--text-main)] leading-snug">
+            <h4 className="font-display font-semibold text-base text-ink leading-snug">
               {selectedVideo.title}
             </h4>
           </div>
         </div>
 
-        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+        <p className="text-xs text-ink-2 leading-relaxed">
           {selectedVideo.summary}
         </p>
 
         {/* Key Takeaways */}
-        <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
-          <span className="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+        <div className="space-y-2 pt-2.5 border-t border-rule">
+          <span className="text-xs font-medium text-ink-muted inline-flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
             Key technical takeaways
           </span>
           <div className="space-y-1.5">
             {selectedVideo.keyTakeaways.map((takeaway, i) => (
-              <div key={i} className="flex items-start gap-2 text-xs text-[var(--text-main)]">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                <span className="leading-tight">{takeaway}</span>
+              <div key={i} className="flex items-start gap-2 text-xs text-ink">
+                <CheckCircle2 className="w-3.5 h-3.5 text-profit shrink-0 mt-0.5" />
+                <span className="leading-snug">{takeaway}</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* Direct Link Action */}
-        <div className="pt-2">
+        <div className="pt-1">
           <PrimaryButton
             fullWidth
             onClick={() => handleOpenLink(selectedVideo.watchUrl)}

@@ -27,7 +27,6 @@ export const RebalanceBanner: React.FC<RebalanceBannerProps> = ({
 }) => {
   if (!isRebalanceRecommended) return null;
 
-  // Compute pre-trade statutory friction
   const orders = estimatedRebalanceOrders || [
     { symbol: "RELIANCE", action: "SELL", shares: 4, price: 2840 },
     { symbol: "TCS", action: "BUY", shares: 3, price: 4120 },
@@ -35,28 +34,28 @@ export const RebalanceBanner: React.FC<RebalanceBannerProps> = ({
   const friction = calculateIndianStatutoryFriction(orders);
 
   return (
-    <GlassCard className="p-4 bg-[var(--color-warning-subtle)] border border-[var(--color-warning)]/30 space-y-3">
+    <GlassCard className="p-4 bg-warning-subtle border-warning/30 space-y-3">
       <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-xl bg-[var(--color-warning)]/20 flex items-center justify-center text-[var(--color-warning)] shrink-0 mt-0.5">
-          <AlertTriangle className="w-4 h-4" />
+        <div className="w-8 h-8 rounded-input bg-warning/15 flex items-center justify-center text-warning shrink-0 mt-0.5">
+          <AlertTriangle className="w-4 h-4" aria-hidden="true" />
         </div>
-        <div className="space-y-1 flex-1">
+        <div className="space-y-2 flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h4 className="text-xs font-bold text-[var(--color-warning)]">
+            <h4 className="text-xs font-display font-semibold text-warning">
               Regime-shift rebalance recommended
             </h4>
           </div>
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+          <p className="text-xs text-ink-2 leading-relaxed">
             {triggerReason}
           </p>
 
-          {/* Unboxed Statutory Friction Breakdown */}
-          <div className="mt-2 p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-1 font-mono text-[11px]">
-            <div className="font-bold text-[var(--text-main)]">
+          {/* Borderless surface well inside GlassCard (Gate 4 compliant) */}
+          <div className="p-3 rounded-input bg-paper dark:bg-paper-3 space-y-1 text-xs">
+            <div className="font-semibold text-ink font-mono num">
               {friction.frictionSummary}
             </div>
-            <div className="text-[10px] text-[var(--text-muted)]">
-              Proving frequent rebalancing eats retail alpha ({friction.frictionBps.toFixed(1)} bps non-recoverable statutory drag).
+            <div className="text-[11px] text-ink-muted">
+              Frequent rebalancing eats retail alpha (<span className="font-mono num font-semibold text-warning">{friction.frictionBps.toFixed(1)}</span> bps non-recoverable statutory drag).
             </div>
           </div>
         </div>
@@ -66,10 +65,15 @@ export const RebalanceBanner: React.FC<RebalanceBannerProps> = ({
         <PrimaryButton
           onClick={onApplyRebalance}
           disabled={isApplying}
-          icon={<RefreshCw className={`w-3.5 h-3.5 ${isApplying ? "animate-spin" : ""}`} />}
-          className="text-xs py-2 px-3.5 bg-[var(--color-warning)] hover:brightness-110 text-white"
+          icon={
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isApplying ? "motion-safe:animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+          }
+          className="text-xs py-2 px-3.5"
         >
-          {isApplying ? "Rebalancing..." : "Apply Rebalance"}
+          {isApplying ? "Rebalancing…" : "Apply Rebalance"}
         </PrimaryButton>
       </div>
     </GlassCard>

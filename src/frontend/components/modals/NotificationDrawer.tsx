@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Bell, ShieldAlert, AlertTriangle, Info, CheckCheck } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
+import { apiUrl } from "../../config";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { subscribeUserToPush } from "../../services/pwaService";
 
@@ -12,6 +13,22 @@ interface NotificationItem {
   message: string;
   timestamp: string;
   read: boolean;
+}
+
+interface RawAlertPayload {
+  alert_id?: string;
+  id?: string;
+  alert_type?: string;
+  type?: string;
+  severity?: "CRITICAL" | "WARNING" | "INFO";
+  title?: string;
+  message?: string;
+  summary?: string;
+  read?: boolean;
+}
+
+interface AlertsApiResponse {
+  alerts?: RawAlertPayload[];
 }
 
 interface NotificationDrawerProps {
@@ -62,13 +79,13 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    let intervalId: any;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
 
     const fetchAlerts = async () => {
       try {
-        const response = await request("fetch-alerts", "/api/alerts");
+        const response = (await request("fetch-alerts", apiUrl("/api/alerts"))) as AlertsApiResponse | null;
         if (response?.alerts && Array.isArray(response.alerts) && response.alerts.length > 0) {
-          const mapped: NotificationItem[] = response.alerts.map((a: any) => ({
+          const mapped: NotificationItem[] = response.alerts.map((a) => ({
             id: a.alert_id || a.id || `alert_${Math.random()}`,
             type: a.alert_type || a.type || "Regime",
             severity: a.severity || "INFO",
@@ -115,30 +132,30 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
-            <Bell className="w-4 h-4" />
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+            <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="font-bold text-[var(--text-main)] text-base">Smart Notifications</h3>
-            <p className="text-[11px] text-[var(--text-muted)]">Quantitative Risk & Regime Monitor</p>
+            <h3 className="font-display font-semibold text-ink text-base">Smart Notifications</h3>
+            <p className="text-[11px] text-ink-muted">Quantitative Risk &amp; Regime Monitor</p>
           </div>
         </div>
       }
     >
       <div className="space-y-4">
         {/* Category Filters & Mark All Read */}
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-rule pb-3">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`px-3 py-1 rounded-full text-xs font-display font-medium whitespace-nowrap active:scale-[0.985] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   activeCategory === cat
-                    ? "bg-violet-600 text-white shadow-sm"
-                    : "bg-[var(--bg-card-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]"
+                    ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink"
+                    : "bg-paper-2 text-ink-muted hover:text-ink border border-rule"
                 }`}
               >
                 {cat}
@@ -149,26 +166,28 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           <button
             type="button"
             onClick={handleMarkAllRead}
-            className="text-[11px] text-accent hover:text-violet-500 font-medium flex items-center gap-1 shrink-0 whitespace-nowrap"
+            className="text-xs text-accent hover:text-accent-hover active:scale-[0.985] font-medium flex items-center gap-1 shrink-0 whitespace-nowrap rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <CheckCheck className="w-3 h-3" />
+            <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
             Mark read
           </button>
         </div>
 
-        {/* Web Push Prompt Card */}
+        {/* Web Push Prompt Well (borderless inside ModalSheet) */}
         {!pushSubscribed && (
-          <div className="p-3.5 rounded-2xl bg-violet-500/10 dark:bg-gradient-to-r dark:from-violet-950/40 dark:via-purple-950/30 dark:to-slate-900/50 border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-card bg-accent-dim flex items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <span className="text-xs font-bold text-[var(--text-main)] block">Enable Web Push Alerts</span>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <span className="text-xs font-display font-semibold text-ink block">
+                Enable Web Push Alerts
+              </span>
+              <p className="text-[11px] text-ink-2">
                 Receive immediate push notifications on critical regime shifts.
               </p>
             </div>
             <button
               type="button"
               onClick={handleSubscribePush}
-              className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
+              className="px-3.5 py-1.5 rounded-input bg-accent hover:bg-accent-hover active:scale-[0.985] text-accent-ink text-xs font-display font-medium shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Enable
             </button>
@@ -176,9 +195,9 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         )}
 
         {/* Notification List */}
-        <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
           {filtered.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="p-8 text-center text-xs text-ink-muted">
               No notifications in this category.
             </div>
           ) : (
@@ -189,47 +208,52 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`p-3.5 rounded-xl border transition-colors duration-150 ${
+                  className={`p-3.5 rounded-input transition-colors duration-150 ${
                     !item.read
-                      ? "bg-[var(--bg-card)] dark:bg-slate-900 border-teal-500/40 shadow-sm"
-                      : "bg-[var(--bg-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]"
+                      ? "bg-paper-2"
+                      : "bg-paper/60 dark:bg-paper/40 text-ink-muted"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                        className={`w-6 h-6 rounded-input flex items-center justify-center shrink-0 ${
                           isCrit
-                            ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                            ? "bg-loss-dim text-loss"
                             : isWarn
-                            ? "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                            : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            ? "bg-warning-subtle text-warning"
+                            : "bg-profit-dim text-profit"
                         }`}
                       >
                         {isCrit ? (
-                          <ShieldAlert className="w-3.5 h-3.5" />
+                          <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                         ) : isWarn ? (
-                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                         ) : (
-                          <Info className="w-3.5 h-3.5" />
+                          <Info className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </span>
 
                       <h4
-                        className={`text-xs font-bold ${
-                          !item.read ? "text-[var(--text-main)]" : "text-[var(--text-muted)]"
+                        className={`text-xs font-display font-semibold truncate ${
+                          !item.read ? "text-ink" : "text-ink-muted"
                         }`}
                       >
                         {item.title}
                       </h4>
                     </div>
 
-                    <span className="text-[10px] text-[var(--text-muted)] shrink-0">
-                      {item.timestamp}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!item.read && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
+                      )}
+                      <span className="text-[10px] text-ink-muted">
+                        {item.timestamp}
+                      </span>
+                    </div>
                   </div>
 
-                  <p className="text-xs text-[var(--text-muted)] mt-2 pl-8 leading-relaxed">
+                  <p className="text-xs text-ink-2 mt-2 pl-8 leading-relaxed">
                     {item.message}
                   </p>
                 </div>

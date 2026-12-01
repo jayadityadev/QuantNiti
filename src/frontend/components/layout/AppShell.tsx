@@ -21,10 +21,9 @@ export function AppShell() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const { activeTab, setActiveTab, clearActiveAsyncKeys, isOnboarded } = useAppStore();
+  const isLandingRoute = location.pathname.toLowerCase() === "/landing";
 
-  // Keep route pathname in sync with activeTab in Zustand store and abort in-flight requests from prior tab
   useEffect(() => {
-    // Abort all active controllers on tab switch
     abortRegistry.abortAll("tab-switch");
     clearActiveAsyncKeys?.();
 
@@ -35,33 +34,26 @@ export function AppShell() {
     }
   }, [location.pathname, setActiveTab, clearActiveAsyncKeys]);
 
-  // Motion variants respecting reduced motion preferences
   const pageVariants = {
-    initial: shouldReduceMotion
-      ? { opacity: 0 }
-      : { opacity: 0, y: 20 },
-    animate: shouldReduceMotion
-      ? { opacity: 1 }
-      : { opacity: 1, y: 0 },
-    exit: shouldReduceMotion
-      ? { opacity: 0 }
-      : { opacity: 0, y: -10 },
+    initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
+    animate: shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 },
+    exit: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 },
   };
 
   const pageTransition = shouldReduceMotion
-    ? { duration: 0.1 }
-    : { type: "spring", stiffness: 300, damping: 25 };
+    ? { duration: 0.08 }
+    : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-main)] flex w-full transition-colors duration-200">
+    <div className="min-h-screen bg-paper text-ink flex w-full transition-colors duration-150">
       {/* Full-screen Onboarding Overlay */}
       <AnimatePresence>
         {!isOnboarded && (
           <motion.div
             key="onboarding-overlay"
             initial={{ opacity: 1 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.35, ease: "easeInOut" }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeInOut" }}
             className="fixed inset-0 z-50 overflow-hidden"
           >
             <OnboardingHero />
@@ -69,23 +61,22 @@ export function AppShell() {
         )}
       </AnimatePresence>
 
-      {/* Desktop Sidebar (visible on md: and up) */}
-      {isOnboarded && <DesktopSidebar />}
+      {/* Desktop Sidebar (visible on md: and up, hidden on standalone /landing) */}
+      {isOnboarded && !isLandingRoute && <DesktopSidebar />}
 
       {/* Main Column: Header + Content + Mobile Bottom Nav */}
       <div className="flex-1 flex flex-col min-h-screen w-full min-w-0 relative">
-        {/* Sticky Header - visible when onboarded */}
-        {isOnboarded && <Header />}
+        {isOnboarded && !isLandingRoute && <Header />}
 
-        {/* Scrollable Content Area with responsive max-w */}
         <main
-          className={`flex-1 overflow-y-auto content-bottom-safe md:pb-6 relative w-full ${
+          className={`flex-1 overflow-y-auto ${
+            isLandingRoute ? "" : "content-bottom-safe pb-28 md:pb-8"
+          } relative w-full ${
             !isOnboarded ? "invisible pointer-events-none" : ""
           }`}
           aria-hidden={!isOnboarded}
         >
-          {/* Inner container: max-w-[520px] on mobile, expanding to max-w-7xl on desktop */}
-          <div className="w-full max-w-[520px] md:max-w-7xl mx-auto min-h-full">
+          <div className={`w-full ${isLandingRoute ? "" : "max-w-[var(--container)] mx-auto"} min-h-full`}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={location.pathname}
@@ -112,18 +103,15 @@ export function AppShell() {
           </div>
         </main>
 
-        {/* Fixed Bottom Navigation (mobile only: md:hidden) */}
-        {isOnboarded && (
+        {isOnboarded && !isLandingRoute && (
           <div className="md:hidden">
             <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
           </div>
         )}
 
-        {/* Global Modals & Overlays Root */}
-        {isOnboarded && <ModalRoot />}
+        {isOnboarded && !isLandingRoute && <ModalRoot />}
 
-        {/* iOS Safari Installation Guidance Banner */}
-        {isOnboarded && <IOSInstallBanner />}
+        {isOnboarded && !isLandingRoute && <IOSInstallBanner />}
       </div>
     </div>
   );

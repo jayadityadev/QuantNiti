@@ -29,28 +29,28 @@ export const IOSInstallBanner: React.FC<IOSInstallBannerProps> = ({ forceShow = 
       {isVisible && (
         <motion.aside
           aria-label="iOS Safari Install Instructions"
-          initial={{ opacity: 0, y: 30, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.98 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          className="fixed bottom-20 left-4 right-4 max-w-[488px] mx-auto z-40 p-4 rounded-2xl bg-gradient-to-r from-violet-950/95 via-purple-950/95 to-slate-900/95 border border-violet-500/30 text-white shadow-2xl shadow-violet-950/40 backdrop-blur-md"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 16 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="fixed bottom-20 left-4 right-4 max-w-[488px] mx-auto z-40 p-4 rounded-card bg-graphite border border-rule-strong text-graphite-ink"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-violet-600/30 border border-violet-500/40 flex items-center justify-center text-violet-300 shrink-0 mt-0.5">
+              <div className="w-9 h-9 rounded-input bg-graphite-2 border border-rule-strong/40 flex items-center justify-center text-accent-secondary shrink-0 mt-0.5">
                 <Smartphone className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-xs font-bold text-white tracking-tight">
+                <h4 className="font-display text-xs font-semibold text-graphite-ink tracking-tight">
                   Install QuantNiti on iPhone
                 </h4>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Install for fullscreen regime alerts and zero-latency trading tools. Tap{" "}
-                  <span className="inline-flex items-center gap-0.5 font-semibold text-violet-300 px-1 py-0.5 rounded bg-violet-500/20">
+                <p className="text-xs text-graphite-muted leading-relaxed">
+                  Install for fullscreen regime alerts and market tools. Tap{" "}
+                  <span className="inline-flex items-center gap-0.5 font-medium text-accent-secondary px-1.5 py-0.5 rounded-[4px] bg-graphite-2">
                     <Share className="w-3 h-3 inline" /> Share
                   </span>{" "}
                   below, then select{" "}
-                  <span className="inline-flex items-center gap-0.5 font-semibold text-violet-300 px-1 py-0.5 rounded bg-violet-500/20">
+                  <span className="inline-flex items-center gap-0.5 font-medium text-accent-secondary px-1.5 py-0.5 rounded-[4px] bg-graphite-2">
                     <PlusSquare className="w-3 h-3 inline" /> Add to Home Screen
                   </span>
                   .
@@ -62,7 +62,7 @@ export const IOSInstallBanner: React.FC<IOSInstallBannerProps> = ({ forceShow = 
               type="button"
               onClick={handleDismiss}
               aria-label="Dismiss iOS Install Banner"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+              className="p-1.5 rounded-input text-graphite-muted hover:text-graphite-ink hover:bg-graphite-2 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <X className="w-4 h-4" />
             </button>

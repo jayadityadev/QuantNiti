@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppStore, RiskPersona } from "../../store/useAppStore";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { DemoPortfolio } from "./DemoPortfolio";
 import { PortfolioHeroCard } from "./PortfolioHeroCard";
@@ -13,6 +13,7 @@ import { apiUrl } from "../../config";
 import { marketStream, MarketTick } from "../../services/marketStream";
 import {
   PortfolioData,
+  PortfolioHoldingItem,
   CompoundingTrajectoryData,
   getDemoCompoundingTrajectory,
   DEMO_HOLDINGS,
@@ -39,11 +40,12 @@ export const PortfolioPage: React.FC = () => {
   useEffect(() => {
     fetch(apiUrl("/api/v1/portfolios"))
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+      .then((data: unknown) => {
         if (Array.isArray(data) && data.length > 0) {
-          setPortfolios(data);
+          const typedPortfolios = data as PortfolioData[];
+          setPortfolios(typedPortfolios);
           if (!activePortfolioId) {
-            setActivePortfolioId(data[0].portfolio_id);
+            setActivePortfolioId(typedPortfolios[0].portfolio_id);
           }
         }
       })
@@ -51,9 +53,10 @@ export const PortfolioPage: React.FC = () => {
   }, []);
 
   // Determine active portfolio
-  const activePortfolio =
-    portfolios.find((p) => p.portfolio_id === activePortfolioId) ||
-    portfolios[0] ||
+  const typedPortfolios = portfolios as PortfolioData[];
+  const activePortfolio: PortfolioData | null =
+    typedPortfolios.find((p) => p.portfolio_id === activePortfolioId) ||
+    typedPortfolios[0] ||
     null;
 
   // Real-time market tick subscription for live holdings and portfolio PnL
@@ -63,7 +66,7 @@ export const PortfolioPage: React.FC = () => {
     }
 
     const holdingSymbols = new Set(
-      activePortfolio.holdings.map((h: any) => h.symbol.replace(".NS", "").toUpperCase())
+      activePortfolio.holdings.map((h) => h.symbol.replace(".NS", "").toUpperCase())
     );
 
     const unsubscribe = marketStream.subscribe((tick: MarketTick) => {
@@ -73,15 +76,16 @@ export const PortfolioPage: React.FC = () => {
       }
 
       setPortfolios(
-        portfolios.map((p) => {
+        typedPortfolios.map((p) => {
           if (p.portfolio_id !== activePortfolio.portfolio_id) return p;
 
-          const updatedHoldings = p.holdings.map((h: any) => {
+          const updatedHoldings: PortfolioHoldingItem[] = p.holdings.map((h) => {
             if (h.symbol.replace(".NS", "").toUpperCase() === cleanSym) {
               const newPrice = tick.price;
               const newCurrentVal = Math.round(h.shares * newPrice);
               const unrealizedPnl = newCurrentVal - h.invested_amount;
-              const unrealizedPnlPct = h.invested_amount > 0 ? (unrealizedPnl / h.invested_amount) * 100 : 0;
+              const unrealizedPnlPct =
+                h.invested_amount > 0 ? (unrealizedPnl / h.invested_amount) * 100 : 0;
               return {
                 ...h,
                 current_price: newPrice,
@@ -93,7 +97,10 @@ export const PortfolioPage: React.FC = () => {
             return h;
           });
 
-          const totalHoldingsVal = updatedHoldings.reduce((sum: number, h: any) => sum + (h.current_value || 0), 0);
+          const totalHoldingsVal = updatedHoldings.reduce(
+            (sum, h) => sum + (h.current_value || 0),
+            0
+          );
           const totalVal = totalHoldingsVal + (p.cash || 0);
           const totalPnl = totalVal - p.initial_capital;
           const totalPnlPct = p.initial_capital > 0 ? (totalPnl / p.initial_capital) * 100 : 0;
@@ -126,10 +133,11 @@ export const PortfolioPage: React.FC = () => {
     let isMounted = true;
 
     async function loadTrajectory() {
+      if (!activePortfolio) return;
       try {
-        const response = await request(
+        const response = (await request(
           "portfolio-compounding",
-          "/api/portfolio/compounding",
+          apiUrl("/api/portfolio/compounding"),
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -139,7 +147,7 @@ export const PortfolioPage: React.FC = () => {
               tenure_years: 10,
             }),
           }
-        );
+        )) as CompoundingTrajectoryData | null;
 
         if (isMounted && response?.yearly_trajectories) {
           setTrajectoryData(response);
@@ -165,10 +173,9 @@ export const PortfolioPage: React.FC = () => {
   const handleCreatePortfolio = async (data: {
     name: string;
     capital: number;
-    riskPersona: any;
+    riskPersona: RiskPersona;
   }) => {
-    // Generate synthetic bluechip holdings proportional to capital
-    const newHoldings = DEMO_HOLDINGS.map((h) => {
+    const newHoldings: PortfolioHoldingItem[] = DEMO_HOLDINGS.map((h) => {
       const targetAllocation = h.weight * data.capital;
       const shares = Math.max(1, Math.floor(targetAllocation / h.current_price));
       const invested_amount = shares * h.current_price;
@@ -220,7 +227,7 @@ export const PortfolioPage: React.FC = () => {
       as_of_date: new Date().toISOString().split("T")[0],
     };
 
-    const nextPortfolios = [...portfolios, newPortfolio];
+    const nextPortfolios = [...typedPortfolios, newPortfolio];
     setPortfolios(nextPortfolios);
     setActivePortfolioId(newPortfolio.portfolio_id);
   };
@@ -233,7 +240,7 @@ export const PortfolioPage: React.FC = () => {
     );
     if (!confirmDelete) return;
 
-    const remaining = portfolios.filter(
+    const remaining = typedPortfolios.filter(
       (p) => p.portfolio_id !== activePortfolio.portfolio_id
     );
     setPortfolios(remaining);
@@ -244,9 +251,8 @@ export const PortfolioPage: React.FC = () => {
     if (!activePortfolio) return;
     setIsRebalancing(true);
     try {
-      // Simulate/apply rebalancing by normalizing target weights
       await new Promise((resolve) => setTimeout(resolve, 600));
-      const updatedPortfolios = portfolios.map((p) => {
+      const updatedPortfolios = typedPortfolios.map((p) => {
         if (p.portfolio_id === activePortfolio.portfolio_id) {
           return {
             ...p,
@@ -261,18 +267,17 @@ export const PortfolioPage: React.FC = () => {
     }
   };
 
-  // If no portfolios exist in state, render Demo state
-  const hasRealPortfolios = portfolios && portfolios.length > 0;
+  const hasRealPortfolios = typedPortfolios.length > 0;
 
   return (
-    <div className="flex flex-col min-h-full pb-20 p-4 space-y-4">
+    <div className="flex flex-col min-h-full max-w-7xl mx-auto p-4 md:p-6 pb-20 space-y-5">
       {/* Top Header bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-display font-semibold text-ink tracking-tight">
             Portfolio Page
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-muted mt-0.5">
             {hasRealPortfolios
               ? "Live Mark-To-Market and Compounding Engine"
               : "Explore simulated paper portfolios & compounding"}
@@ -280,56 +285,56 @@ export const PortfolioPage: React.FC = () => {
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {hasRealPortfolios && (
             <button
               type="button"
               onClick={handleDeleteActivePortfolio}
-              className="p-2 rounded-xl text-rose-400 hover:bg-rose-500/10 transition-colors border border-rose-500/20 text-xs flex items-center gap-1"
+              className="p-2.5 min-h-[40px] rounded-input text-loss hover:bg-loss-dim active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-rule text-xs inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               title="Delete Portfolio"
               aria-label="Delete Portfolio"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
             onClick={() => openModal("orderSheet")}
-            className="p-2 px-3 rounded-xl text-violet-500 dark:text-violet-300 hover:bg-violet-500/10 transition-colors border border-violet-500/30 text-xs flex items-center gap-1.5 font-bold"
+            className="px-3.5 py-2 min-h-[40px] rounded-input bg-[var(--bg-card)] text-ink hover:bg-paper-2 active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-rule text-xs inline-flex items-center gap-1.5 font-display font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             title="Export 1-Click Order Sheet"
             aria-label="Order Sheet"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             <span>Order Sheet</span>
           </button>
           <PrimaryButton
             onClick={() => setIsCreateModalOpen(true)}
-            icon={<Plus className="w-3.5 h-3.5" />}
-            className="text-xs py-2 px-3"
+            icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+            className="text-xs py-2 px-3.5"
           >
             New Goal
           </PrimaryButton>
         </div>
       </div>
 
-      {/* Multi-Portfolio Dropdown / Selector (Real State only) */}
+      {/* Multi-Portfolio Selector (Real State only) */}
       {hasRealPortfolios && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {portfolios.map((p) => {
+        <div className="flex items-center gap-2 flex-wrap">
+          {typedPortfolios.map((p) => {
             const isSelected = p.portfolio_id === activePortfolio?.portfolio_id;
             return (
               <button
                 key={p.portfolio_id}
                 type="button"
                 onClick={() => setActivePortfolioId(p.portfolio_id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-display font-medium whitespace-nowrap transition-colors active:scale-[0.985] inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isSelected
-                    ? "bg-violet-600 text-white shadow-md shadow-violet-950/30"
-                    : "bg-[var(--bg-card-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]"
+                    ? "bg-ink text-paper shadow-card"
+                    : "bg-paper-2 text-ink-muted hover:text-ink border border-rule"
                 }`}
               >
-                {isSelected && <Check className="w-3 h-3 text-white" />}
+                {isSelected && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
                 <span>{p.name}</span>
               </button>
             );
@@ -338,12 +343,12 @@ export const PortfolioPage: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      {!hasRealPortfolios ? (
+      {!hasRealPortfolios || !activePortfolio ? (
         <DemoPortfolio onNavigateToGrow={() => setActiveTab("grow")} />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {/* Rebalance Banner if triggered */}
-          {activePortfolio?.rebalance_alert?.is_rebalance_recommended && (
+          {activePortfolio.rebalance_alert?.is_rebalance_recommended && (
             <RebalanceBanner
               portfolioId={activePortfolio.portfolio_id}
               isRebalanceRecommended={true}
@@ -353,11 +358,19 @@ export const PortfolioPage: React.FC = () => {
             />
           )}
 
-          {/* Hero Metric Card and Compounding Trajectory Chart in responsive grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <PortfolioHeroCard portfolio={activePortfolio} isDemo={false} />
+          {/* Hero Metric Card and Compounding Trajectory Chart in 12-col Bento summary split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <PortfolioHeroCard
+              portfolio={activePortfolio}
+              isDemo={false}
+              className={`h-full ${trajectoryData ? "lg:col-span-5" : "lg:col-span-12"}`}
+            />
             {trajectoryData && (
-              <CompoundingTrajectoryChart trajectory={trajectoryData} isDemo={false} />
+              <CompoundingTrajectoryChart
+                trajectory={trajectoryData}
+                isDemo={false}
+                className="h-full lg:col-span-7"
+              />
             )}
           </div>
 

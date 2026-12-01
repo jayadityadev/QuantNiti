@@ -1,15 +1,75 @@
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Radar, Sparkles, ChevronDown, ChevronUp, Clock } from "lucide-react";
-import { RegimeBadge } from "../ui";
+import { GlassCard, RegimeBadge } from "../ui";
+import { apiUrl } from "../../config";
 import { useAppStore } from "../../store/useAppStore";
+
+export interface RegimeProbabilities {
+  bull?: number;
+  sideways?: number;
+  bear?: number;
+  BULL?: number;
+  SIDEWAYS?: number;
+  BEAR?: number;
+}
+
+export interface TransitionMatrixRow {
+  bull?: number;
+  sideways?: number;
+  bear?: number;
+}
+
+export interface MarkovAnalysis {
+  hurst_exponent?: number;
+  market_memory?: string;
+  expected_durations_days?: Record<string, number>;
+  transition_matrix?: Record<string, TransitionMatrixRow>;
+}
+
+export interface RegimeTelemetry {
+  regime?: string;
+  probabilities?: RegimeProbabilities;
+  confidence?: number;
+  description?: string;
+  markov_analysis?: MarkovAnalysis;
+}
 
 export interface RegimeRadarProps {
   className?: string;
 }
 
+function resolveProbability(probs: RegimeProbabilities | undefined, lowerKey: "bull" | "sideways" | "bear", upperKey: "BULL" | "SIDEWAYS" | "BEAR"): number {
+  if (!probs) return 0;
+  const lowerVal = probs[lowerKey];
+  if (typeof lowerVal === "number") return lowerVal;
+  const upperVal = probs[upperKey];
+  if (typeof upperVal === "number") return upperVal;
+  return 0;
+}
+
+function formatDurationDays(
+  durations: Record<string, number> | undefined,
+  regimeName: string
+): string {
+  if (!durations) return "--";
+  if (durations[regimeName] != null) return `${durations[regimeName]}d`;
+  const matchedKey = Object.keys(durations).find(
+    (k) =>
+      k.toLowerCase().includes(regimeName.toLowerCase()) ||
+      regimeName.toLowerCase().includes(k.toLowerCase())
+  );
+  if (matchedKey && durations[matchedKey] != null) {
+    return `${durations[matchedKey]}d`;
+  }
+  const firstValue = Object.values(durations)[0];
+  return firstValue != null ? `${firstValue}d` : "--";
+}
+
 export const RegimeRadar: React.FC<RegimeRadarProps> = ({ className = "" }) => {
-  const { activeRegime, setActiveRegime } = useAppStore();
+  const shouldReduceMotion = useReducedMotion();
+  const activeRegime = useAppStore((state) => state.activeRegime) as RegimeTelemetry | null;
+  const setActiveRegime = useAppStore((state) => state.setActiveRegime);
   const [showMarkovDetails, setShowMarkovDetails] = useState<boolean>(false);
 
   const [isLoading, setIsLoading] = useState<boolean>(!activeRegime);
@@ -22,24 +82,24 @@ export const RegimeRadar: React.FC<RegimeRadarProps> = ({ className = "" }) => {
       setIsLoading(true);
       setFetchError(null);
       try {
-        const response = await fetch("/api/regime/current");
+        const response = await fetch(apiUrl("/api/regime/current"));
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-        const data = await response.json();
+        const data: RegimeTelemetry = await response.json();
         if (!isCancelled && data) {
           setActiveRegime(data);
           setIsLoading(false);
         }
-      } catch (err: any) {
-        if (isCancelled || err?.name === "AbortError") {
+      } catch (err: unknown) {
+        if (isCancelled || (err instanceof Error && err.name === "AbortError")) {
           return;
         }
         // Try fallback to /api/v1/regime/current
         try {
-          const respV1 = await fetch("/api/v1/regime/current");
+          const respV1 = await fetch(apiUrl("/api/v1/regime/current"));
           if (respV1.ok) {
-            const dataV1 = await respV1.json();
+            const dataV1: RegimeTelemetry = await respV1.json();
             if (!isCancelled && dataV1) {
               setActiveRegime(dataV1);
               setIsLoading(false);
@@ -63,31 +123,30 @@ export const RegimeRadar: React.FC<RegimeRadarProps> = ({ className = "" }) => {
   }, [activeRegime, setActiveRegime]);
 
   const regimeName = activeRegime?.regime || "BULL";
-  const probs: any = activeRegime?.probabilities || {};
-  const bullVal = typeof probs.bull === "number" ? probs.bull : (typeof probs.BULL === "number" ? probs.BULL : 0.0);
-  const sidewaysVal = typeof probs.sideways === "number" ? probs.sideways : (typeof probs.SIDEWAYS === "number" ? probs.SIDEWAYS : 0.0);
-  const bearVal = typeof probs.bear === "number" ? probs.bear : (typeof probs.BEAR === "number" ? probs.BEAR : 0.0);
-  const bullPct = Math.round(bullVal * 100);
-  const sidewaysPct = Math.round(sidewaysVal * 100);
-  const bearPct = Math.round(bearVal * 100);
+  const bullPct = Math.round(resolveProbability(activeRegime?.probabilities, "bull", "BULL") * 100);
+  const sidewaysPct = Math.round(resolveProbability(activeRegime?.probabilities, "sideways", "SIDEWAYS") * 100);
+  const bearPct = Math.round(resolveProbability(activeRegime?.probabilities, "bear", "BEAR") * 100);
   const description =
     activeRegime?.description ||
     (isLoading
-      ? "Calibrating macroeconomic regime model against live market telemetry..."
+      ? "Calibrating macroeconomic regime model against live market telemetry…"
       : fetchError || "Market regime telemetry currently calibrating.");
 
+  const matrix = activeRegime?.markov_analysis?.transition_matrix;
+  const barEase: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
   return (
-    <div className={`p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-sm flex flex-col gap-4 ${className}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-teal-500/10 flex items-center justify-center text-teal-600 dark:text-teal-400">
+    <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
             <Radar className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="font-bold text-sm tracking-tight text-[var(--text-main)]">
+          <div className="min-w-0">
+            <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Market regime radar
             </h3>
-            <span className="text-xs text-[var(--text-muted)] font-normal">
+            <span className="font-body text-xs text-ink-muted block truncate">
               3-State Economically Constrained Regime Model
             </span>
           </div>
@@ -100,150 +159,147 @@ export const RegimeRadar: React.FC<RegimeRadarProps> = ({ className = "" }) => {
       <div className="flex flex-col gap-2.5 pt-1">
         {/* Bull Bar */}
         <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs font-medium">
-            <span className="text-emerald-700 dark:text-emerald-400">Bull market</span>
-            <span className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{bullPct}%</span>
+          <div className="flex justify-between text-xs font-medium font-body">
+            <span className="text-profit">Bull market</span>
+            <span className="font-mono font-tabular text-profit">{bullPct}%</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-emerald-500/10 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-profit-dim overflow-hidden">
             <motion.div
-              initial={{ width: 0 }}
+              initial={shouldReduceMotion ? false : { width: 0 }}
               animate={{ width: `${bullPct}%` }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-              className="h-full rounded-full bg-emerald-500"
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.42, ease: barEase }}
+              className="h-full rounded-full bg-profit"
             />
           </div>
         </div>
 
         {/* Sideways Bar */}
         <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs font-medium">
-            <span className="text-[var(--color-warning)] font-semibold">Sideways range</span>
-            <span className="font-mono text-[var(--color-warning)] tabular-nums">{sidewaysPct}%</span>
+          <div className="flex justify-between text-xs font-medium font-body">
+            <span className="text-warning font-semibold">Sideways range</span>
+            <span className="font-mono font-tabular text-warning">{sidewaysPct}%</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-[var(--color-warning-subtle)] overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-warning-subtle overflow-hidden">
             <motion.div
-              initial={{ width: 0 }}
+              initial={shouldReduceMotion ? false : { width: 0 }}
               animate={{ width: `${sidewaysPct}%` }}
-              transition={{ duration: 0.6, ease: "easeOut", delay: 0.1 }}
-              className="h-full rounded-full bg-[var(--color-warning)]"
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.42, ease: barEase, delay: 0.08 }}
+              className="h-full rounded-full bg-warning"
             />
           </div>
         </div>
 
         {/* Bear Bar */}
         <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs font-medium">
-            <span className="text-rose-700 dark:text-rose-400">Bear market</span>
-            <span className="font-mono text-rose-700 dark:text-rose-400 tabular-nums">{bearPct}%</span>
+          <div className="flex justify-between text-xs font-medium font-body">
+            <span className="text-loss">Bear market</span>
+            <span className="font-mono font-tabular text-loss">{bearPct}%</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-rose-500/10 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-loss-dim overflow-hidden">
             <motion.div
-              initial={{ width: 0 }}
+              initial={shouldReduceMotion ? false : { width: 0 }}
               animate={{ width: `${bearPct}%` }}
-              transition={{ duration: 0.6, ease: "easeOut", delay: 0.2 }}
-              className="h-full rounded-full bg-rose-500"
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.42, ease: barEase, delay: 0.16 }}
+              className="h-full rounded-full bg-loss"
             />
           </div>
         </div>
       </div>
 
-      {/* Description Snippet */}
-      <div className="flex items-start gap-2 p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] leading-relaxed">
-        <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+      {/* Description Snippet (unbordered well inside GlassCard) */}
+      <div className="flex items-start gap-2.5 p-3 rounded-input bg-paper-2 text-xs text-ink-2 leading-relaxed font-body">
+        <Sparkles className="w-4 h-4 text-accent shrink-0 mt-0.5" />
         <span>{description}</span>
       </div>
 
       {/* Advanced Markov Regime & Hurst Exponent Engine */}
-      <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-300 font-medium text-xs">
-              Hurst: {activeRegime?.markov_analysis?.hurst_exponent?.toFixed(2) || "0.52"} (
-              {activeRegime?.markov_analysis?.market_memory || "Random walk"})
+      <div className="pt-3 border-t border-rule flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2 py-0.5 rounded-input bg-accent-dim text-accent font-medium text-xs font-body">
+              Hurst:{" "}
+              <span className="font-mono font-tabular">
+                {activeRegime?.markov_analysis?.hurst_exponent?.toFixed(2) || "0.52"}
+              </span>{" "}
+              ({activeRegime?.markov_analysis?.market_memory || "Random walk"})
             </span>
-            <span className="text-xs text-[var(--text-muted)] flex items-center gap-1 font-normal">
-              <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-              Duration:{" "}
-              {(() => {
-                const durs = activeRegime?.markov_analysis?.expected_durations_days;
-                if (!durs) return "--";
-                if (durs[regimeName] != null) return `${durs[regimeName]}d`;
-                const matchedKey = Object.keys(durs).find((k) =>
-                  k.toLowerCase().includes(regimeName.toLowerCase()) ||
-                  regimeName.toLowerCase().includes(k.toLowerCase())
-                );
-                return matchedKey && durs[matchedKey] != null ? `${durs[matchedKey]}d` : `${Object.values(durs)[0]}d`;
-              })()}
+            <span className="text-xs text-ink-muted flex items-center gap-1 font-body">
+              <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>Duration:</span>
+              <span className="font-mono font-tabular text-ink">
+                {formatDurationDays(activeRegime?.markov_analysis?.expected_durations_days, regimeName)}
+              </span>
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setShowMarkovDetails(!showMarkovDetails)}
-            className="text-xs text-teal-700 dark:text-teal-400 font-medium hover:underline flex items-center gap-0.5 focus-visible:ring-1 focus-visible:ring-teal-500 focus:outline-none"
+            aria-expanded={showMarkovDetails}
+            className="text-xs font-display font-medium text-accent hover:underline active:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5 rounded-input px-1.5 py-0.5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none whitespace-nowrap"
           >
             <span>Markov transition</span>
             {showMarkovDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
 
-        {/* Collapsible Transition Matrix Table */}
+        {/* Collapsible Transition Matrix Table (unbordered well inside GlassCard) */}
         <AnimatePresence>
           {showMarkovDetails && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] p-3 space-y-2 text-xs"
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0.05 : 0.2 }}
+              className="overflow-hidden rounded-input bg-paper-2 p-3 space-y-2 text-xs"
             >
-              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-main)]">
+              <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink font-body">
                 <span>Transition probabilities matrix P(S_t+1 | S_t)</span>
-                <span className="text-teal-600 dark:text-teal-400 font-mono text-xs">Row stochastic</span>
+                <span className="text-accent font-body text-xs whitespace-nowrap">Row stochastic</span>
               </div>
-              <div className="grid grid-cols-4 gap-1 text-center font-mono text-xs">
-                <div className="font-medium text-[var(--text-muted)] text-left">From \ To</div>
-                <div className="font-medium text-emerald-600">Bull</div>
-                <div className="font-medium text-amber-600">Sideways</div>
-                <div className="font-medium text-rose-600">Bear</div>
+              <div className="grid grid-cols-4 gap-1.5 text-center text-xs font-body">
+                <div className="font-medium text-ink-muted text-left">From \ To</div>
+                <div className="font-medium text-profit">Bull</div>
+                <div className="font-medium text-warning">Sideways</div>
+                <div className="font-medium text-loss">Bear</div>
 
-                <div className="text-left font-medium text-emerald-600">Bull</div>
-                <div className="p-1 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Low-Volatility Bull"]?.bull ?? 0.92) * 100)}%
+                <div className="text-left font-medium text-profit">Bull</div>
+                <div className="p-1 rounded bg-profit-dim text-profit font-mono font-tabular">
+                  {Math.round((matrix?.["Low-Volatility Bull"]?.bull ?? 0.92) * 100)}%
                 </div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Low-Volatility Bull"]?.sideways ?? 0.06) * 100)}%
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["Low-Volatility Bull"]?.sideways ?? 0.06) * 100)}%
                 </div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Low-Volatility Bull"]?.bear ?? 0.02) * 100)}%
-                </div>
-
-                <div className="text-left font-medium text-amber-600">Sideways</div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Sideways Consolidation"]?.bull ?? 0.08) * 100)}%
-                </div>
-                <div className="p-1 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Sideways Consolidation"]?.sideways ?? 0.86) * 100)}%
-                </div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["Sideways Consolidation"]?.bear ?? 0.06) * 100)}%
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["Low-Volatility Bull"]?.bear ?? 0.02) * 100)}%
                 </div>
 
-                <div className="text-left font-medium text-rose-600">Bear</div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["High-Volatility Bear"]?.bull ?? 0.04) * 100)}%
+                <div className="text-left font-medium text-warning">Sideways</div>
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["Sideways Consolidation"]?.bull ?? 0.08) * 100)}%
                 </div>
-                <div className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)]">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["High-Volatility Bear"]?.sideways ?? 0.08) * 100)}%
+                <div className="p-1 rounded bg-warning-subtle text-warning font-mono font-tabular">
+                  {Math.round((matrix?.["Sideways Consolidation"]?.sideways ?? 0.86) * 100)}%
                 </div>
-                <div className="p-1 rounded bg-rose-500/10 text-rose-700 dark:text-rose-400">
-                  {Math.round((activeRegime?.markov_analysis?.transition_matrix?.["High-Volatility Bear"]?.bear ?? 0.88) * 100)}%
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["Sideways Consolidation"]?.bear ?? 0.06) * 100)}%
+                </div>
+
+                <div className="text-left font-medium text-loss">Bear</div>
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["High-Volatility Bear"]?.bull ?? 0.04) * 100)}%
+                </div>
+                <div className="p-1 rounded bg-[var(--bg-card)] text-ink-muted font-mono font-tabular">
+                  {Math.round((matrix?.["High-Volatility Bear"]?.sideways ?? 0.08) * 100)}%
+                </div>
+                <div className="p-1 rounded bg-loss-dim text-loss font-mono font-tabular">
+                  {Math.round((matrix?.["High-Volatility Bear"]?.bear ?? 0.88) * 100)}%
                 </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-    </div>
+    </GlassCard>
   );
 };

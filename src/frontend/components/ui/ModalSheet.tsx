@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { slideUpVariants } from "./transitions";
@@ -20,7 +21,6 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
   className = "",
   showCloseButton = true,
 }) => {
-  // Body scroll lock
   useEffect(() => {
     if (isOpen) {
       const originalStyle = window.getComputedStyle(document.body).overflow;
@@ -31,7 +31,6 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
     }
   }, [isOpen]);
 
-  // Escape key handler
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -42,19 +41,20 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center">
-          {/* Backdrop Blur */}
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+          {/* Scrim Backdrop */}
           <motion.div
             data-testid="modal-sheet-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            style={{ backgroundColor: "var(--color-scrim)" }}
+            className="fixed inset-0"
           />
 
           {/* Sheet Container */}
@@ -65,21 +65,21 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
             initial="initial"
             animate="animate"
             exit="exit"
-            className={`relative z-10 w-full max-w-[520px] max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[var(--bg-card)] border-t border-x border-violet-400/20 dark:border-violet-500/20 shadow-2xl p-6 flex flex-col gap-4 ${className}`}
+            className={`relative z-10 w-full max-w-[560px] max-h-[85vh] overflow-y-auto rounded-t-card sm:rounded-card bg-[var(--bg-card)] border border-rule-strong p-6 flex flex-col gap-4 ${className}`}
           >
-            {/* Drag handle bar */}
-            <div className="w-full flex justify-center pb-1">
+            {/* Drag handle bar (mobile) */}
+            <div className="w-full flex justify-center pb-1 sm:hidden">
               <div
                 data-testid="modal-sheet-handle"
-                className="w-10 h-1.5 rounded-full bg-violet-400/30 dark:bg-violet-400/20"
+                className="w-10 h-1.5 rounded-full bg-rule-strong"
               />
             </div>
 
             {/* Header */}
             {(title || showCloseButton) && (
-              <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between gap-4 pb-3 border-b border-rule">
                 {typeof title === "string" ? (
-                  <h3 className="font-bold text-lg text-[var(--text-main)]">
+                  <h3 className="font-display font-semibold text-lg text-ink">
                     {title}
                   </h3>
                 ) : (
@@ -91,9 +91,9 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Close"
-                    className="p-1.5 rounded-full hover:bg-violet-500/10 text-[var(--text-muted)] hover:text-accent transition-colors"
+                    className="p-2 rounded-input hover:bg-paper-2 text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
@@ -106,4 +106,9 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document !== "undefined") {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 };

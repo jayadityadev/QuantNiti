@@ -48,8 +48,9 @@ export const CreatePortfolioModal: React.FC<CreatePortfolioModalProps> = ({
         riskPersona: persona,
       });
       onClose();
-    } catch (err: any) {
-      setError(err?.message || "Failed to create portfolio");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to create portfolio";
+      setError(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -59,14 +60,18 @@ export const CreatePortfolioModal: React.FC<CreatePortfolioModalProps> = ({
     <ModalSheet isOpen={isOpen} onClose={onClose} title="Create New Goal Portfolio">
       <form onSubmit={handleSubmit} className="space-y-4 pt-2">
         {error && (
-          <div role="alert" className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs">
+          <div role="alert" className="p-3 rounded-input bg-loss-dim text-loss text-xs font-medium">
             {error}
           </div>
         )}
+
         {/* Portfolio Name */}
         <div className="space-y-1.5">
-          <label htmlFor="portfolio-name-input" className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5 text-accent" />
+          <label
+            htmlFor="portfolio-name-input"
+            className="text-xs font-semibold text-ink flex items-center gap-1.5"
+          >
+            <Target className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             Portfolio / Goal Name
           </label>
           <input
@@ -76,14 +81,18 @@ export const CreatePortfolioModal: React.FC<CreatePortfolioModalProps> = ({
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Dream House, Retirement 2040"
             required
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:border-accent transition-colors shadow-sm"
+            disabled={isSubmitting}
+            className="w-full px-3.5 py-2.5 rounded-input bg-paper-2 border border-rule text-ink placeholder:text-ink-muted text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           />
         </div>
 
         {/* Initial Capital */}
         <div className="space-y-1.5">
-          <label htmlFor="initial-capital-input" className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-            <Wallet className="w-3.5 h-3.5 text-accent" />
+          <label
+            htmlFor="initial-capital-input"
+            className="text-xs font-semibold text-ink flex items-center gap-1.5"
+          >
+            <Wallet className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             Initial Virtual Capital (₹)
           </label>
           <input
@@ -93,14 +102,15 @@ export const CreatePortfolioModal: React.FC<CreatePortfolioModalProps> = ({
             onChange={(e) => setCapital(Math.max(1000, Number(e.target.value)))}
             step={5000}
             min={1000}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm focus:outline-none focus:border-accent transition-colors shadow-sm"
+            disabled={isSubmitting}
+            className="w-full px-3.5 py-2.5 rounded-input bg-paper-2 border border-rule text-ink font-mono num text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           />
         </div>
 
         {/* Risk Persona */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-accent" />
+          <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             Risk Persona
           </label>
           <SegmentedControl
@@ -117,15 +127,16 @@ export const CreatePortfolioModal: React.FC<CreatePortfolioModalProps> = ({
             onClick={handleSubmit}
             fullWidth
             disabled={isSubmitting || !name.trim()}
-            icon={<PlusCircle className="w-4 h-4" />}
+            icon={<PlusCircle className="w-4 h-4" aria-hidden="true" />}
           >
-            {isSubmitting ? "Creating..." : "Create Virtual Portfolio"}
+            {isSubmitting ? "Creating…" : "Create Virtual Portfolio"}
           </PrimaryButton>
 
           {onOpenGrowWizard && (
             <GhostButton
               type="button"
               fullWidth
+              disabled={isSubmitting}
               onClick={() => {
                 onClose();
                 onOpenGrowWizard();

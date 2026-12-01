@@ -5,6 +5,7 @@ import {
   Briefcase,
   PieChart,
   Sparkles,
+  GraduationCap,
   Bell,
   Sun,
   Moon,
@@ -32,28 +33,35 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
     label: "Market Overview",
     path: "/home",
     icon: Compass,
-    description: "Macro indicators and active regime",
+    description: "Macro indicators and regime",
   },
   {
     id: "explore",
     label: "Asset Universe",
     path: "/explore",
     icon: PieChart,
-    description: "Multi-factor screens and analysis",
+    description: "Factor screens and 360 profiles",
   },
   {
     id: "grow",
     label: "Grow Wizard",
     path: "/grow",
     icon: Sparkles,
-    description: "HRP-driven target asset allocations",
+    description: "HRP-driven target allocations",
   },
   {
     id: "portfolio",
     label: "Live Holdings",
     path: "/portfolio",
     icon: Briefcase,
-    description: "Real-time tracking and rebalancing",
+    description: "Tracking and rebalancing",
+  },
+  {
+    id: "learn",
+    label: "Learning Lab",
+    path: "/learn",
+    icon: GraduationCap,
+    description: "Strategy shootout and literacy",
   },
 ];
 
@@ -64,29 +72,29 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const { theme, toggleTheme } = useTheme();
   const { openModal, activeTab, setActiveTab, activeRegime, riskPersona } = useAppStore();
 
-  const regimeName = activeRegime?.current_regime || "Sideways / Range";
+  const regimeName = activeRegime?.regime || activeRegime?.current_regime || "Sideways / Range";
 
   return (
     <aside
       aria-label="Desktop Navigation"
-      className="hidden md:flex flex-col w-64 lg:w-72 shrink-0 h-screen sticky top-0 bg-[var(--bg-card)]/80 backdrop-blur-xl border-r border-[var(--border-subtle)] select-none transition-colors duration-200"
+      className="hidden md:flex flex-col w-64 lg:w-72 shrink-0 h-screen sticky top-0 bg-paper-2 border-r border-rule select-none transition-colors duration-150"
     >
       {/* Brand Header */}
-      <div className="h-16 shrink-0 flex items-center justify-between px-5 border-b border-[var(--border-subtle)]">
+      <div className="h-16 shrink-0 flex items-center justify-between px-5 border-b border-rule">
         <Link
           to="/home"
           onClick={() => setActiveTab("home")}
-          className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-xl"
+          className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-input pr-1"
           aria-label="Terminal Home"
         >
-          <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-teal-700 p-1 shadow-sm group-hover:scale-105 transition-transform duration-200 flex items-center justify-center">
-            <img src="/icon.svg" alt="Logo" className="w-full h-full rounded-[8px] object-cover" />
+          <div className="w-9 h-9 rounded-input bg-graphite border border-rule-strong p-1 flex items-center justify-center shrink-0">
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="Logo" className="w-full h-full rounded-[6px] object-cover" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-base tracking-tight leading-none text-[var(--text-main)] group-hover:text-teal-600 transition-colors">
+            <span className="font-display font-semibold text-base tracking-tight leading-none text-ink group-hover:text-accent transition-colors whitespace-nowrap">
               QuantNiti
             </span>
-            <span className="text-xs font-medium text-teal-600 dark:text-teal-400 mt-0.5">
+            <span className="font-display text-xs font-medium text-accent mt-0.5 whitespace-nowrap">
               Portfolio intelligence
             </span>
           </div>
@@ -96,38 +104,43 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       {/* Main Navigation Links */}
       <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-6">
         <nav aria-label="Primary" className="space-y-1">
-          <div className="px-3 pb-1.5 text-xs font-medium text-[var(--text-muted)]">
+          <div className="px-3 pb-1.5 font-display text-xs font-medium text-ink-muted">
             Intelligence suite
           </div>
           {DESKTOP_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path || currentPath.includes(item.id) || activeTab === item.id;
+            const isActive =
+              location.pathname === item.path ||
+              currentPath.includes(item.id) ||
+              activeTab === item.id;
 
             return (
               <Link
                 key={item.id}
                 to={item.path}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors duration-150 group relative focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none ${
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-input text-xs font-medium transition-colors duration-150 group relative focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   isActive
-                    ? "bg-slate-900 text-white dark:bg-teal-600 dark:text-white shadow-sm font-semibold"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card-subtle)] border border-transparent"
+                    ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink font-semibold"
+                    : "text-ink-2 hover:text-ink hover:bg-paper-3 border border-transparent"
                 }`}
               >
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                  className={`w-7 h-7 rounded-[6px] flex items-center justify-center shrink-0 transition-colors ${
                     isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-[var(--bg-card-subtle)] text-[var(--text-muted)] group-hover:text-teal-600 group-hover:bg-teal-500/10"
+                      ? "bg-paper/15 text-paper dark:bg-accent-ink/15 dark:text-accent-ink"
+                      : "bg-paper-3 text-ink-muted group-hover:text-accent group-hover:bg-accent-dim"
                   }`}
                 >
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="flex flex-col flex-1 min-w-0">
-                  <span className="truncate leading-tight">{item.label}</span>
+                  <span className="font-display truncate leading-tight whitespace-nowrap">{item.label}</span>
                   <span
-                    className={`text-[10px] truncate transition-colors ${
-                      isActive ? "text-slate-300 dark:text-teal-100" : "text-[var(--text-muted)] group-hover:text-[var(--text-main)]"
+                    className={`text-[11px] truncate transition-colors ${
+                      isActive
+                        ? "text-paper/80 dark:text-accent-ink/85"
+                        : "text-ink-muted group-hover:text-ink-2"
                     }`}
                   >
                     {item.description}
@@ -138,81 +151,78 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           })}
         </nav>
 
-        {/* Live Market & Persona Context Card */}
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] space-y-2.5">
+        {/* Live Market & Persona Context Well */}
+        <div className="p-3.5 rounded-card bg-[var(--bg-card)] border border-rule space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--text-muted)] flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-teal-600" />
+            <span className="font-display font-medium text-ink-muted flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-accent" />
               Market regime
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-medium text-xs flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-[6px] bg-profit-dim border border-profit/25 text-profit font-display font-medium text-xs">
               Live
             </span>
           </div>
-          <div className="font-semibold text-xs text-[var(--text-main)]">
+          <div className="font-display font-semibold text-xs text-ink">
             {regimeName}
           </div>
 
-          <div className="pt-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--text-muted)] flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-slate-500" />
+          <div className="pt-2 border-t border-rule flex items-center justify-between text-xs">
+            <span className="font-display font-medium text-ink-muted flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-ink-muted" />
               Risk persona
             </span>
-            <span className="font-semibold text-teal-700 dark:text-teal-400 text-xs">
+            <span className="font-display font-semibold text-accent text-xs">
               {riskPersona || "Balanced"}
             </span>
           </div>
         </div>
 
         {/* Quick AI & Alerts Launchers */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <button
             type="button"
             onClick={() => openModal("nitibot")}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-main)] bg-teal-500/10 hover:bg-teal-500/15 border border-teal-500/20 transition-colors text-left group focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-input text-xs font-display font-semibold text-ink bg-accent-dim hover:bg-accent/15 border border-accent/25 transition-colors text-left whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
-            <div className="w-6 h-6 rounded-lg bg-teal-600 text-white flex items-center justify-center shadow-sm">
+            <div className="w-6 h-6 rounded-[6px] bg-accent text-accent-ink flex items-center justify-center shrink-0">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
-            <div className="flex-1">
-              <div className="font-semibold leading-none text-teal-800 dark:text-teal-200">Ask NitiBot</div>
-              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">RAG quant assistant</div>
-            </div>
+            <span className="flex-1 truncate">Ask NitiBot</span>
           </button>
 
           <button
             type="button"
             onClick={() => openModal("notifications")}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-main)] hover:bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] transition-colors text-left focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-input text-xs font-display font-medium text-ink bg-[var(--bg-card)] hover:bg-paper-3 border border-rule transition-colors text-left whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
-            <Bell className="w-4 h-4 text-teal-600" />
+            <Bell className="w-4 h-4 text-accent shrink-0" />
             <span className="flex-1">Notification center</span>
           </button>
         </div>
       </div>
 
       {/* Sidebar Footer: Theme Toggle & Info */}
-      <div className="p-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between">
+      <div className="p-3.5 border-t border-rule flex items-center justify-between">
         <button
           type="button"
           onClick={toggleTheme}
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] transition-colors focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-input text-xs font-display font-medium text-ink-2 hover:text-ink hover:bg-paper-3 border border-rule transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           {theme === "dark" ? (
             <>
-              <Sun className="w-3.5 h-3.5 text-amber-400" />
+              <Sun className="w-3.5 h-3.5 text-warning" />
               <span>Light Mode</span>
             </>
           ) : (
             <>
-              <Moon className="w-3.5 h-3.5 text-slate-600" />
+              <Moon className="w-3.5 h-3.5 text-ink-2" />
               <span>Dark Mode</span>
             </>
           )}
         </button>
 
-        <span className="text-xs text-[var(--text-muted)] font-mono">
+        <span className="text-xs text-ink-muted font-mono num">
           v0.2.0
         </span>
       </div>
