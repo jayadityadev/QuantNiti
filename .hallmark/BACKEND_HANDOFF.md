@@ -799,3 +799,11 @@ Verification: `tsc --noEmit` exit `0`, `sloplint.mjs` `0 FAIL, 0 REFLEX, 0 WARN`
   - Fixed active portfolio switcher pill contrast in Dark Mode (`bg-ink text-paper shadow-card`).
   - **Final Gates Post-Bento:** `tsc --noEmit` (exit 0), `vite build` (`3.86s`, exit 0), `sloplint --kept` (`0 FAIL, 0 REFLEX, 0 WARN` across 64 files; `links 6/6, fields 1/1, handlers 140/140, test hooks 27/27`), `vitest` (`38/39` files, `159/160` tests; sole failure is pre-existing IST-hours check in `RiskProvenanceStatStrip.test.tsx:77`).
   - **Final Bento Browser QA (`1440×900` Light/Dark & `390×844` Mobile):** Verified flush tier heights (`374.09px`, `394.65px`, `577.69px` on `#/home`; `484.68px` on `#/portfolio`), crisp Dark Mode active pill contrast, clean single-column mobile stack, `#/explore`/`#/grow`/`#/learn` sanity checks, `0` console errors, and `0` HTTP `4xx`/`5xx` errors.
+
+---
+
+## 5. Backend Contract Sync Reconciliation (`.hallmark/BACKEND_SYNC_REPORT.md`)
+
+- **Reconciled:** `BacktestCompareResponse`, `ShootoutResponse`, `ExploreStockSummary` (on `/api/v1/stocks/explore`), and `AuthResponse.user: UserResponse` are now explicitly typed in Pydantic v2 (`src/app/core/models.py`, `src/app/api/routes/backtest.py`, `src/app/api/routes/auth.py`, `src/app/api/app.py`).
+- **Verification:** `.venv/bin/pytest -q --tb=short` (`344 passed`), live OpenAPI/endpoint/SSE smoke checks on `127.0.0.1:8000`, and E2E browser verification on `http://localhost:5173/static/dist/` (`0` unexpected `4xx`/`5xx` responses).
+

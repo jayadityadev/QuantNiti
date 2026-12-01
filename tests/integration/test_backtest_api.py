@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
+from app.core.models import BacktestCompareResponse, ExploreStockSummary, ShootoutResponse
 from app.data.service import MarketDataService
 from app.ml.backtest.service import BacktestService
 from app.ml.regime.service import RegimeService
@@ -112,3 +113,74 @@ async def test_backtest_validation_errors(app_instance):
             json={"symbol": "NONEXISTENT_TICKER", "strategy": "Buy & Hold", "initial_capital": 100000.0},
         )
         assert resp3.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_backtest_compare_contract(app_instance):
+    """GET and POST /api/backtest/compare validate against BacktestCompareResponse."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_instance),
+        base_url="http://test",
+    ) as client:
+        get_resp = await client.get(
+            f"{settings.api_v1_prefix}/backtest/compare?symbol=RELIANCE&initial_capital=100000"
+        )
+        assert get_resp.status_code == 200
+        parsed_get = BacktestCompareResponse.model_validate(get_resp.json())
+        assert parsed_get.symbol == "RELIANCE"
+        assert parsed_get.initial_capital == 100000.0
+        assert len(parsed_get.strategies) == 5
+
+        post_resp = await client.post(
+            f"{settings.api_v1_prefix}/backtest/compare",
+            json={"symbol": "TCS", "initial_capital": 150000.0},
+        )
+        assert post_resp.status_code == 200
+        parsed_post = BacktestCompareResponse.model_validate(post_resp.json())
+        assert parsed_post.symbol == "TCS"
+        assert parsed_post.initial_capital == 150000.0
+        assert len(parsed_post.strategies) == 5
+
+
+@pytest.mark.asyncio
+async def test_backtest_shootout_contract(app_instance):
+    """GET and POST /api/backtest/shootout validate against ShootoutResponse."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_instance),
+        base_url="http://test",
+    ) as client:
+        get_resp = await client.get(
+            f"{settings.api_v1_prefix}/backtest/shootout?symbol=RELIANCE&initial_capital=100000"
+        )
+        assert get_resp.status_code == 200
+        parsed_get = ShootoutResponse.model_validate(get_resp.json())
+        assert parsed_get.symbol == "RELIANCE"
+        assert parsed_get.initial_capital == 100000.0
+        assert 2 <= len(parsed_get.strategies) <= 4
+        assert parsed_get.strategies[0].best_in_class is not None
+
+        post_resp = await client.post(
+            f"{settings.api_v1_prefix}/backtest/shootout",
+            json={"symbol": "INFY", "initial_capital": 120000.0},
+        )
+        assert post_resp.status_code == 200
+        parsed_post = ShootoutResponse.model_validate(post_resp.json())
+        assert parsed_post.symbol == "INFY"
+        assert parsed_post.initial_capital == 120000.0
+        assert 2 <= len(parsed_post.strategies) <= 4
+
+
+@pytest.mark.asyncio
+async def test_explore_stocks_alias_contract(app_instance):
+    """GET /api/stocks/explore and /api/v1/stocks/explore return ExploreStockSummary items."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_instance),
+        base_url="http://test",
+    ) as client:
+        for path in ("/api/stocks/explore", "/api/v1/stocks/explore"):
+            resp = await client.get(path)
+            assert resp.status_code == 200
+            items = resp.json()
+            assert isinstance(items, list)
+            assert len(items) > 0
+            ExploreStockSummary.model_validate(items[0])

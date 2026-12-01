@@ -495,6 +495,66 @@ class BacktestResponse(BaseModel):
     parameters_used: Dict[str, Any]
 
 
+class StrategyComparisonRow(BaseModel):
+    strategy: str
+    strategy_key: str
+    total_return_pct: Optional[float] = None
+    cagr: Optional[float] = None
+    sharpe_ratio: Optional[float] = None
+    max_drawdown_pct: Optional[float] = None
+    win_rate_pct: Optional[float] = None
+    profit_factor: Optional[float] = None
+    final_equity: Optional[float] = None
+    error: Optional[str] = None
+
+
+class BacktestCompareResponse(BaseModel):
+    symbol: str
+    name: str
+    initial_capital: float
+    active_regime: str
+    recommended_strategy: str
+    recommended_strategy_key: str
+    recommendation_reason: str
+    strategies: List[StrategyComparisonRow]
+
+
+class ShootoutBestInClass(BaseModel):
+    cagr: bool = False
+    sharpe_ratio: bool = False
+    sortino_ratio: bool = False
+    max_drawdown: bool = False
+    calmar_ratio: bool = False
+    win_rate: bool = False
+
+
+class ShootoutStrategyItem(BaseModel):
+    id: str
+    name: str
+    strategy_type: str
+    color: str
+    cagr: float
+    sharpe_ratio: float
+    sortino_ratio: float
+    max_drawdown_pct: float
+    calmar_ratio: float
+    win_rate_pct: float
+    total_return_pct: float
+    final_equity: float
+    best_in_class: Optional[ShootoutBestInClass] = None
+
+
+class ShootoutResponse(BaseModel):
+    shootout_id: str
+    symbol: str
+    name: str
+    initial_capital: float
+    active_regime: str
+    strategies: List[ShootoutStrategyItem]
+    normalized_curves: List[Dict[str, Any]]
+    best_in_class_summary: Optional[Dict[str, str]] = None
+
+
 # ==========================================
 # Virtual Portfolio & Rebalance Models (Ticket 06)
 # ==========================================

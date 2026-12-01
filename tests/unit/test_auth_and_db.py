@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.app import app
+from app.api.routes.auth import AuthResponse, UserResponse
 from app.auth.dependencies import get_current_user, get_optional_user
 from app.auth.security import (
     create_access_token,
@@ -311,7 +312,13 @@ class TestAuthAndWorkspaceEndpoints:
         assert "access_token" in data
         assert "refresh_token" in data
         assert data["token_type"] == "bearer"
+        assert AuthResponse.model_fields["user"].annotation is UserResponse
+        assert isinstance(data["user"]["id"], str) and data["user"]["id"]
         assert data["user"]["email"] == "fresh_trader@example.com"
+        assert data["user"]["full_name"] == "Fresh Trader"
+        assert "created_at" in data["user"]
+        assert data["user"]["is_active"] is True
+        assert data["user"]["is_guest"] is False
         assert data["workspace"]["name"] == "Fresh Trader's Workspace"
         assert data["workspace"]["is_default"] is True
 
@@ -343,6 +350,12 @@ class TestAuthAndWorkspaceEndpoints:
         assert login_res.status_code == 200
         token_data = login_res.json()
         assert "access_token" in token_data
+        assert isinstance(token_data["user"]["id"], str) and token_data["user"]["id"]
+        assert token_data["user"]["email"] == "login_test@example.com"
+        assert "full_name" in token_data["user"]
+        assert token_data["user"]["full_name"] is None
+        assert token_data["user"]["is_active"] is True
+        assert token_data["user"]["is_guest"] is False
 
         # Login with wrong password
         bad_pw_res = await client.post(

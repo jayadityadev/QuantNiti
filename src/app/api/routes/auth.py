@@ -76,8 +76,19 @@ class AuthResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
-    user: Dict[str, Any]
+    user: UserResponse
     workspace: Optional[Dict[str, Any]] = None
+
+
+def _build_user_response(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        created_at=user.created_at.isoformat() if user.created_at else None,
+        is_active=user.is_active,
+        is_guest=False,
+    )
 
 
 class TokenRefreshResponse(BaseModel):
@@ -173,7 +184,7 @@ async def register(
         access_token=access_token,
         refresh_token=refresh_token,
         token_type="bearer",
-        user=user.to_dict(),
+        user=_build_user_response(user),
         workspace=workspace.to_dict(),
     )
 
@@ -215,7 +226,7 @@ async def login(
         access_token=access_token,
         refresh_token=refresh_token,
         token_type="bearer",
-        user=user.to_dict(),
+        user=_build_user_response(user),
         workspace=workspace.to_dict() if workspace else None,
     )
 

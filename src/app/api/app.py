@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -25,6 +25,7 @@ from app.api.routes.reviews import router as reviews_router
 from app.api.routes.stream import router as stream_router
 from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
+from app.core.models import ExploreStockSummary
 from app.data.service import MarketDataService
 from app.db import init_db
 from app.ml.alerts.service import AlertService
@@ -222,13 +223,13 @@ def create_app(
             app.include_router(router, prefix=prefix)
 
     # Convenience aliases for frontend compatibility
-    @app.get("/api/v1/stocks/explore", include_in_schema=False)
-    @app.get("/api/stocks/explore", include_in_schema=False)
+    @app.get("/api/v1/stocks/explore", response_model=List[ExploreStockSummary], include_in_schema=False)
+    @app.get("/api/stocks/explore", response_model=List[ExploreStockSummary], include_in_schema=False)
     def stocks_explore_alias(
         sector: Optional[str] = None,
         search: Optional[str] = None,
         asset_class: Optional[str] = None,
-    ):
+    ) -> List[ExploreStockSummary]:
         return app.state.explore_service.list_explore_stocks(sector=sector, search=search, asset_class=asset_class)
 
     if static_dir.exists() and vite_index.exists():

@@ -1,12 +1,14 @@
 """Quant Lab Technical Strategy Backtesting API endpoints."""
 
-from typing import Any, Dict, Optional
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
 from app.core.models import (
+    BacktestCompareResponse,
     BacktestRequest,
     BacktestResponse,
+    ShootoutResponse,
     StrategyType,
 )
 from app.ml.backtest.service import BacktestService, resolve_strategy_enum
@@ -96,6 +98,7 @@ async def run_backtest_get(
 
 @router.get(
     "/backtest/compare",
+    response_model=BacktestCompareResponse,
     summary="Compare all 5 quantitative strategies on a stock",
     description="Executes Buy & Hold, MA Crossover, RSI Reversion, Bollinger Bands, and Dual Momentum and recommends the optimal stance.",
 )
@@ -103,7 +106,7 @@ async def compare_strategies_get(
     request: Request,
     symbol: str = Query(default="RELIANCE", min_length=1, max_length=20, description="Symbol to compare"),
     initial_capital: float = Query(default=100000.0, ge=1000.0, le=100000000.0, description="Capital"),
-) -> Dict[str, Any]:
+) -> BacktestCompareResponse:
     service = get_backtest_service(request)
     try:
         return service.compare_all_strategies(symbol=symbol, initial_capital=initial_capital)
@@ -113,12 +116,13 @@ async def compare_strategies_get(
 
 @router.post(
     "/backtest/compare",
+    response_model=BacktestCompareResponse,
     summary="Compare all 5 quantitative strategies on a stock (POST)",
 )
 async def compare_strategies_post(
     payload: StrategyCompareRequest,
     request: Request,
-) -> Dict[str, Any]:
+) -> BacktestCompareResponse:
     service = get_backtest_service(request)
     try:
         return service.compare_all_strategies(symbol=payload.symbol, initial_capital=payload.initial_capital)
@@ -128,6 +132,7 @@ async def compare_strategies_post(
 
 @router.get(
     "/backtest/shootout",
+    response_model=ShootoutResponse,
     summary="Multi-Strategy Shootout & Comparison View (Adapted from Belltalon)",
     description="Compares 2-4 quantitative strategies side-by-side with synchronized equity curve overlay and best-in-class metrics matrix.",
 )
@@ -137,7 +142,7 @@ async def strategy_shootout_get(
     initial_capital: float = Query(default=100000.0, ge=1000.0, le=100000000.0, description="Capital in INR"),
     start_date: Optional[str] = Query(default=None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(default=None, description="End date (YYYY-MM-DD)"),
-) -> Dict[str, Any]:
+) -> ShootoutResponse:
     service = get_backtest_service(request)
     try:
         return service.run_strategy_shootout(
@@ -152,12 +157,13 @@ async def strategy_shootout_get(
 
 @router.post(
     "/backtest/shootout",
+    response_model=ShootoutResponse,
     summary="Multi-Strategy Shootout & Comparison View (POST)",
 )
 async def strategy_shootout_post(
     payload: StrategyCompareRequest,
     request: Request,
-) -> Dict[str, Any]:
+) -> ShootoutResponse:
     service = get_backtest_service(request)
     try:
         return service.run_strategy_shootout(
