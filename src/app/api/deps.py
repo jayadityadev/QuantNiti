@@ -1,5 +1,6 @@
 """Shared route dependencies: service lookup and error mapping."""
 
+import threading
 from typing import Annotated, Iterator
 
 from fastapi import Depends, HTTPException, Request, status
@@ -34,7 +35,19 @@ PortfolioServiceDep = Annotated[PortfolioService, Depends(_state("portfolio_serv
 NitiBotServiceDep = Annotated[NitiBotService, Depends(_state("nitibot_service"))]
 AlertServiceDep = Annotated[AlertService, Depends(_state("alert_service"))]
 ReviewServiceDep = Annotated[ReviewService, Depends(_state("review_service"))]
-TickGeneratorDep = Annotated[MarketTickGenerator, Depends(_state("tick_generator"))]
+_tick_generator_lock = threading.Lock()
+
+
+def _tick_generator(request: Request) -> MarketTickGenerator:
+    """The app's one tick generator, built on first use (its constructor fetches quotes)."""
+    state = request.app.state
+    with _tick_generator_lock:
+        if getattr(state, "tick_generator", None) is None:
+            state.tick_generator = MarketTickGenerator(market_service=state.market_service, mode="synthetic")
+        return state.tick_generator
+
+
+TickGeneratorDep = Annotated[MarketTickGenerator, Depends(_tick_generator)]
 
 
 def value_errors_as_bad_request() -> Iterator[None]:

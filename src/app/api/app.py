@@ -26,7 +26,6 @@ from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
 from app.schemas.forecast import ExploreStockSummary
 from app.data.service import MarketDataService
-from app.data.streaming import MarketTickGenerator
 from app.db import init_db
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
@@ -149,7 +148,9 @@ def create_app(
     app.state.nitibot_service = nitibot_svc
     app.state.alert_service = alert_svc
     app.state.review_service = review_svc
-    app.state.tick_generator = MarketTickGenerator(market_service=market_svc, mode="synthetic")
+    # The tick generator is built on the first /stream/ticks request (see api/deps.py):
+    # seeding it fetches a quote per baseline symbol, which must not run at startup.
+    app.state.tick_generator = None
 
     # Static assets directory - Vite React SPA bundle
     static_dir = Path(__file__).resolve().parent.parent / "static"
