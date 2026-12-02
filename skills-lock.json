@@ -35,6 +35,13 @@
       "skillPath": "plugins/pstack/skills/babysit/SKILL.md",
       "computedHash": "81683d48ea4600d27c9feb6f70d90b749bf76de180b59f0920aa01b0ad536fdd"
     },
+    "backtesting-frameworks": {
+      "source": "wshobson/agents",
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "sourceType": "github",
+      "skillPath": "plugins/quantitative-trading/skills/backtesting-frameworks/SKILL.md",
+      "computedHash": "06911073e6cb32003d4057134ab32548e7efd59d87e878c9f7f8915ca06ac260"
+    },
     "banner-design": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github",
@@ -433,12 +440,26 @@
       "skillPath": "plugins/pstack/skills/make-pr-easy-to-review/SKILL.md",
       "computedHash": "192b5123bc85091be3c195a53e4c9bacd2ccaf23e13e11cf697fb7e3be8c331d"
     },
+    "mle-workflow": {
+      "source": "affaan-m/ECC",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "sourceType": "github",
+      "skillPath": "skills/mle-workflow/SKILL.md",
+      "computedHash": "1956faf371a3554e05856db769307402dac1e46c26c3d4e58cfe4f695ab3dc2b"
+    },
     "no-comments": {
       "source": "michael-denyer/pstack-claude",
       "commit": "97d2ba2790822939ee43db0d7856219ea96c450d",
       "sourceType": "github",
       "skillPath": "plugins/pstack/skills/no-comments/SKILL.md",
       "computedHash": "bf794198121f2ca7537aae4d5c7b9c4cebed4a7c47b3faa57ca519e9d6dea9b8"
+    },
+    "pandas-pro": {
+      "source": "Jeffallan/claude-skills",
+      "commit": "111c923e6f2dd4ce293265af55662f1c36deb823",
+      "sourceType": "github",
+      "skillPath": "plugin/skills/pandas-pro/SKILL.md",
+      "computedHash": "3ab6f8326c1a7228532c79f7c11af4bc8820ff7a765948ebf4d0ca29d111039f"
     },
     "ponytail": {
       "source": "DietrichGebert/ponytail",
@@ -689,6 +710,13 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/resolving-merge-conflicts/SKILL.md",
       "computedHash": ""
+    },
+    "scikit-learn": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "commit": "4c84072e38c381581b8217a314211d24cc20a4d3",
+      "sourceType": "github",
+      "skillPath": "skills/scikit-learn/SKILL.md",
+      "computedHash": "072badf63201170ce6ffde828585222bca78b5551cf8e02e10bb8430ab602f1b"
     },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
