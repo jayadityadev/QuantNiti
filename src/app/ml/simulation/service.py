@@ -1,14 +1,12 @@
 """PortfolioService domain orchestrator for Virtual Paper Portfolio management."""
 
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from app.core.models import (
     BrokerOrderSheet,
     CreatePortfolioRequest,
-    MarketRegimeType,
     PortfolioState,
     RebalanceAlert,
-    RiskPersona,
 )
 from app.data.service import MarketDataService
 from app.data.storage import PortfolioRepository

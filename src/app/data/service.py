@@ -3,16 +3,15 @@
 import os
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from app.core.config import settings
 from app.core.models import StockQuote, UniverseStock, SyncResult
 from app.data.cache import ParquetMarketCache
-from app.data.cleaner import align_to_trading_calendar, calculate_returns, validate_ohlcv_dataframe
+from app.data.cleaner import align_to_trading_calendar, calculate_returns
 from app.data.provider import MarketDataProvider, MockDataProvider, YahooFinanceProvider
 from app.universe import (
-    get_sector_for_symbol,
     get_universe_metadata,
     get_universe_symbols,
     normalize_symbol,

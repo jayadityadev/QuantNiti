@@ -8,7 +8,7 @@ Computes:
 5. Market memory categorization using the Hurst Exponent.
 """
 
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Tuple, Union
 import numpy as np
 import pandas as pd
 

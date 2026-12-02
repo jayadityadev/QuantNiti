@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from app.core.models import HorizonForecastCone, MultiHorizonGrowthForecast
+from app.core.models import MultiHorizonGrowthForecast
 from app.ml.forecasting.forecaster import MultiHorizonForecaster
 
 

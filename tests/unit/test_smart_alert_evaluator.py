@@ -1,6 +1,8 @@
 """Unit tests for 6 Quantitative Smart Alert Triggers and AlertService (Ticket #20)."""
 
-import pytest
+import tempfile
+from pathlib import Path
+
 from app.core.models import (
     AlertSeverity,
     MarketRegimeType,
@@ -190,3 +192,58 @@ def test_alert_service_deduplication():
     assert service.add_alert(alert2) is False
 
     assert len(service.get_alerts()) == 1
+
+
+def test_micro_batch_evaluates_portfolios_stored_in_repository():
+    """After a restart the in-memory cache is empty; stored portfolios must still be evaluated."""
+    from app.data.cache import ParquetMarketCache
+    from app.data.provider import MockDataProvider
+    from app.data.service import MarketDataService
+    from app.data.storage import PortfolioRepository
+    from app.ml.simulation.service import PortfolioService
+
+    market = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=Path(tempfile.mkdtemp())))
+    portfolio_service = PortfolioService(
+        market_service=market, repository=PortfolioRepository(database_url="sqlite:///:memory:")
+    )
+    portfolio_service.repository.save_portfolio(
+        PortfolioState(
+            portfolio_id="port-risk",
+            name="Drifted Port",
+            created_at="2026-09-01T00:00:00Z",
+            as_of_date="2026-09-03",
+            initial_capital=100000.0,
+            cash=0.0,
+            invested_capital=100000.0,
+            current_value=100000.0,
+            total_pnl=0.0,
+            total_pnl_pct=0.0,
+            pnl_1d=0.0,
+            pnl_1d_pct=0.0,
+            max_drawdown_pct=0.0,
+            risk_persona=RiskPersona.BALANCED,
+            horizon="6M",
+            initial_regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+            current_regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+            holdings=[
+                PortfolioHolding(
+                    symbol="RELIANCE",
+                    name="Reliance Industries",
+                    sector="Energy",
+                    weight=0.5,  # 40% above the 10% implied by invested_amount / initial_capital
+                    shares=10,
+                    buy_price=1000.0,
+                    current_price=1000.0,
+                    invested_amount=10000.0,
+                    current_value=10000.0,
+                    unrealized_pnl=0.0,
+                    unrealized_pnl_pct=0.0,
+                )
+            ],
+        )
+    )
+    assert portfolio_service._portfolios == {}
+
+    alerts = AlertService(seed_defaults=False).evaluate_micro_batch(portfolio_service=portfolio_service)
+
+    assert [a.type for a in alerts] == [SmartAlertType.PORTFOLIO_DRIFT]

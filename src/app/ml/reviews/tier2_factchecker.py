@@ -6,7 +6,7 @@ and enforces objective truth verification with Explainable Badging.
 """
 
 import re
-from typing import Any, Dict, Optional
+from typing import Optional
 from app.core.models import ReviewStatus, ReviewTargetType, ReviewVerificationResult
 
 

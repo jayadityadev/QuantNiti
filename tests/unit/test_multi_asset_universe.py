@@ -5,7 +5,6 @@ historical OHLCV data existence, multi-horizon factor extraction, and HRP alloca
 """
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from app.core.models import AssetClass, RiskPersona
@@ -16,11 +15,9 @@ from app.universe import (
     COMMODITY_ETF_CONSTITUENTS,
     DEFENSE_CONSTITUENTS,
     METALS_CONSTITUENTS,
-    NIFTY50_CONSTITUENTS,
     denormalize_symbol,
     get_asset_class_for_symbol,
     get_sector_for_symbol,
-    get_universe_metadata,
     get_universe_symbols,
     is_valid_symbol,
     normalize_symbol,

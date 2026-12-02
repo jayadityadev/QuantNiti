@@ -7,11 +7,6 @@ from app.api.app import create_app
 from app.core.config import settings
 from app.core.models import (
     AlertSeverity,
-    MarketRegimeType,
-    PortfolioState,
-    PushSubscriptionKeys,
-    PushSubscriptionRequest,
-    RiskPersona,
     SmartAlert,
     SmartAlertType,
 )

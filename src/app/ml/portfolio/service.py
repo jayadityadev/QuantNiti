@@ -33,11 +33,9 @@ from app.ml.portfolio.hrp import (
 )
 from app.ml.regime.service import RegimeService
 from app.universe import (
-    _SYMBOL_MAP,
     get_esg_badge,
     get_esg_score_for_symbol,
     get_universe_metadata,
-    normalize_symbol,
 )
 
 

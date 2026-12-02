@@ -8,7 +8,6 @@ from app.core.models import (
     BacktestMetrics,
     BacktestTrade,
     MarketRegimeType,
-    RegimePerformanceBreakdown,
 )
 from app.ml.backtest.engine import BacktestResultData
 from app.ml.backtest.metrics import (

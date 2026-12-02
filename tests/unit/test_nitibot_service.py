@@ -1,15 +1,13 @@
 """Unit tests for NitiBotService and Gemini Integration."""
 
-import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 import pytest
 
 from app.core.models import (
     ChatMessageRequest,
     ChatMessageResponse,
-    ChatStatusResponse,
 )
-from app.ml.assistant.service import NitiBotService, GeminiClientAdapter
+from app.ml.assistant.service import NitiBotService
 
 
 class MockGeminiAdapter:

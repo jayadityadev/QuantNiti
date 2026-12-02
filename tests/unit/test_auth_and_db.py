@@ -1,6 +1,5 @@
 """Comprehensive async unit and integration tests for Database, Authentication, and Workspace routes."""
 
-import os
 from typing import AsyncGenerator
 import pytest
 import pytest_asyncio
@@ -29,7 +28,6 @@ from app.db.models import (
 )
 from app.db.session import (
     get_db,
-    init_db,
     normalize_database_url,
 )
 

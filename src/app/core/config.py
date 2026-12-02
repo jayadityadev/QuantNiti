@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Optional
 import os
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, model_validator
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -32,13 +32,11 @@ load_env_file(REPO_ROOT / ".env")
 
 
 class Settings(BaseModel):
-    app_name: str = "QuantNiti Market Data & Portfolio Intelligence"
     environment: str = os.getenv("ENVIRONMENT", "development")
     api_v1_prefix: str = "/api"
     data_dir: Path = Path("./data")
     cache_dir: Path = Path("./data/cache")
     cache_ttl_seconds: int = 3600 * 12  # 12 hours cache TTL
-    default_history_period_years: int = 5
     # Indian Macroeconomic Baseline Grounding (NIFTY 50 ~25,800, VIX ~16.5-17.3, RBI Repo 5.50%)
     default_nifty50_baseline: float = 25800.0
     default_vix_baseline: float = 16.80

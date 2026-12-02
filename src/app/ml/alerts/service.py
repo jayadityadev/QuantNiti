@@ -1,6 +1,5 @@
 """Domain service orchestrating Smart Alert evaluations, history, and Web Push dispatch."""
 
-import asyncio
 from datetime import datetime, timezone
 import logging
 from typing import Any, Dict, List, Optional, Tuple
@@ -24,7 +23,6 @@ from app.ml.forecasting.factors import compute_rsi
 from app.ml.forecasting.service import ExploreService
 from app.ml.regime.service import RegimeService
 from app.ml.simulation.service import PortfolioService
-from app.universe import get_universe_symbols, normalize_symbol
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +60,6 @@ class AlertService:
         self._last_alert_time: Dict[Tuple[str, Optional[str], Optional[str]], float] = {}
         self._last_regime: Optional[MarketRegimeType] = None
         self._push_subscriptions: List[PushSubscriptionRequest] = []
-        self._push_dispatch_log: List[Dict[str, Any]] = []
         if seed_defaults:
             self._seed_initial_alerts()
 
@@ -142,7 +139,6 @@ class AlertService:
 
         self._last_alert_time[key] = now
         self._alerts.insert(0, alert)
-        self._dispatch_push(alert)
         return True
 
     def get_alerts(
@@ -190,27 +186,6 @@ class AlertService:
         ]
         self._push_subscriptions.append(subscription)
 
-    def get_subscriptions(self) -> List[PushSubscriptionRequest]:
-        """Return active Web Push subscriptions."""
-        return self._push_subscriptions
-
-    def _dispatch_push(self, alert: SmartAlert) -> None:
-        """Dispatch Web Push notification to registered client endpoints."""
-        payload = {
-            "title": alert.title,
-            "message": alert.message,
-            "type": alert.type.value,
-            "severity": alert.severity.value,
-            "timestamp": alert.timestamp,
-            "alert_id": alert.id,
-        }
-        for sub in self._push_subscriptions:
-            self._push_dispatch_log.append({
-                "endpoint": sub.endpoint,
-                "payload": payload,
-                "dispatched_at": datetime.now(timezone.utc).isoformat(),
-            })
-
     def evaluate_micro_batch(
         self,
         market_service: Optional[MarketDataService] = None,
@@ -240,12 +215,7 @@ class AlertService:
             try:
                 portfolios = list(portfolio_service._portfolios.values())
                 if not portfolios:
-                    try:
-                        all_ids = portfolio_service.repository.list_portfolio_ids()
-                        portfolios = [portfolio_service.get_portfolio(pid) for pid in all_ids]
-                    except Exception as exc:
-                        logger.warning("Failed to list portfolio IDs for alerts: %s", exc)
-                        portfolios = []
+                    portfolios = portfolio_service.list_portfolios()
 
                 for port in portfolios:
                     # Trigger 2: Drift

@@ -9,7 +9,6 @@ from app.core.models import (
 )
 from app.ml.simulation.portfolio import (
     calculate_day_over_day_mtm,
-    update_portfolio_mark_to_market,
 )
 
 

@@ -1,7 +1,6 @@
 """REST API routes for AI Review Verification and Testimonials (Ticket #21)."""
 
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, Path, Request
 
 from app.core.models import (
     ReviewsListResponse,

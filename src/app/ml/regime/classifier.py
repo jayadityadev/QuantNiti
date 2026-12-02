@@ -1,12 +1,12 @@
 """Economically Constrained Gaussian Mixture & Markov Switching Regime Classifier."""
 
-from typing import Any, Dict, List, Optional, Union
+from typing import Dict, List, Union
 import numpy as np
 import pandas as pd
 from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 
-from app.core.models import MarketRegimeType, RegimeProbabilities
+from app.core.models import MarketRegimeType
 
 
 REGIME_METADATA: Dict[MarketRegimeType, Dict[str, str]] = {
@@ -192,7 +192,3 @@ class MarketRegimeClassifier:
             df = X
         labels = self.predict(df)
         return labels[0]
-
-    def get_regime_info(self, regime: MarketRegimeType) -> Dict[str, str]:
-        """Get descriptive metadata and strategy recommendation for a regime."""
-        return REGIME_METADATA.get(regime, {})

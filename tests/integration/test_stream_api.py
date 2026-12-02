@@ -1,6 +1,5 @@
 """Integration tests for Server-Sent Events (SSE) /api/v1/stream/ticks endpoint (Ticket #20)."""
 
-import asyncio
 import json
 import pytest
 from httpx import ASGITransport, AsyncClient

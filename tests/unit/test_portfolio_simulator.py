@@ -3,12 +3,10 @@
 import pytest
 from app.core.models import (
     MarketRegimeType,
-    PortfolioHolding,
     PortfolioState,
     RiskPersona,
 )
 from app.ml.simulation.portfolio import (
-    PortfolioSimulator,
     create_portfolio_from_allocations,
     update_portfolio_mark_to_market,
 )

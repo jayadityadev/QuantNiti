@@ -5,7 +5,6 @@ import pytest
 from app.core.models import (
     BrokerOrderSheet,
     CreatePortfolioRequest,
-    MarketRegimeType,
     PortfolioState,
     RebalanceAlert,
     RiskPersona,

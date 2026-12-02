@@ -1,4 +1,3 @@
-import pytest
 from app.core.models import MarketRegimeType, RegimeSuitability
 from app.ml.forecasting.suitability import compute_regime_suitability
 

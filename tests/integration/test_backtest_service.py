@@ -4,7 +4,6 @@ import pytest
 
 from app.core.models import (
     BacktestResponse,
-    MarketRegimeType,
     StrategyType,
 )
 from app.data.service import MarketDataService

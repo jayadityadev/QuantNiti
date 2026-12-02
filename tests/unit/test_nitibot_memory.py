@@ -1,8 +1,6 @@
 """Unit tests for NitiBot Session Conversation Memory Manager."""
 
-import time
-import pytest
-from app.ml.assistant.memory import ConversationMemoryManager, MessageTurn
+from app.ml.assistant.memory import ConversationMemoryManager
 
 
 def test_memory_manager_add_and_retrieve_turns():

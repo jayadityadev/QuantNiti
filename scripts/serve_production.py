@@ -17,8 +17,6 @@ src_dir = repo_root / "src"
 if str(src_dir) not in sys.path:
     sys.path.insert(0, str(src_dir))
 
-# Enforce production Vite integration
-os.environ["QUANTNITI_USE_VITE"] = "1"
 os.environ["PYTHONPATH"] = str(src_dir)
 
 

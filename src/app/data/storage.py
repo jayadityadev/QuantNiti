@@ -10,17 +10,13 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from sqlalchemy import (
-    Column,
     Float,
     ForeignKey,
     Integer,
-    MetaData,
     String,
-    Table,
     create_engine,
     event,
     inspect,
-    select,
 )
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -437,36 +433,6 @@ class PortfolioRepository:
             session.delete(record)
             session.commit()
             return True
-
-    def record_transaction(
-        self,
-        portfolio_id: str,
-        symbol: str,
-        action: str,
-        shares: int,
-        price: float,
-        amount: float,
-        fee: float = 0.0,
-        notes: Optional[str] = None,
-    ) -> TransactionRecord:
-        """Record an individual transaction entry in the ledger."""
-        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        with self.SessionLocal() as session:
-            tx = TransactionRecord(
-                id=f"tx_{uuid.uuid4().hex[:12]}",
-                portfolio_id=portfolio_id,
-                symbol=symbol,
-                action=action,
-                shares=shares,
-                price=price,
-                amount=amount,
-                fee=fee,
-                timestamp=now_str,
-                notes=notes,
-            )
-            session.add(tx)
-            session.commit()
-            return tx
 
     def get_transactions(self, portfolio_id: str) -> List[Dict[str, Any]]:
         """Retrieve transaction history for a portfolio."""

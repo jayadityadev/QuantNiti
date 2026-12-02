@@ -1,12 +1,8 @@
 """Unit tests for NitiBot RAGContextBuilder."""
 
-import pytest
 from unittest.mock import MagicMock
 
 from app.core.models import (
-    ChatMessageRequest,
-    ChatMessageResponse,
-    ChatStatusResponse,
     CurrentRegimeResponse,
     MarketRegimeType,
     RegimeProbabilities,

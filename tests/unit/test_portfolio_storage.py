@@ -9,11 +9,7 @@ from app.core.models import (
     RiskPersona,
 )
 from app.data.storage import (
-    DailySnapshotRecord,
-    HoldingRecord,
-    PortfolioRecord,
     PortfolioRepository,
-    TransactionRecord,
 )
 
 

@@ -5,7 +5,6 @@ with automatic zero-hurdle fallback to local async SQLite (`sqlite+aiosqlite://`
 """
 
 import logging
-import os
 from typing import AsyncGenerator, Optional
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 

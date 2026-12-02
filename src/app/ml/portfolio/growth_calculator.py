@@ -1,7 +1,6 @@
 """Basket Growth, Drawdown & Trust Card Calculator."""
 
 from typing import Dict, List, Optional
-import numpy as np
 
 from app.core.models import (
     BasketGrowthProjections,

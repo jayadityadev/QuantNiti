@@ -1,9 +1,7 @@
 """Relational Database Repository for Reviews & Fact-Checking Audit Records (Ticket #21)."""
 
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
-import uuid
+from typing import List, Optional
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker

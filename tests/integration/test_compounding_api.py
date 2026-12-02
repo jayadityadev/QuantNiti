@@ -4,7 +4,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
-from app.core.config import settings
 from app.data.service import MarketDataService
 from app.ml.forecasting.service import ExploreService
 from app.ml.portfolio.service import GrowService

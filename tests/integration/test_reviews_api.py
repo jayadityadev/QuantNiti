@@ -5,7 +5,6 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
-from app.core.models import ReviewStatus, ReviewTargetType
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.reviews_repo import ReviewRepository

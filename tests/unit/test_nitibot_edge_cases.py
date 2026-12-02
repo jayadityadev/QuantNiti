@@ -1,25 +1,10 @@
 """Comprehensive edge-case tests for NitiBot RAG Assistant."""
 
 import pytest
-from unittest.mock import MagicMock
 
 from app.core.models import (
     ChatMessageRequest,
     ChatMessageResponse,
-    ChatStatusResponse,
-    CurrentRegimeResponse,
-    MarketRegimeType,
-    RegimeProbabilities,
-    BasketRecommendationResponse,
-    BasketGrowthProjections,
-    RupeeGrowthTier,
-    TrustCardPillars,
-    TrustCardPillarRegime,
-    TrustCardPillarReliability,
-    TrustCardPillarDrawdown,
-    TrustCardPillarSavings,
-    BasketAllocationItem,
-    RiskPersona,
 )
 from app.ml.assistant.context_builder import RAGContextBuilder
 from app.ml.assistant.memory import ConversationMemoryManager

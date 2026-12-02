@@ -2,7 +2,6 @@
 
 from contextlib import asynccontextmanager
 import logging
-import os
 from pathlib import Path
 from typing import List, Optional
 from fastapi import FastAPI, Request

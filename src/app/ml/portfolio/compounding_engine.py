@@ -5,7 +5,7 @@ quantile uncertainty cones, and the psychological Compounding Tipping Point.
 """
 
 import math
-from typing import Any, Dict, List, Optional
+from typing import Dict, List
 
 from app.core.models import (
     CompoundingMonthlyPoint,

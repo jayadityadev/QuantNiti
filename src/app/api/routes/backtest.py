@@ -9,7 +9,6 @@ from app.core.models import (
     BacktestRequest,
     BacktestResponse,
     ShootoutResponse,
-    StrategyType,
 )
 from app.ml.backtest.service import BacktestService, resolve_strategy_enum
 

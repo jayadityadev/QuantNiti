@@ -28,7 +28,7 @@ jobs:
         run: uv sync --locked --extra ai
 
       - name: Lint
-        run: uvx ruff check --select E9,F63,F7,F82 src tests
+        run: uvx ruff check --select F401,E9,F63,F7,F82 src tests
 
       - name: Fast tests
         env:

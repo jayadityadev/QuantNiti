@@ -269,9 +269,6 @@ for item in NIFTY50_CONSTITUENTS:
         CORE_INVESTMENT_UNIVERSE.append(c_item)
         _seen_core.add(item["symbol"])
 
-# Standard alias for Phase 1 compatibility
-INVESTMENT_UNIVERSE: List[Dict[str, Any]] = CORE_INVESTMENT_UNIVERSE
-EXPANDED_CONSTITUENTS = INVESTMENT_UNIVERSE
 
 
 # 2. Comprehensive Expanded Universe (Phase 2 Universe Expansion)
@@ -309,7 +306,6 @@ for item in MIDCAP150_CONSTITUENTS:
         FULL_INVESTMENT_UNIVERSE.append(c_item)
         _seen_full.add(item["symbol"])
 
-EXPANDED_INVESTMENT_UNIVERSE = FULL_INVESTMENT_UNIVERSE
 
 
 # Load curated ESG scores dataset

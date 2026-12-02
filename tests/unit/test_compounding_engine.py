@@ -1,14 +1,11 @@
 """Unit tests for Compounding Visualizer & Wealth Growth Engine (Ticket #18)."""
 
-import pytest
-import math
 
 from app.ml.portfolio.compounding_engine import (
     calculate_lump_sum,
     calculate_monthly_sip,
     calculate_step_up_sip,
     compute_gbm_quantile_cones,
-    find_compounding_tipping_point,
     generate_compounding_projection,
 )
 from app.core.models import CompoundingRequest
