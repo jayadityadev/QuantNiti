@@ -119,12 +119,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       currentBasket: null,
       activeModal: null,
       modalPayload: null,
-      activeRegime: {
-        regime: "BULL",
-        probabilities: { BULL: 0.7, SIDEWAYS: 0.2, BEAR: 0.1 },
-        confidence: 0.85,
-        description: "Macro momentum strong with positive FII flows.",
-      },
     });
   });
 

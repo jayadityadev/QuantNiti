@@ -1,0 +1,110 @@
+import { apiRequest } from "./client";
+import type {
+  ActivatePortfolioRequest,
+  AuthResponse,
+  BacktestCompareResponse,
+  BacktestRequest,
+  BacktestResponse,
+  BasketRecommendationRequest,
+  BasketRecommendationResponse,
+  ChatMessageRequest,
+  ChatMessageResponse,
+  ChatStatusResponse,
+  CompoundingRequest,
+  CompoundingResponse,
+  CurrentRegimeResponse,
+  ExploreStockSummary,
+  LiteracyListResponse,
+  MeResponse,
+  PortfolioState,
+  PushSubscriptionRequest,
+  ReviewSubmissionRequest,
+  ReviewSubmissionResponse,
+  ReviewsListResponse,
+  ReviewTargetType,
+  ShootoutResponse,
+  SmartAlertsResponse,
+  StockIntelligenceProfile,
+  StockQuote,
+  TokenRefreshResponse,
+} from "./types";
+
+/** One typed function per backend endpoint the app calls. Every function takes an optional AbortSignal. */
+
+type Signal = AbortSignal | undefined;
+
+// Auth
+export const login = (credentials: { email: string; password: string }) =>
+  apiRequest<AuthResponse>("/auth/login", { method: "POST", body: credentials, token: null });
+
+export const register = (credentials: { email: string; password: string; full_name?: string }) =>
+  apiRequest<AuthResponse>("/auth/register", { method: "POST", body: credentials, token: null });
+
+export const getMe = (token: string) => apiRequest<MeResponse>("/auth/me", { token });
+
+export const refreshTokens = (refreshToken: string) =>
+  apiRequest<TokenRefreshResponse>("/auth/refresh", {
+    method: "POST",
+    body: { refresh_token: refreshToken },
+    token: null,
+  });
+
+// Market, regime and explore
+export const getQuote = (symbol: string, signal?: Signal) =>
+  apiRequest<StockQuote>(`/market/quote/${encodeURIComponent(symbol)}`, { signal });
+
+export const getCurrentRegime = (signal?: Signal) => apiRequest<CurrentRegimeResponse>("/regime/current", { signal });
+
+export const getExploreStocks = (signal?: Signal) => apiRequest<ExploreStockSummary[]>("/explore/stocks", { signal });
+
+export const getStockProfile = (symbol: string, signal?: Signal) =>
+  apiRequest<StockIntelligenceProfile>(`/explore/profile/${encodeURIComponent(symbol)}`, { signal });
+
+// Grow and portfolios
+export const recommendBasket = (request: BasketRecommendationRequest, signal?: Signal) =>
+  apiRequest<BasketRecommendationResponse>("/grow/recommend", { method: "POST", body: request, signal });
+
+export const activatePortfolio = (request: ActivatePortfolioRequest, signal?: Signal) =>
+  apiRequest<PortfolioState>("/portfolios/activate", { method: "POST", body: request, signal });
+
+export const getPortfolios = (signal?: Signal) => apiRequest<PortfolioState[]>("/portfolios", { signal });
+
+export const getCompounding = (request: CompoundingRequest, signal?: Signal) =>
+  apiRequest<CompoundingResponse>("/portfolio/compounding", { method: "POST", body: request, signal });
+
+// Backtesting
+export const runBacktest = (request: BacktestRequest, signal?: Signal) =>
+  apiRequest<BacktestResponse>("/backtest/run", { method: "POST", body: request, signal });
+
+export const compareStrategies = (symbol: string, initialCapital: number, signal?: Signal) =>
+  apiRequest<BacktestCompareResponse>("/backtest/compare", {
+    query: { symbol, initial_capital: initialCapital },
+    signal,
+  });
+
+export const getShootout = (symbol: string, signal?: Signal) =>
+  apiRequest<ShootoutResponse>("/backtest/shootout", { query: { symbol }, signal });
+
+// NitiBot
+export const getChatStatus = (signal?: Signal) => apiRequest<ChatStatusResponse>("/chat/status", { signal });
+
+export const sendChatMessage = (request: ChatMessageRequest, signal?: Signal) =>
+  apiRequest<ChatMessageResponse>("/chat", { method: "POST", body: request, signal });
+
+// Literacy
+export const getLiteracyCards = (signal?: Signal) => apiRequest<LiteracyListResponse>("/literacy/all", { signal });
+
+// Alerts and push
+export const getAlerts = (signal?: Signal) => apiRequest<SmartAlertsResponse>("/alerts", { signal });
+
+export const getVapidPublicKey = () => apiRequest<{ public_key: string }>("/notifications/vapid-public-key");
+
+export const subscribePush = (request: PushSubscriptionRequest) =>
+  apiRequest<{ status: string; endpoint: string }>("/notifications/subscribe", { method: "POST", body: request });
+
+// Reviews
+export const getReviews = (targetType: ReviewTargetType, targetId: string, signal?: Signal) =>
+  apiRequest<ReviewsListResponse>(`/reviews/${targetType}/${encodeURIComponent(targetId)}`, { signal });
+
+export const submitReview = (request: ReviewSubmissionRequest, signal?: Signal) =>
+  apiRequest<ReviewSubmissionResponse>("/reviews/submit", { method: "POST", body: request, signal });

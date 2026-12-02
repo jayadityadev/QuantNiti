@@ -1,19 +1,17 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { HashRouter } from "react-router-dom";
 import { HomePage } from "../../../../src/frontend/pages/HomePage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
+import { mockApi, mockApiOffline } from "../../support/mockApi";
+import { REGIME } from "../../support/fixtures";
+import { withRegime } from "../../support/withRegime";
 
 describe("HomePage Component Seam (Ticket 06)", () => {
   beforeEach(() => {
+    mockApi({ "GET /api/regime/current": REGIME });
     useAppStore.setState({
       activePortfolio: null,
-      activeRegime: {
-        regime: "BULL",
-        probabilities: { BULL: 0.68, SIDEWAYS: 0.22, BEAR: 0.10 },
-        confidence: 0.85,
-        description: "Macro momentum strong with positive FII flows and low volatility.",
-      },
       allExploreStocks: [
         { symbol: "RELIANCE", name: "Reliance Industries", sector: "Energy & Oil", current_price: 2980.5, growth_6m_base_pct: 18.2, day_change_pct: 1.2 },
         { symbol: "TCS", name: "Tata Consultancy Services", sector: "Information Technology", current_price: 4120.0, growth_6m_base_pct: 14.5, day_change_pct: -0.4 },
@@ -28,9 +26,7 @@ describe("HomePage Component Seam (Ticket 06)", () => {
 
   const renderHomePage = () => {
     return render(
-      <HashRouter>
-        <HomePage />
-      </HashRouter>
+      <HashRouter>{withRegime(<HomePage />)}</HashRouter>
     );
   };
 
@@ -40,12 +36,34 @@ describe("HomePage Component Seam (Ticket 06)", () => {
     expect(screen.getByTestId("market-pulse-card")).toBeInTheDocument();
   });
 
-  it("renders Regime Radar with probability bars and regime badge", () => {
+  it("renders Regime Radar with the probabilities and description the API sent", async () => {
     renderHomePage();
-    expect(screen.getByText(/Regime Radar/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Bull/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Sideways/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Bear/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Market regime radar/i)).toBeInTheDocument();
+    expect(await screen.findByText("68%")).toBeInTheDocument();
+    expect(screen.getByText("22%")).toBeInTheDocument();
+    expect(screen.getByText("10%")).toBeInTheDocument();
+    expect(screen.getByText(REGIME.description)).toBeInTheDocument();
+    expect(screen.getByText("0.61")).toBeInTheDocument();
+  });
+
+  it("shows the offline state, not a made-up regime, when the API is down", async () => {
+    mockApiOffline();
+    renderHomePage();
+    const radar = screen.getByText(/Market regime radar/i).closest("div.relative") as HTMLElement;
+    await waitFor(() => expect(within(radar).getByText(/Can't reach the QuantNiti server/i)).toBeInTheDocument());
+    expect(within(radar).queryByText(/\d+%/)).not.toBeInTheDocument();
+    expect(within(radar).queryByText(/Hurst/i)).not.toBeInTheDocument();
+    expect(within(radar).getByRole("button", { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it("retries the regime request when Try again is pressed", async () => {
+    mockApiOffline();
+    renderHomePage();
+    const radar = screen.getByText(/Market regime radar/i).closest("div.relative") as HTMLElement;
+    const retry = await within(radar).findByRole("button", { name: /try again/i });
+    mockApi({ "GET /api/regime/current": REGIME });
+    retry.click();
+    expect(await screen.findByText("68%")).toBeInTheDocument();
   });
 
   it("shows OnboardingCard when no portfolio exists, and PortfolioSnapshot when portfolio exists", () => {

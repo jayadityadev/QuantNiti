@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { HashRouter } from "react-router-dom";
 import { ThemeProvider } from "../../../src/frontend/context/ThemeContext";
 import { Header } from "../../../src/frontend/components/layout/Header";
+import { mockApi, mockApiOffline } from "../support/mockApi";
+import { REGIME } from "../support/fixtures";
+import { withRegime } from "../support/withRegime";
 
 function renderHeader(props = {}) {
   return render(
     <ThemeProvider>
-      <HashRouter>
-        <Header {...props} />
-      </HashRouter>
+      <HashRouter>{withRegime(<Header {...props} />)}</HashRouter>
     </ThemeProvider>
   );
 }
@@ -19,6 +20,7 @@ describe("Header Component Seam", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
+    mockApi({ "GET /api/regime/current": REGIME });
   });
 
   it("renders brand badge with title, clicking it triggers navigation to #home", async () => {
@@ -35,10 +37,18 @@ describe("Header Component Seam", () => {
     expect(window.location.hash).toBe("#/home");
   });
 
-  it("displays regime pill badge with active regime indicator", () => {
+  it("shows the regime the API reports in the regime pill", async () => {
     renderHeader();
     const regimeBadge = screen.getByTestId("regime-pill-badge");
-    expect(regimeBadge).toBeInTheDocument();
+    await waitFor(() => expect(regimeBadge).toHaveTextContent("Low-Volatility Bull"));
+  });
+
+  it("says the regime is unavailable instead of guessing one when the API is down", async () => {
+    mockApiOffline();
+    renderHeader();
+    const regimeBadge = screen.getByTestId("regime-pill-badge");
+    await waitFor(() => expect(regimeBadge).toHaveTextContent("Regime unavailable"));
+    expect(regimeBadge).not.toHaveTextContent(/bull/i);
   });
 
   it("renders notification bell with unread dot indicator", () => {

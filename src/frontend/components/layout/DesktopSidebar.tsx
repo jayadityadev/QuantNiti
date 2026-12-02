@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAppStore, NavTab } from "../../store/useAppStore";
 import { useTheme } from "../../context/ThemeContext";
+import { useRegime } from "../../context/RegimeContext";
 
 interface DesktopSidebarProps {
   currentPath?: string;
@@ -78,9 +79,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 }) => {
   const location = useLocation();
   const { theme, toggleTheme } = useTheme();
-  const { openModal, activeTab, setActiveTab, activeRegime, riskPersona } = useAppStore();
+  const { openModal, activeTab, setActiveTab, riskPersona } = useAppStore();
+  const { regime } = useRegime();
 
-  const regimeName = activeRegime?.regime || activeRegime?.current_regime || "Sideways / Range";
+  const regimeName = regime?.regime ?? "Regime unavailable";
 
   return (
     <aside

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NitiBotModal } from "../../../src/frontend/components/modals/NitiBotModal";
+import { withRegime } from "../support/withRegime";
 
 describe("NitiBotModal", () => {
   beforeEach(() => {
@@ -8,7 +9,7 @@ describe("NitiBotModal", () => {
   });
 
   it("renders welcome message, suggestion chips, and online status", () => {
-    render(<NitiBotModal isOpen={true} onClose={() => {}} />);
+    render(withRegime(<NitiBotModal isOpen={true} onClose={() => {}} />));
 
     expect(screen.getByText("NitiBot AI")).toBeInTheDocument();
     expect(screen.getByText("Online")).toBeInTheDocument();
@@ -35,7 +36,7 @@ describe("NitiBotModal", () => {
       )
     );
 
-    render(<NitiBotModal isOpen={true} onClose={() => {}} />);
+    render(withRegime(<NitiBotModal isOpen={true} onClose={() => {}} />));
 
     const sendBtn = screen.getByLabelText("Send message");
     expect(sendBtn).toBeDisabled();

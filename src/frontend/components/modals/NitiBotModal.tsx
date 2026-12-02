@@ -4,6 +4,7 @@ import { ModalSheet } from "../ui/ModalSheet";
 import { apiUrl } from "../../config";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useAppStore } from "../../store/useAppStore";
+import { useRegime } from "../../context/RegimeContext";
 
 interface ChatMessage {
   id: string;
@@ -35,7 +36,8 @@ const SUGGESTIONS = [
 ];
 
 export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) => {
-  const { activeRegime, currentBasket, activePortfolio, nitibotSessionId } = useAppStore();
+  const { currentBasket, activePortfolio, nitibotSessionId } = useAppStore();
+  const { regime } = useRegime();
   const { request, isLoading } = useAbortableRequest();
 
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -95,7 +97,7 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
           message: query,
           session_id: nitibotSessionId,
           context: {
-            regime: activeRegime?.regime || activeRegime?.name || "BULL_TRENDING",
+            regime: regime?.regime,
             basket_id: currentBasket?.basket_id,
             portfolio_value: activePortfolio?.current_value,
           },

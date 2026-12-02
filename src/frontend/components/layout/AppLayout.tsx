@@ -5,6 +5,7 @@ import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
 import { useAppStore, NavTab } from "../../store/useAppStore";
+import { RegimeProvider } from "../../context/RegimeContext";
 import { abortRegistry } from "../../services/abortRegistry";
 import { GrowPage } from "../grow/GrowPage";
 import { HomePage } from "../../pages/HomePage";
@@ -40,43 +41,45 @@ export function AppLayout() {
   const pageTransition = shouldReduceMotion ? { duration: 0.08 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   return (
-    <div className="min-h-screen bg-paper text-ink flex w-full transition-colors duration-150">
-      <DesktopSidebar />
-      <div className="flex-1 flex flex-col min-h-screen w-full min-w-0 relative">
-        <Header />
-        <main className="flex-1 content-bottom-safe pb-28 md:pb-8 relative w-full">
-          <div className="w-full max-w-[var(--container)] mx-auto min-h-full">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                variants={pageVariants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                transition={pageTransition}
-                className="w-full h-full"
-              >
-                <ErrorBoundary>
-                  <Routes location={location}>
-                    <Route path="/home" element={<HomePage />} />
-                    <Route path="/learn" element={<LearnPage />} />
-                    <Route path="/explore" element={<ExplorePage />} />
-                    <Route path="/grow" element={<GrowPage />} />
-                    <Route path="/portfolio" element={<PortfolioPage />} />
-                    <Route path="/architecture" element={<ArchitecturePage />} />
-                    <Route path="*" element={<Navigate to="/home" replace />} />
-                  </Routes>
-                </ErrorBoundary>
-              </motion.div>
-            </AnimatePresence>
+    <RegimeProvider>
+      <div className="min-h-screen bg-paper text-ink flex w-full transition-colors duration-150">
+        <DesktopSidebar />
+        <div className="flex-1 flex flex-col min-h-screen w-full min-w-0 relative">
+          <Header />
+          <main className="flex-1 content-bottom-safe pb-28 md:pb-8 relative w-full">
+            <div className="w-full max-w-[var(--container)] mx-auto min-h-full">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={location.pathname}
+                  variants={pageVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={pageTransition}
+                  className="w-full h-full"
+                >
+                  <ErrorBoundary>
+                    <Routes location={location}>
+                      <Route path="/home" element={<HomePage />} />
+                      <Route path="/learn" element={<LearnPage />} />
+                      <Route path="/explore" element={<ExplorePage />} />
+                      <Route path="/grow" element={<GrowPage />} />
+                      <Route path="/portfolio" element={<PortfolioPage />} />
+                      <Route path="/architecture" element={<ArchitecturePage />} />
+                      <Route path="*" element={<Navigate to="/home" replace />} />
+                    </Routes>
+                  </ErrorBoundary>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </main>
+          <div className="md:hidden">
+            <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
           </div>
-        </main>
-        <div className="md:hidden">
-          <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+          <ModalRoot />
+          <IOSInstallBanner />
         </div>
-        <ModalRoot />
-        <IOSInstallBanner />
       </div>
-    </div>
+    </RegimeProvider>
   );
 }

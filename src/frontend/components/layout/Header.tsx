@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu, LogIn, LogOut } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppStore } from "../../store/useAppStore";
+import { useRegime } from "../../context/RegimeContext";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
@@ -20,7 +21,8 @@ export function Header({
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const { activeRegime, openModal, user, isAuthenticated, logout } = useAppStore();
+  const { openModal, user, isAuthenticated, logout } = useAppStore();
+  const { regime } = useRegime();
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,15 +48,16 @@ export function Header({
     };
   }, [isMenuOpen]);
 
-  const regimeLabel = activeRegime?.regime || activeRegime?.name || "Bull market";
+  const regimeLabel = regime?.regime ?? "Regime unavailable";
   const normalizedRegime = regimeLabel.toLowerCase();
 
-  const regimeToneClasses =
-    normalizedRegime.includes("sideways") || normalizedRegime.includes("consolidation")
-      ? "bg-warning-subtle border-warning/25 text-warning"
-      : normalizedRegime.includes("bear")
-      ? "bg-loss-dim border-loss/25 text-loss"
-      : "bg-profit-dim border-profit/25 text-profit";
+  const regimeToneClasses = !regime
+    ? "bg-paper-2 border-rule text-ink-muted"
+    : normalizedRegime.includes("sideways") || normalizedRegime.includes("consolidation")
+    ? "bg-warning-subtle border-warning/25 text-warning"
+    : normalizedRegime.includes("bear")
+    ? "bg-loss-dim border-loss/25 text-loss"
+    : "bg-profit-dim border-profit/25 text-profit";
 
   const clockToneClasses =
     marketClock.state === "LIVE"

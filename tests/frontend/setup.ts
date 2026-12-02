@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 // Polyfill Storage (localStorage and sessionStorage) for environments like Node 22+ / 26 where globalThis.localStorage is undefined

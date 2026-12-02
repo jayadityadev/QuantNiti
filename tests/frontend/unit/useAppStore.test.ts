@@ -9,7 +9,6 @@ describe("useAppStore Seam", () => {
       capital: 50000,
       horizon: "6M",
       riskPersona: "Balanced",
-      activeRegime: null,
       currentBasket: null,
       activePortfolioId: null,
       activePortfolio: null,
@@ -30,7 +29,6 @@ describe("useAppStore Seam", () => {
     expect(state.horizon).toBe("6M");
     expect(state.isOnboarded).toBe(false);
     expect(state.riskPersona).toBe("Balanced");
-    expect(state.activeRegime).toBeNull();
     expect(state.currentBasket).toBeNull();
     expect(state.activePortfolioId).toBeNull();
     expect(state.activePortfolio).toBeNull();

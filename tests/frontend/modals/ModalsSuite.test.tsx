@@ -7,6 +7,7 @@ import { OrderSheetModal } from "../../../src/frontend/components/modals/OrderSh
 import { PortfolioReportCard } from "../../../src/frontend/components/modals/PortfolioReportCard";
 import { ModalRoot } from "../../../src/frontend/components/modals/ModalRoot";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
+import { withRegime } from "../support/withRegime";
 import { getDemoPortfolio } from "../../../src/frontend/components/portfolio/demoPortfolioData";
 
 describe("Modals and Overlays Suite", () => {
@@ -121,7 +122,7 @@ describe("Modals and Overlays Suite", () => {
 
   it("ModalRoot dismisses modal on Android back button (popstate) event", () => {
     useAppStore.getState().openModal("competitors");
-    render(<ModalRoot />);
+    render(withRegime(<ModalRoot />));
 
     expect(screen.getByText("QuantNiti vs Competitors")).toBeInTheDocument();
 

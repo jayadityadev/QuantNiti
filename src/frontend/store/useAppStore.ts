@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { AuthSession, loadAuthSession, saveAuthSession } from "../services/authSession";
+import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
 
 export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
@@ -10,7 +10,6 @@ export interface AppStoreState {
   capital: number;
   horizon: TimeHorizon;
   riskPersona: RiskPersona;
-  activeRegime: any;
   currentBasket: any;
   activePortfolioId: string | null;
   activePortfolio: any;
@@ -39,7 +38,6 @@ export interface AppStoreState {
   setIsOnboarded: (onboarded: boolean) => void;
   setSession: (session: AuthSession | null) => void;
   logout: () => void;
-  setActiveRegime: (regime: any) => void;
   setCurrentBasket: (basket: any) => void;
   setActivePortfolioId: (id: string | null) => void;
   setActivePortfolio: (portfolio: any) => void;
@@ -156,7 +154,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   token: initialSession?.accessToken ?? null,
   refreshToken: initialSession?.refreshToken ?? null,
   isAuthenticated: !!initialSession,
-  activeRegime: null,
   currentBasket: null,
   activePortfolioId: loadActivePortfolioId(),
   activePortfolio: null,
@@ -200,7 +197,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     persistOnboarded(false);
     set({ user: null, token: null, refreshToken: null, isAuthenticated: false, isOnboarded: false });
   },
-  setActiveRegime: (activeRegime) => set({ activeRegime }),
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
   setActivePortfolioId: (activePortfolioId) => {
     if (typeof window !== "undefined" && window.localStorage) {
