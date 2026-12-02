@@ -116,3 +116,75 @@ def test_stocks_explore_alias_is_routed(app):
         response = client.get(prefix + "/stocks/explore")
         assert response.status_code == 200
         assert isinstance(response.json(), list)
+
+
+# Runtime responses, which the OpenAPI snapshot does not freeze: status and top-level keys of
+# the cheap GETs the frontend makes, and the error statuses and bodies it can receive.
+RUNTIME_GETS = {
+    "/auth/me": {"created_at", "email", "full_name", "id", "is_active", "is_guest", "workspaces"},
+    "/regime/current": {
+        "as_of_date", "confidence", "description", "markov_analysis", "metrics",
+        "probabilities", "recommended_strategy", "regime", "regime_id",
+    },
+    "/market/quote/RELIANCE": {
+        "current_price", "day_change", "day_change_pct", "day_high", "day_low", "is_synthetic",
+        "name", "previous_close", "provenance", "sector", "symbol", "timestamp", "volume",
+        "week_52_high", "week_52_low",
+    },
+    "/explore/profile/RELIANCE": {
+        "as_of_date", "benchmark_comparison", "current_price", "day_change", "day_change_pct",
+        "day_high", "day_low", "esg", "factors", "forecast", "name", "peers", "sector",
+        "suitability", "symbol", "volume", "week_52_high", "week_52_low",
+    },
+    "/chat/status": {"available", "message", "model"},
+    "/literacy/all": {"cards", "categories", "total"},
+    "/alerts": {"alerts", "total", "unread_count"},
+    "/notifications/vapid-public-key": {"public_key"},
+    "/reviews/basket/balanced_6m": {"reviews", "summary", "target_id", "target_type"},
+}
+EXPLORE_ITEM_KEYS = {
+    "asset_class", "current_price", "day_change", "day_change_pct", "esg_badge", "esg_composite",
+    "growth_6m_base_pct", "growth_6m_optimistic_pct", "growth_6m_pessimistic_pct", "name",
+    "regime_badge", "regime_suitability_score", "sector", "symbol", "volume",
+}
+
+
+def test_frontend_gets_answer_with_expected_keys(app):
+    client = TestClient(app)
+    for path, keys in RUNTIME_GETS.items():
+        response = client.get("/api" + path)
+        assert response.status_code == 200, path
+        assert set(response.json()) == keys, path
+    stocks = client.get("/api/explore/stocks")
+    assert stocks.status_code == 200
+    assert set(stocks.json()[0]) == EXPLORE_ITEM_KEYS
+    portfolios = client.get("/api/portfolios")
+    assert portfolios.status_code == 200 and isinstance(portfolios.json(), list)
+
+
+def test_frontend_error_statuses_and_bodies(app):
+    client = TestClient(app, raise_server_exceptions=False)
+
+    missing = client.post("/api/portfolio/compounding", json={"portfolio_id": "nope"})
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Portfolio with ID 'nope' was not found."}
+
+    bad_symbol = client.post("/api/backtest/run", json={"symbol": "ZZZZ", "strategy": "BUY_AND_HOLD"})
+    assert bad_symbol.status_code == 400
+    assert bad_symbol.json() == {
+        "detail": "Symbol 'ZZZZ' is not recognized in NIFTY 50 universe or benchmark indices."
+    }
+
+    invalid = client.post("/api/grow/recommend", json={"capital": 5, "horizon": "6M", "risk_persona": "Balanced"})
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"][0]["loc"] == ["body", "capital"]
+
+    assert client.get("/api/explore/profile/ZZZZ").status_code == 404
+
+    # An unexpected failure answers the generic body, not the exception text.
+    crashed = client.get("/api/regime/history?start_date=notadate")
+    assert crashed.status_code == 500
+    assert crashed.json() == {
+        "error": "Internal Server Error",
+        "detail": "An internal server error occurred. Please try again later.",
+    }
