@@ -1,36 +1,256 @@
-/* Hallmark · dropped onClick={() => setSelectedStageId(stage.id)} · replaced by scrollToStage(id) in sticky scrollytelling diagram */
-import React, { useRef, useState } from "react";
+/* Hallmark · Cobalt tokens only · tablist pipeline replaces the sticky scroll deck so the stage is selectable by tap, click and arrow keys */
+import React, { useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
-  motion,
-  AnimatePresence,
-  useReducedMotion,
-  useScroll,
-  useMotionValueEvent,
-} from "framer-motion";
-import { ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 
 type StageId = "foundation" | "regime" | "forecast" | "portfolio" | "guardrails";
 
-interface SystemNode {
-  id: StageId;
+interface StageFigure {
+  value: string;
   label: string;
-  sublabel: string;
 }
 
-const SYSTEM_NODES: SystemNode[] = [
-  { id: "foundation", label: "Data & Safety Foundation", sublabel: "NSE EOD + T+1 causal boundary" },
-  { id: "regime", label: "Stage 1: Market Weather", sublabel: "3-state GMM + Markov transitions" },
-  { id: "forecast", label: "Stage 2: Return Ranges", sublabel: "16 signals + Split-Conformal cones" },
-  { id: "portfolio", label: "Stage 3: Smart Diversification", sublabel: "LedoitWolf + HRP + MILP" },
-  { id: "guardrails", label: "Stage 4: Costs & Guardrails", sublabel: "16.4 bps friction + 3-tier AI shield" },
+interface Stage {
+  id: StageId;
+  step: number;
+  title: string;
+  shortLabel: string;
+  oneLiner: string;
+  does: string;
+  protects: string;
+  money: string;
+  figures: StageFigure[];
+  hood: string[];
+  Visual: React.FC;
+}
+
+const VisualFrame: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <svg viewBox="0 0 360 132" className="w-full h-auto select-none" role="img" aria-label={label}>
+    <rect x="0" y="0" width="360" height="132" rx="10" fill="var(--color-paper)" />
+    {children}
+  </svg>
+);
+
+const RegimeVisual: React.FC = () => (
+  <VisualFrame label="Market phases: Bull lasts about 52.9 days, Bear 32.8 days, Sideways 73.2 days">
+    <path
+      d="M 14 96 C 48 96, 62 36, 112 36 C 158 36, 172 104, 214 104 C 252 104, 266 66, 310 66 C 328 66, 340 58, 348 54"
+      fill="none"
+      stroke="var(--color-accent)"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+    />
+    <circle cx="112" cy="36" r="5" fill="var(--color-profit)" />
+    <circle cx="214" cy="104" r="5" fill="var(--color-loss)" />
+    <circle cx="310" cy="66" r="5" fill="var(--color-warning)" />
+    <text x="112" y="24" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-profit)">
+      Bull 52.9d
+    </text>
+    <text x="214" y="124" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-loss)">
+      Bear 32.8d
+    </text>
+    <text x="310" y="52" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-warning)">
+      Sideways 73.2d
+    </text>
+  </VisualFrame>
+);
+
+const RangeVisual: React.FC = () => (
+  <VisualFrame label="A price range widening over time with a likely low, middle and high path">
+    <path d="M 20 70 L 110 70 L 300 22 L 300 118 L 110 70 Z" fill="var(--color-accent-wash)" />
+    <line x1="20" y1="70" x2="110" y2="70" stroke="var(--color-ink-2)" strokeWidth="2" />
+    <line x1="110" y1="70" x2="300" y2="22" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
+    <line x1="110" y1="70" x2="300" y2="62" stroke="var(--color-accent)" strokeWidth="2.5" />
+    <line x1="110" y1="70" x2="300" y2="118" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
+    <text x="308" y="26" fontSize="12" fill="var(--color-accent)">High</text>
+    <text x="308" y="66" fontSize="12" fill="var(--color-ink)">Likely</text>
+    <text x="308" y="122" fontSize="12" fill="var(--color-accent)">Low</text>
+    <text x="20" y="22" fontSize="12" fill="var(--color-muted)">Today</text>
+  </VisualFrame>
+);
+
+const FlowVisual: React.FC<{ steps: { top: string; bottom: string; tone: "plain" | "accent" | "profit" }[] }> = ({
+  steps,
+}) => (
+  <ol className="grid grid-cols-1 xl:grid-cols-3 gap-2 list-none p-0 m-0">
+    {steps.map((s, i) => (
+      <li
+        key={s.top}
+        className={`rounded-input px-3 py-2.5 min-w-0 ${
+          s.tone === "accent" ? "bg-accent-dim" : s.tone === "profit" ? "bg-profit-dim" : "bg-paper"
+        }`}
+      >
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <span className="font-mono font-tabular">{i + 1}</span>
+          <span className="h-px flex-1 bg-rule" aria-hidden="true" />
+        </div>
+        <p className="mt-1 text-sm font-semibold text-ink break-words">{s.top}</p>
+        <p className="text-xs text-ink-2 break-words">{s.bottom}</p>
+      </li>
+    ))}
+  </ol>
+);
+
+const FoundationVisual: React.FC = () => (
+  <FlowVisual
+    steps={[
+      { top: "NSE daily prices", bottom: "66 files, 61 stocks", tone: "plain" },
+      { top: "Past data only", bottom: "Gaps use the last known price", tone: "accent" },
+      { top: "Liquid stocks only", bottom: "Daily value 10 Cr or more, spread 0.15% or less", tone: "profit" },
+    ]}
+  />
+);
+
+const PortfolioVisual: React.FC = () => (
+  <FlowVisual
+    steps={[
+      { top: "Spread across clusters", bottom: "22% cap on any one stock", tone: "accent" },
+      { top: "Whole shares", bottom: "Weights become real buy orders", tone: "plain" },
+      { top: "Idle cash in LIQUIDBEES", bottom: "0.61% drag at ₹1L", tone: "profit" },
+    ]}
+  />
+);
+
+const GuardrailsVisual: React.FC = () => (
+  <FlowVisual
+    steps={[
+      { top: "Real costs deducted", bottom: "16.4 bps on ₹9L, STT + GST", tone: "plain" },
+      { top: "Next-day prices", bottom: "Orders fill at the next bar", tone: "accent" },
+      { top: "3-tier AI shield", bottom: "Fact-checks and blocks injection", tone: "profit" },
+    ]}
+  />
+);
+
+const STAGES: Stage[] = [
+  {
+    id: "foundation",
+    step: 0,
+    title: "Data & Safety Foundation",
+    shortLabel: "Data",
+    oneLiner: "Clean past prices, tradable stocks only",
+    does:
+      "Pulls daily NSE prices for a 61-stock eligible universe (66 cached files) and cleans them using only information that existed at the time. Illiquid stocks are screened out before anything else runs.",
+    protects:
+      "Results can not quietly peek at the future, and every stock you see is one you could actually buy and sell without a wide spread.",
+    money: "No look-ahead gains that vanish when you invest real money.",
+    figures: [
+      { value: "61", label: "stocks in the eligible universe" },
+      { value: "₹10 Cr", label: "minimum average daily traded value" },
+      { value: "0.15%", label: "maximum bid-ask spread" },
+    ],
+    hood: [
+      "Source: yfinance NSE end-of-day data, 66 cached parquet files",
+      "Cleaning: .ffill() only, zero .bfill() look-ahead",
+      "Fallback: stale-cache-first (_load_real_stale_cache)",
+      "Screen: ADTV >= 10 Cr, spread <= 0.15%",
+    ],
+    Visual: FoundationVisual,
+  },
+  {
+    id: "regime",
+    step: 1,
+    title: "Market Weather",
+    shortLabel: "Weather",
+    oneLiner: "Is the market rising, falling or flat?",
+    does:
+      "Before any stock is scored, the engine labels the market as Bull, Bear or Sideways. The label only uses data up to today, and it estimates how long each phase usually lasts.",
+    protects:
+      "Stocks are judged against the current market mood, so a falling market does not get mistaken for a bad stock, or the reverse.",
+    money: "A Bear phase typically lasts about 33 days, so you know how long a rough patch has tended to last.",
+    figures: [
+      { value: "52.9d", label: "typical Bull phase" },
+      { value: "32.8d", label: "typical Bear phase" },
+      { value: "73.2d", label: "typical Sideways phase" },
+    ],
+    hood: [
+      "3-state Gaussian Mixture Model with causal EMA smoothing",
+      "Laplace-smoothed Markov transitions for regime persistence",
+    ],
+    Visual: RegimeVisual,
+  },
+  {
+    id: "forecast",
+    step: 2,
+    title: "Return Ranges",
+    shortLabel: "Ranges",
+    oneLiner: "A range, not a single guess",
+    does:
+      "Sixteen price and market signals feed a drift model. Instead of one target price, you get a low, likely and high path that is calibrated against real past outcomes.",
+    protects:
+      "A range shows how unsure the engine really is. Out of sample, the real price landed inside the range 79% to 81% of the time across 1M, 3M and 6M.",
+    money: "You see the plausible spread of outcomes before you commit money.",
+    figures: [
+      { value: "16", label: "signals feed the model" },
+      { value: "79% to 81%", label: "real-price coverage out of sample" },
+      { value: "1M, 3M, 6M", label: "horizons checked" },
+    ],
+    hood: [
+      "16 technical and CAPM signals, Ito-adjusted drift model",
+      "Split-Conformal calibration producing Q10, Q50 and Q90 price cones",
+    ],
+    Visual: RangeVisual,
+  },
+  {
+    id: "portfolio",
+    step: 3,
+    title: "Smart Diversification",
+    shortLabel: "Mix",
+    oneLiner: "Spread money so one stock can not sink you",
+    does:
+      "Groups stocks that move together, then spreads your money across the groups. No single stock can take more than 22% of the portfolio, and the result is turned into whole shares you can buy.",
+    protects:
+      "If one holding falls hard, the rest of the portfolio is built to absorb it. Idle cash earns a liquid-fund return instead of sitting still.",
+    money: "Only 0.61% cash drag on a ₹1L portfolio.",
+    figures: [
+      { value: "22%", label: "cap on any single stock" },
+      { value: "1.764", label: "diversification ratio" },
+      { value: "0.61%", label: "cash drag at ₹1L" },
+    ],
+    hood: [
+      "LedoitWolf covariance shrinkage",
+      "Hierarchical Risk Parity clustering",
+      "Integer MILP solver for whole shares; idle cash swept into LIQUIDBEES",
+    ],
+    Visual: PortfolioVisual,
+  },
+  {
+    id: "guardrails",
+    step: 4,
+    title: "Costs & Guardrails",
+    shortLabel: "Costs",
+    oneLiner: "Real fees counted, AI answers checked",
+    does:
+      "Every trade pays the real NSE delivery costs, and orders fill at the next day's price rather than the one you could not have known. A 3-tier AI shield fact-checks what the assistant tells you.",
+    protects:
+      "Returns you see are after costs, not before. The shield also blocks prompt-injection attempts so the assistant stays on your side.",
+    money: "16.4 bps on a ₹9L trade, 15.0 bps by default, including STT and GST.",
+    figures: [
+      { value: "16.4 bps", label: "delivery friction on ₹9L" },
+      { value: "15.0 bps", label: "default friction" },
+      { value: "3 tiers", label: "AI shield checks" },
+    ],
+    hood: [
+      "NSE delivery friction incl. STT + GST",
+      "T+1 backtester: next-bar execution only",
+      "3-tier AI shield on gemini-2.5-flash",
+    ],
+    Visual: GuardrailsVisual,
+  },
 ];
 
 const HORIZON_SCORECARD = [
   { horizon: "1M (21d)", hitRate: 54.88, coverage: 79.39, statRankIc: 0.0421, lgbmRankIc: -0.0129 },
   { horizon: "3M (63d)", hitRate: 59.02, coverage: 81.34, statRankIc: 0.0599, lgbmRankIc: -0.0439 },
-  { horizon: "6M (126d)", hitRate: 63.90, coverage: 79.27, statRankIc: 0.0983, lgbmRankIc: -0.0957 },
+  { horizon: "6M (126d)", hitRate: 63.9, coverage: 79.27, statRankIc: 0.0983, lgbmRankIc: -0.0957 },
 ];
 
 const CRISIS_REPLAYS = [
@@ -65,522 +285,353 @@ const TECH_STACK = [
   "SQLite / PostgreSQL",
 ];
 
-const SystemDiagramSvg: React.FC<{
-  activeId: StageId;
-  onSelect: (id: StageId) => void;
-  reduceMotion: boolean;
-}> = ({ activeId, onSelect, reduceMotion }) => {
-  const activeIndex = SYSTEM_NODES.findIndex((n) => n.id === activeId);
-
-  return (
-    <svg
-      viewBox="0 0 380 430"
-      className="w-full h-auto select-none"
-      role="img"
-      aria-label="QuantNiti 5-step system architecture diagram"
-    >
-      {SYSTEM_NODES.map((node, idx) => {
-        const y = 16 + idx * 82;
-        const isActive = node.id === activeId;
-        const isPassed = idx < activeIndex;
-        const hasNext = idx < SYSTEM_NODES.length - 1;
-
-        return (
-          <g key={node.id}>
-            {hasNext && (
-              <g>
-                <line
-                  x1="36"
-                  y1={y + 56}
-                  x2="36"
-                  y2={y + 82}
-                  stroke={isPassed || isActive ? "var(--color-accent)" : "var(--color-rule-2)"}
-                  strokeWidth={isActive ? 2.5 : 1.5}
-                  strokeDasharray={isActive && !reduceMotion ? "4 4" : undefined}
-                />
-                {isActive && !reduceMotion && (
-                  <motion.circle
-                    cx="36"
-                    r="3.5"
-                    fill="var(--color-accent)"
-                    initial={{ cy: y + 56, opacity: 0.9 }}
-                    animate={{ cy: y + 82, opacity: [0.9, 1, 0.2] }}
-                    transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-                  />
-                )}
-              </g>
-            )}
-
-            <g
-              onClick={() => onSelect(node.id)}
-              className="cursor-pointer"
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelect(node.id);
-                }
-              }}
-            >
-              <rect
-                x="8"
-                y={y}
-                width="364"
-                height="56"
-                rx="10"
-                fill={isActive ? "var(--color-accent-wash)" : "var(--color-paper-2)"}
-                stroke={isActive ? "var(--color-accent)" : "transparent"}
-                strokeWidth={isActive ? 1.5 : 0}
-              />
-
-              <circle
-                cx="36"
-                cy={y + 28}
-                r="11"
-                fill={isActive ? "var(--color-accent)" : "var(--color-paper-3)"}
-              />
-              {isActive && !reduceMotion && (
-                <motion.circle
-                  cx="36"
-                  cy={y + 28}
-                  r="11"
-                  fill="none"
-                  stroke="var(--color-accent)"
-                  strokeWidth="1.5"
-                  initial={{ r: 11, opacity: 0.7 }}
-                  animate={{ r: 18, opacity: 0 }}
-                  transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }}
-                />
-              )}
-              <text
-                x="36"
-                y={y + 32}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="600"
-                fontFamily="var(--font-mono)"
-                fill={isActive ? "var(--color-accent-ink)" : "var(--color-ink-2)"}
-              >
-                {idx === 0 ? "0" : idx}
-              </text>
-
-              <text
-                x="60"
-                y={y + 24}
-                fontSize="15"
-                fontWeight="600"
-                fontFamily="var(--font-display)"
-                fill={isActive ? "var(--color-ink)" : "var(--color-ink-2)"}
-              >
-                {node.label}
-              </text>
-              <text
-                x="60"
-                y={y + 43}
-                fontSize="12.5"
-                fontFamily="var(--font-body)"
-                fill="var(--color-muted)"
-              >
-                {node.sublabel}
-              </text>
-            </g>
-          </g>
-        );
-      })}
-    </svg>
-  );
-};
-
-const RegimeWaveSvg: React.FC = () => (
-  <svg viewBox="0 0 420 120" className="w-full h-auto" role="img" aria-label="3-state GMM regime wave">
-    <rect x="0" y="0" width="420" height="120" rx="8" fill="var(--color-paper)" />
-    <path
-      d="M 16 82 C 55 82, 72 28, 128 28 C 180 28, 195 92, 244 92 C 288 92, 305 56, 354 56 C 378 56, 392 48, 404 42"
-      fill="none"
-      stroke="var(--color-accent)"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    />
-    <circle cx="128" cy="28" r="5" fill="var(--color-profit)" />
-    <circle cx="244" cy="92" r="5" fill="var(--color-loss)" />
-    <circle cx="354" cy="56" r="5" fill="var(--color-warning)" />
-    <text x="128" y="18" textAnchor="middle" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-profit)">
-      Bull 52.9d
-    </text>
-    <text x="244" y="110" textAnchor="middle" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-loss)">
-      Bear 32.8d
-    </text>
-    <text x="354" y="42" textAnchor="middle" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-warning)">
-      Sideways 73.2d
-    </text>
-  </svg>
-);
-
-const ConformalConeSvg: React.FC = () => (
-  <svg viewBox="0 0 420 120" className="w-full h-auto" role="img" aria-label="Split-Conformal Q10 Q50 Q90 price cone">
-    <rect x="0" y="0" width="420" height="120" rx="8" fill="var(--color-paper)" />
-    <path
-      d="M 24 66 L 130 66 L 388 18 L 388 104 L 130 66 Z"
-      fill="var(--color-accent-wash)"
-      opacity="0.9"
-    />
-    <line x1="24" y1="66" x2="130" y2="66" stroke="var(--color-ink-2)" strokeWidth="2" />
-    <line x1="130" y1="66" x2="388" y2="18" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
-    <line x1="130" y1="66" x2="388" y2="54" stroke="var(--color-accent)" strokeWidth="2.5" />
-    <line x1="130" y1="66" x2="388" y2="104" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
-    <text x="394" y="22" fontSize="10" fontFamily="var(--font-mono)" fill="var(--color-accent)">Q90</text>
-    <text x="394" y="58" fontSize="10" fontFamily="var(--font-mono)" fill="var(--color-ink)">Q50</text>
-    <text x="394" y="106" fontSize="10" fontFamily="var(--font-mono)" fill="var(--color-accent)">Q10</text>
-    <text x="24" y="24" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      79% to 81% real-price coverage
-    </text>
-  </svg>
-);
-
-const HrpDendrogramSvg: React.FC = () => (
-  <svg viewBox="0 0 420 120" className="w-full h-auto" role="img" aria-label="HRP cluster dendrogram and LIQUIDBEES sweep">
-    <rect x="0" y="0" width="420" height="120" rx="8" fill="var(--color-paper)" />
-    <path
-      d="M 54 68 L 54 44 L 122 44 L 122 68 M 88 44 L 88 22 L 208 22 L 208 44 M 174 68 L 174 44 L 242 44 L 242 68"
-      fill="none"
-      stroke="var(--color-accent)"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle cx="54" cy="68" r="4" fill="var(--color-accent)" />
-    <circle cx="122" cy="68" r="4" fill="var(--color-accent)" />
-    <circle cx="174" cy="68" r="4" fill="var(--color-accent-2)" />
-    <circle cx="242" cy="68" r="4" fill="var(--color-accent-2)" />
-    <rect x="274" y="24" width="130" height="52" rx="6" fill="var(--color-paper-2)" />
-    <text x="284" y="44" fontSize="10.5" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-ink)">
-      LIQUIDBEES
-    </text>
-    <text x="284" y="62" fontSize="10" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      0.61% drag @ ₹1L
-    </text>
-    <text x="24" y="102" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      Div ratio 1.764 | 22% single-stock cap
-    </text>
-  </svg>
-);
-
-const GuardrailsSvg: React.FC = () => (
-  <svg viewBox="0 0 420 120" className="w-full h-auto" role="img" aria-label="Delivery cost breakdown and 3-tier AI shield">
-    <rect x="0" y="0" width="420" height="120" rx="8" fill="var(--color-paper)" />
-    <rect x="16" y="20" width="184" height="36" rx="6" fill="var(--color-paper-2)" />
-    <text x="26" y="36" fontSize="10.5" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-ink)">
-      16.4 bps on ₹9L
-    </text>
-    <text x="26" y="50" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      15.0 bps default | STT + GST
-    </text>
-    <rect x="216" y="20" width="188" height="36" rx="6" fill="var(--color-accent-wash)" />
-    <text x="226" y="36" fontSize="10.5" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-accent)">
-      T+1 Backtester
-    </text>
-    <text x="226" y="50" fontSize="9.5" fontFamily="var(--font-body)" fill="var(--color-ink-2)">
-      Next-bar execution only
-    </text>
-    <rect x="16" y="68" width="388" height="34" rx="6" fill="var(--color-profit-subtle)" />
-    <text x="26" y="89" fontSize="10.5" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-profit)">
-      3-Tier AI Shield (gemini-2.5-flash)
-    </text>
-  </svg>
-);
-
-const FoundationSvg: React.FC = () => (
-  <svg viewBox="0 0 420 120" className="w-full h-auto" role="img" aria-label="NSE data ingestion and causal cleaning boundary">
-    <rect x="0" y="0" width="420" height="120" rx="8" fill="var(--color-paper)" />
-    <rect x="16" y="20" width="118" height="38" rx="6" fill="var(--color-paper-2)" />
-    <text x="26" y="37" fontSize="11" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-ink)">
-      yfinance NSE
-    </text>
-    <text x="26" y="51" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      66 files / 61 stocks
-    </text>
-    <line x1="134" y1="39" x2="152" y2="39" stroke="var(--color-accent)" strokeWidth="2" />
-    <rect x="152" y="20" width="118" height="38" rx="6" fill="var(--color-accent-wash)" />
-    <text x="162" y="37" fontSize="11" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-accent)">
-      .ffill() only
-    </text>
-    <text x="162" y="51" fontSize="9.5" fontFamily="var(--font-body)" fill="var(--color-ink-2)">
-      Zero .bfill() leakage
-    </text>
-    <line x1="270" y1="39" x2="288" y2="39" stroke="var(--color-accent)" strokeWidth="2" />
-    <rect x="288" y="20" width="116" height="38" rx="6" fill="var(--color-profit-subtle)" />
-    <text x="298" y="37" fontSize="11" fontWeight="600" fontFamily="var(--font-mono)" fill="var(--color-profit)">
-      ADTV ≥ ₹10 Cr
-    </text>
-    <text x="298" y="51" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--color-ink-2)">
-      Spread ≤ 0.15%
-    </text>
-    <rect x="16" y="72" width="388" height="30" rx="6" fill="var(--color-paper-2)" />
-    <text x="26" y="91" fontSize="10.5" fontFamily="var(--font-mono)" fill="var(--color-muted)">
-      Stale-cache-first fallback (_load_real_stale_cache)
-    </text>
-  </svg>
-);
-
-const STAGE_DECK: {
-  id: StageId;
-  title: string;
-  badge: string;
-  summary: string;
-  renderVisual: () => React.ReactNode;
-}[] = [
-  {
-    id: "foundation",
-    title: "Stage 0: Data & Safety Foundation",
-    badge: "Zero Leakage",
-    summary:
-      "Live NSE data via yfinance (66 cached parquet files, 61-stock eligible universe) passes through strict time-ordered .ffill() cleaning with zero .bfill() look-ahead, stale-cache fallback, and an ADTV ≥ ₹10 Cr / spread ≤ 0.15% liquidity screen.",
-    renderVisual: () => <FoundationSvg />,
-  },
-  {
-    id: "regime",
-    title: "Stage 1: Market Weather",
-    badge: "3-state GMM",
-    summary:
-      "A 3-state Gaussian Mixture Model with causal EMA smoothing classifies the market into Bull, Bear, or Sideways phases before any stock is scored. Laplace-smoothed Markov transitions estimate regime persistence at 52.9d Bull, 32.8d Bear, and 73.2d Sideways.",
-    renderVisual: () => <RegimeWaveSvg />,
-  },
-  {
-    id: "forecast",
-    title: "Stage 2: Return Ranges",
-    badge: "Split-Conformal",
-    summary:
-      "Sixteen technical and CAPM signals feed an Ito-adjusted drift model, wrapped in Split-Conformal calibration to output Q10, Q50, and Q90 price cones. Out-of-sample real-price coverage holds steady at 79% to 81% across 1M, 3M, and 6M horizons.",
-    renderVisual: () => <ConformalConeSvg />,
-  },
-  {
-    id: "portfolio",
-    title: "Stage 3: Smart Diversification",
-    badge: "HRP + MILP",
-    summary:
-      "LedoitWolf covariance shrinkage and Hierarchical Risk Parity cluster uncorrelated stocks with a 22% single-stock cap and a 1.764 diversification ratio. An integer MILP solver converts weights into whole shares and sweeps idle cash into LIQUIDBEES for 0.61% cash drag at ₹1L.",
-    renderVisual: () => <HrpDendrogramSvg />,
-  },
-  {
-    id: "guardrails",
-    title: "Stage 4: Costs & Guardrails",
-    badge: "T+1 + AI Shield",
-    summary:
-      "Every trade deducts NSE delivery friction (16.4 bps on ₹9L, 15.0 bps default) and executes at T+1 next-bar prices to prevent look-ahead bias. A 3-tier AI shield powered by gemini-2.5-flash fact-checks outputs and blocks prompt injection.",
-    renderVisual: () => <GuardrailsSvg />,
-  },
-];
+const tabId = (base: string, id: StageId) => `${base}-tab-${id}`;
+const panelId = (base: string, id: StageId) => `${base}-panel-${id}`;
 
 export const ArchitecturePage: React.FC = () => {
   const navigate = useNavigate();
-  const shouldReduceMotion = useReducedMotion() ?? false;
-  const [activeId, setActiveId] = useState<StageId>("foundation");
-  const runwayRef = useRef<HTMLElement | null>(null);
+  const reduceMotion = useReducedMotion() ?? false;
+  const base = useId().replace(/:/g, "");
+  const [index, setIndex] = useState(0);
+  const [hoodOpen, setHoodOpen] = useState(false);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const { scrollYProgress } = useScroll({
-    target: runwayRef,
-    offset: ["start start", "end end"],
-  });
+  const stage = STAGES[index];
+  const last = STAGES.length - 1;
 
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const idx = Math.min(
-      STAGE_DECK.length - 1,
-      Math.max(0, Math.floor(latest * STAGE_DECK.length))
-    );
-    const nextId = STAGE_DECK[idx]?.id;
-    if (nextId && nextId !== activeId) {
-      setActiveId(nextId);
-    }
-  });
+  const select = (i: number, focus = false) => {
+    const next = Math.min(last, Math.max(0, i));
+    setIndex(next);
+    setHoodOpen(false);
+    if (focus) tabRefs.current[next]?.focus();
+  };
 
-  const scrollToStage = (id: StageId) => {
-    const idx = STAGE_DECK.findIndex((s) => s.id === id);
-    const targetIdx = idx >= 0 ? idx : 0;
-    setActiveId(STAGE_DECK[targetIdx].id);
-
-    const runway = runwayRef.current;
-    if (runway) {
-      const runwayTop = runway.getBoundingClientRect().top + window.scrollY;
-      const maxScroll = Math.max(0, runway.offsetHeight - window.innerHeight);
-      const targetTop = runwayTop + (targetIdx / STAGE_DECK.length) * maxScroll + 8;
-      window.scrollTo({
-        top: targetTop,
-        behavior: shouldReduceMotion ? "auto" : "smooth",
-      });
+  const onTabKeyDown = (e: React.KeyboardEvent) => {
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        e.preventDefault();
+        select(index === last ? 0 : index + 1, true);
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        e.preventDefault();
+        select(index === 0 ? last : index - 1, true);
+        break;
+      case "Home":
+        e.preventDefault();
+        select(0, true);
+        break;
+      case "End":
+        e.preventDefault();
+        select(last, true);
+        break;
     }
   };
 
-  const activeStage = STAGE_DECK.find((s) => s.id === activeId) ?? STAGE_DECK[0];
-
-  const revealProps = (delay = 0) =>
-    shouldReduceMotion
+  const reveal = (delay = 0) =>
+    reduceMotion
       ? {}
       : {
-          initial: { opacity: 0, y: 18 },
+          initial: { opacity: 0, y: 14 },
           whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 0.3 },
-          transition: { duration: 0.4, delay, ease: [0.16, 1, 0.3, 1] as const },
+          viewport: { once: true, amount: 0.2 },
+          transition: { duration: 0.35, delay, ease: [0.16, 1, 0.3, 1] as const },
         };
+
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
 
   return (
     <div className="min-h-screen bg-paper text-ink pb-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-8">
-        <header className="max-w-3xl space-y-3">
-          <h1 className="text-3xl sm:text-4xl font-display font-semibold tracking-tight text-ink">
-            How QuantNiti turns market noise into calibrated decisions
-          </h1>
-          <p className="text-base text-ink-2 leading-relaxed">
-            Every recommendation passes through four deterministic stages: regime detection,
-            conformal return ranges, risk-parity sizing, and statutory cost guardrails.
-          </p>
+        <header className="space-y-5">
+          <div className="max-w-3xl space-y-3">
+            <h1 className="text-3xl sm:text-4xl font-display font-semibold tracking-tight text-ink text-balance break-words min-w-0">
+              How QuantNiti turns market noise into calibrated decisions
+            </h1>
+            <p className="text-base text-ink-2 leading-relaxed">
+              Every recommendation passes through a safe data foundation and four checks before it reaches your
+              money. Pick a step to see what it does and why it protects you.
+            </p>
+          </div>
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { v: "61", l: "NSE stocks screened for liquidity" },
+              { v: "820", l: "out-of-sample checks behind the scorecard" },
+              { v: "79% to 81%", l: "real prices inside the forecast range" },
+              { v: "16.4 bps", l: "trading cost counted on a ₹9L trade" },
+            ].map((f) => (
+              <div key={f.l} className="bg-paper-2 rounded-card px-4 py-3 min-w-0">
+                <dt className="sr-only">{f.l}</dt>
+                <dd className="m-0">
+                  <span className="block font-mono font-tabular text-lg font-semibold text-ink">{f.v}</span>
+                  <span className="block text-xs text-ink-2 leading-snug">{f.l}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </header>
 
-        {/* Desktop: Viewport-Pinned Sticky Scroll Deck (1 card visible at a time) */}
-        <section ref={runwayRef} className="hidden lg:block relative h-[320vh]">
-          <div className="sticky top-16 pt-2">
-            <div className="w-full grid grid-cols-12 gap-6 items-start">
-              <aside className="col-span-5 bg-paper-2 rounded-xl p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-lg font-display font-semibold text-ink">System Pipeline</span>
-                  <span className="text-sm font-mono font-tabular text-accent">5-step flow</span>
-                </div>
-                <SystemDiagramSvg
-                  activeId={activeId}
-                  onSelect={scrollToStage}
-                  reduceMotion={shouldReduceMotion}
-                />
-              </aside>
+        <section aria-labelledby={`${base}-pipeline`} className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <h2 id={`${base}-pipeline`} className="text-xl font-display font-semibold text-ink">
+              The pipeline
+            </h2>
+            <p className="text-sm text-ink-2" aria-live="polite">
+              Step <span className="font-mono font-tabular text-ink">{index + 1}</span> of{" "}
+              <span className="font-mono font-tabular text-ink">{STAGES.length}</span>
+            </p>
+          </div>
 
-              <div className="col-span-7 flex">
-                <AnimatePresence mode="wait">
-                  <motion.article
-                    key={activeStage.id}
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 28, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -28, scale: 0.98 }}
-                    transition={
-                      shouldReduceMotion
-                        ? { duration: 0 }
-                        : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }
-                    }
-                    className="w-full bg-paper-2 rounded-xl p-5 space-y-4 shadow-card"
+          <div
+            className="h-1.5 rounded-full bg-paper-3 overflow-hidden"
+            role="progressbar"
+            aria-label="Pipeline progress"
+            aria-valuemin={1}
+            aria-valuemax={STAGES.length}
+            aria-valuenow={index + 1}
+          >
+            <div
+              className="h-full w-full origin-left bg-accent rounded-full transition-transform duration-[220ms] ease-out motion-reduce:transition-none"
+              style={{ transform: `scaleX(${(index + 1) / STAGES.length})` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 lg:items-stretch">
+            <div
+              role="tablist"
+              aria-label="QuantNiti pipeline stages"
+              aria-orientation="horizontal"
+              onKeyDown={onTabKeyDown}
+              className="lg:col-span-4 grid grid-cols-5 lg:grid-cols-1 gap-1.5 lg:gap-2 lg:bg-paper-2 lg:rounded-card lg:p-2"
+            >
+              {STAGES.map((s, i) => {
+                const active = i === index;
+                const passed = i < index;
+                return (
+                  <button
+                    key={s.id}
+                    ref={(el) => {
+                      tabRefs.current[i] = el;
+                    }}
+                    id={tabId(base, s.id)}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    aria-controls={panelId(base, s.id)}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => select(i)}
+                    className={`min-h-[56px] lg:min-h-[44px] lg:flex-1 min-w-0 rounded-input px-1 py-2 lg:px-3 lg:py-3 flex flex-col lg:flex-row items-center lg:items-center gap-1 lg:gap-3 text-center lg:text-left transition-colors duration-[120ms] ${focusRing} ${
+                      active
+                        ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink"
+                        : "bg-paper-2 lg:bg-transparent text-ink hover:bg-paper-3"
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xl sm:text-2xl font-display font-semibold text-ink">
-                        {activeStage.title}
-                      </h2>
-                      <span className="text-sm font-mono font-tabular text-accent">
-                        {activeStage.badge}
+                    <span
+                      className={`shrink-0 w-7 h-7 rounded-full inline-flex items-center justify-center font-mono font-tabular text-xs font-semibold ${
+                        active
+                          ? "bg-paper text-ink dark:bg-accent-ink dark:text-accent"
+                          : passed
+                            ? "bg-accent text-accent-ink"
+                            : "bg-paper-3 text-ink-2"
+                      }`}
+                    >
+                      {s.step}
+                    </span>
+                    <span className="min-w-0 block">
+                      <span className="block text-xs lg:hidden font-medium leading-tight">{s.shortLabel}</span>
+                      <span className="hidden lg:block text-sm font-semibold font-display leading-snug">
+                        {s.title}
                       </span>
-                    </div>
-                    {activeStage.renderVisual()}
-                    <p className="text-base text-ink-2 leading-relaxed">
-                      {activeStage.summary}
+                      <span
+                        className={`hidden lg:block text-xs leading-snug ${
+                          active ? "opacity-80" : "text-ink-2"
+                        }`}
+                      >
+                        {s.oneLiner}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="lg:col-span-8 min-w-0">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={stage.id}
+                  role="tabpanel"
+                  id={panelId(base, stage.id)}
+                  aria-labelledby={tabId(base, stage.id)}
+                  tabIndex={0}
+                  initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className={`h-full bg-[var(--bg-card)] border border-rule shadow-card rounded-card p-5 sm:p-6 space-y-5 ${focusRing}`}
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm text-accent font-medium">
+                      {stage.step === 0 ? "Foundation" : `Stage ${stage.step}`}
                     </p>
-                  </motion.article>
-                </AnimatePresence>
-              </div>
+                    <h3 className="text-2xl font-display font-semibold text-ink break-words">{stage.title}</h3>
+                    <p className="text-base text-ink-2">{stage.oneLiner}</p>
+                  </div>
+
+                  <stage.Visual />
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-semibold text-ink">What it does</h4>
+                      <p className="text-sm text-ink-2 leading-relaxed">{stage.does}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-semibold text-ink">Why it protects you</h4>
+                      <p className="text-sm text-ink-2 leading-relaxed">{stage.protects}</p>
+                    </div>
+                  </div>
+
+                  <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 list-none p-0 m-0">
+                    {stage.figures.map((f) => (
+                      <li key={f.label} className="bg-paper-2 rounded-input px-3 py-2.5 min-w-0">
+                        <span className="block font-mono font-tabular text-lg font-semibold text-ink break-words">
+                          {f.value}
+                        </span>
+                        <span className="block text-xs text-ink-2 leading-snug">{f.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="flex items-start gap-3 rounded-input bg-accent-dim px-4 py-3">
+                    <Wallet className="w-5 h-5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                    <p className="text-sm text-ink leading-relaxed">
+                      <span className="font-semibold">For your money: </span>
+                      {stage.money}
+                    </p>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      aria-expanded={hoodOpen}
+                      aria-controls={`${base}-hood`}
+                      onClick={() => setHoodOpen((v) => !v)}
+                      className={`min-h-[44px] inline-flex items-center gap-2 rounded-input px-2 -ml-2 text-sm font-medium text-accent hover:bg-accent-dim ${focusRing}`}
+                    >
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-[120ms] motion-reduce:transition-none ${
+                          hoodOpen ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                      Under the hood
+                    </button>
+                    <ul
+                      id={`${base}-hood`}
+                      hidden={!hoodOpen}
+                      className="mt-1 space-y-1.5 list-none p-0 m-0"
+                    >
+                      {stage.hood.map((h) => (
+                        <li
+                          key={h}
+                          className="text-xs font-mono text-ink-2 bg-paper-2 rounded-input px-3 py-2 break-words [overflow-wrap:anywhere]"
+                        >
+                          {h}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-rule pt-4">
+                    <button
+                      type="button"
+                      onClick={() => select(index - 1)}
+                      disabled={index === 0}
+                      className={`min-h-[44px] inline-flex items-center gap-2 px-4 rounded-input border border-rule text-sm font-medium text-ink hover:bg-paper-2 disabled:opacity-40 disabled:pointer-events-none ${focusRing}`}
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Previous</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => select(index + 1)}
+                      disabled={index === last}
+                      className={`min-h-[44px] inline-flex items-center gap-2 px-4 rounded-input bg-accent text-accent-ink text-sm font-medium hover:bg-accent-hover disabled:opacity-40 disabled:pointer-events-none ${focusRing}`}
+                    >
+                      <span>Next stage</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         </section>
 
-        {/* Mobile / Tablet: Clean Vertical Stack */}
-        <section className="lg:hidden space-y-5">
-          {STAGE_DECK.map((stage, idx) => (
-            <motion.article
-              key={stage.id}
-              {...revealProps(idx * 0.04)}
-              className="bg-paper-2 rounded-xl p-5 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-display font-semibold text-ink">
-                  {stage.title}
-                </h2>
-                <span className="text-xs font-mono font-tabular text-accent">
-                  {stage.badge}
-                </span>
-              </div>
-              {stage.renderVisual()}
-              <p className="text-sm text-ink-2 leading-relaxed">{stage.summary}</p>
-            </motion.article>
-          ))}
-        </section>
-
-        <section className="space-y-8">
-          <div className="bg-paper-2 rounded-xl p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <section className="space-y-6">
+          <motion.div {...reveal()} className="bg-paper-2 rounded-card p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div>
-                <h2 className="text-xl font-display font-semibold text-ink">
-                  Hit Rate & 80% Cone Coverage
-                </h2>
+                <h2 className="text-xl font-display font-semibold text-ink">Hit rate and 80% range coverage</h2>
                 <p className="text-sm text-ink-2">
-                  Calibrated across <span className="font-mono font-tabular text-ink">820</span> out-of-sample observations.
+                  Calibrated across <span className="font-mono font-tabular text-ink">820</span> out-of-sample
+                  observations. Hit rate is how often the direction call was right; coverage is how often the real
+                  price stayed inside the 80% range.
                 </p>
               </div>
-              <div className="flex items-center gap-2 text-xs text-profit bg-profit-subtle px-3 py-1.5 rounded-full">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>“No future data is ever leaked into any historical prediction.”</span>
+              <div className="flex items-start gap-2 text-sm text-profit bg-profit-dim px-3 py-2 rounded-input lg:max-w-sm">
+                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>No future data is ever leaked into any historical prediction.</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
               {HORIZON_SCORECARD.map((row) => (
-                <div key={row.horizon} className="bg-paper rounded-lg p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-tabular text-sm font-semibold text-ink">
-                      {row.horizon}
-                    </span>
+                <div key={row.horizon} className="bg-paper rounded-input p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-tabular text-sm font-semibold text-ink">{row.horizon}</span>
                     <span className="text-xs text-muted">OOS 820 obs</span>
                   </div>
                   <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-ink-2">Directional Hit Rate</span>
-                      <span className="font-mono font-tabular font-semibold text-ink">
-                        {row.hitRate.toFixed(2)}%
-                      </span>
+                    <div className="flex justify-between gap-2 text-xs">
+                      <span className="text-ink-2">Directional hit rate</span>
+                      <span className="font-mono font-tabular font-semibold text-ink">{row.hitRate.toFixed(2)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-paper-3 overflow-hidden">
-                      <div
-                        className="h-full bg-accent rounded-full"
-                        style={{ width: `${row.hitRate}%` }}
-                      />
+                      <div className="h-full bg-accent rounded-full" style={{ width: `${row.hitRate}%` }} />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-ink-2">80% Cone Coverage</span>
+                    <div className="flex justify-between gap-2 text-xs">
+                      <span className="text-ink-2">80% range coverage</span>
                       <span className="font-mono font-tabular font-semibold text-profit">
                         {row.coverage.toFixed(2)}%
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-paper-3 overflow-hidden">
-                      <div
-                        className="h-full bg-profit rounded-full"
-                        style={{ width: `${row.coverage}%` }}
-                      />
+                      <div className="h-full bg-profit rounded-full" style={{ width: `${row.coverage}%` }} />
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </motion.div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-paper-2 rounded-xl p-6 space-y-4">
+            <motion.div {...reveal(0.05)} className="bg-paper-2 rounded-card p-5 sm:p-6 space-y-4">
               <div>
-                <h2 className="text-xl font-display font-semibold text-ink">Crisis Replay</h2>
+                <h2 className="text-xl font-display font-semibold text-ink">Crisis replay</h2>
                 <p className="text-sm text-ink-2">
-                  Historical regime classification across major NSE market cycles.
+                  How the market-weather stage labelled major NSE market cycles after the fact.
                 </p>
               </div>
               <div className="space-y-4">
                 {CRISIS_REPLAYS.map((crisis) => (
                   <div key={crisis.period} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-tabular font-semibold text-ink">
-                        {crisis.period}
-                      </span>
-                      <span className="font-mono font-tabular text-muted">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 text-xs">
+                      <span className="font-semibold text-ink">{crisis.period}</span>
+                      <span className="font-mono font-tabular text-muted break-words">
                         {crisis.segments.map((s) => `${s.pct.toFixed(1)}% ${s.label}`).join(" / ")}
                       </span>
                     </div>
@@ -603,22 +654,21 @@ export const ArchitecturePage: React.FC = () => {
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
 
-            <div className="bg-paper-2 rounded-xl p-6 space-y-4">
+            <motion.div {...reveal(0.1)} className="bg-paper-2 rounded-card p-5 sm:p-6 space-y-4">
               <div>
-                <h2 className="text-xl font-display font-semibold text-ink">
-                  LightGBM Ablation
-                </h2>
+                <h2 className="text-xl font-display font-semibold text-ink">LightGBM ablation</h2>
                 <p className="text-sm text-ink-2">
-                  Rank IC across <span className="font-mono font-tabular text-ink">61</span> NSE stocks and{" "}
-                  <span className="font-mono font-tabular text-ink">1,235</span> dates.
+                  Rank IC (how well a ranking matches later returns) across{" "}
+                  <span className="font-mono font-tabular text-ink">61</span> NSE stocks and{" "}
+                  <span className="font-mono font-tabular text-ink">1,235</span> dates. Higher is better.
                 </p>
               </div>
               <div className="space-y-3">
                 {HORIZON_SCORECARD.map((row) => (
                   <div key={row.horizon} className="space-y-1">
-                    <div className="flex justify-between text-xs font-mono font-tabular">
+                    <div className="flex flex-wrap justify-between gap-x-3 text-xs font-mono font-tabular">
                       <span className="text-ink">{row.horizon}</span>
                       <span className="text-loss">LGBM {row.lgbmRankIc.toFixed(4)}</span>
                       <span className="text-profit">Stat ML +{row.statRankIc.toFixed(4)}</span>
@@ -640,32 +690,32 @@ export const ArchitecturePage: React.FC = () => {
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           </div>
 
-          <div className="bg-paper-2 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="bg-paper-2 rounded-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               {TECH_STACK.map((tech) => (
                 <span
                   key={tech}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper text-xs font-medium text-ink-2"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                   {tech}
                 </span>
               ))}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => navigate("/grow")}
-                className="px-4 py-2 rounded-lg bg-paper text-sm font-medium text-ink hover:bg-paper-3 transition-colors"
+                className={`min-h-[44px] px-4 rounded-input border border-rule text-sm font-medium text-ink hover:bg-paper-3 ${focusRing}`}
               >
                 Build Portfolio
               </button>
-              <PrimaryButton onClick={() => navigate("/")} className="shrink-0">
+              <PrimaryButton onClick={() => navigate("/")} className="shrink-0 min-h-[44px]">
                 <span>Explore Live Signals</span>
-                <ArrowRight className="w-4 h-4 ml-1.5" />
+                <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
               </PrimaryButton>
             </div>
           </div>
