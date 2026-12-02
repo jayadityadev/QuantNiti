@@ -1,5 +1,7 @@
 """PortfolioService domain orchestrator for Virtual Paper Portfolio management."""
 
+import functools
+import threading
 from typing import Dict, List, Optional
 
 from app.schemas.portfolio import (
@@ -31,6 +33,17 @@ class PortfolioNotFoundError(KeyError):
         self.portfolio_id = portfolio_id
 
 
+def _serialised(method):
+    """Run the method while holding the service's lock (see PortfolioService.__init__)."""
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper
+
+
 class PortfolioService:
     """Core domain service for Virtual Paper Portfolio tracking and rebalancing."""
 
@@ -48,7 +61,12 @@ class PortfolioService:
         )
         self.repository = repository or PortfolioRepository()
         self._portfolios: Dict[str, PortfolioState] = {}
+        # Handlers run in the threadpool. Each operation below reads a portfolio, changes it and
+        # saves it (save is an upsert), so they run one at a time: otherwise a refresh could
+        # re-insert a portfolio deleted meanwhile, or overwrite a rebalance applied meanwhile.
+        self._lock = threading.RLock()
 
+    @_serialised
     def create_portfolio(self, request: CreatePortfolioRequest) -> PortfolioState:
         """Create a new virtual portfolio from a basket recommendation or custom allocations."""
         if request.custom_allocations:
@@ -87,6 +105,7 @@ class PortfolioService:
         self._portfolios[portfolio.portfolio_id] = portfolio
         return portfolio
 
+    @_serialised
     def get_portfolio(self, portfolio_id: str) -> PortfolioState:
         """Retrieve portfolio and refresh mark-to-market valuations."""
         portfolio = self._portfolios.get(portfolio_id)
@@ -180,6 +199,7 @@ class PortfolioService:
             latest_prices=latest_prices,
         )
 
+    @_serialised
     def apply_rebalance(self, portfolio_id: str) -> PortfolioState:
         """Apply recommended rebalance and update portfolio state."""
         diff_alert = self.get_rebalance_diff(portfolio_id)
@@ -195,6 +215,7 @@ class PortfolioService:
         portfolio = self.get_portfolio(portfolio_id)
         return generate_broker_order_sheet(portfolio=portfolio)
 
+    @_serialised
     def list_portfolios(self) -> List[PortfolioState]:
         """List all active simulated portfolios from persistent repository."""
         ports = self.repository.list_portfolios()
@@ -204,6 +225,7 @@ class PortfolioService:
             ports = self.repository.list_portfolios()
         return ports
 
+    @_serialised
     def delete_portfolio(self, portfolio_id: str) -> bool:
         """Delete portfolio from persistent repository and in-memory cache."""
         self._portfolios.pop(portfolio_id, None)

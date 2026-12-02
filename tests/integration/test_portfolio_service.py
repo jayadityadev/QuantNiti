@@ -97,3 +97,40 @@ def test_get_nonexistent_portfolio_raises_error(portfolio_service: PortfolioServ
     """Nonexistent portfolio ID raises KeyError / ValueError."""
     with pytest.raises(KeyError):
         portfolio_service.get_portfolio("nonexistent_id_999")
+
+
+def test_delete_during_refresh_does_not_resurrect_portfolio(tmp_path):
+    """GET refresh and DELETE run in the threadpool; a delete issued while a refresh is
+    fetching quotes must not be undone by the refresh's save (save is an upsert)."""
+    import threading
+
+    from app.data.cache import ParquetMarketCache
+    from app.data.provider import MockDataProvider
+    from app.data.storage import PortfolioRepository
+
+    market_svc = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=tmp_path / "c"))
+    service = PortfolioService(
+        market_service=market_svc,
+        repository=PortfolioRepository(f"sqlite:///{tmp_path / 'p.db'}"),
+    )
+    portfolio = service.create_portfolio(
+        CreatePortfolioRequest(name="Race", capital=50000.0, horizon="6M", risk_persona=RiskPersona.BALANCED)
+    )
+    pid = portfolio.portfolio_id
+
+    real_quote = market_svc.get_latest_quote
+    deleter = threading.Thread(target=service.delete_portfolio, args=(pid,))
+
+    def quote_while_deleting(symbol, *args, **kwargs):
+        if not deleter.is_alive() and deleter.ident is None:
+            deleter.start()
+            deleter.join(timeout=0.5)  # without serialisation the delete completes here
+        return real_quote(symbol, *args, **kwargs)
+
+    market_svc.get_latest_quote = quote_while_deleting
+    service.get_portfolio(pid)
+    deleter.join(timeout=5)
+
+    assert not deleter.is_alive()
+    assert service.repository.get_portfolio(pid) is None
+    assert pid not in [p.portfolio_id for p in service.list_portfolios()]
