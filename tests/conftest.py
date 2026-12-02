@@ -17,3 +17,13 @@ os.environ.pop("GEMINI_API_KEY", None)
 _SCRATCH_CWD = tempfile.mkdtemp(prefix="quantniti-tests-")
 os.chdir(_SCRATCH_CWD)
 atexit.register(shutil.rmtree, _SCRATCH_CWD, ignore_errors=True)
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Resolve --ignore paths against the invocation directory: the chdir above makes pytest
+    resolve them against the scratch directory, so `--ignore=tests/unit/x.py` matched nothing."""
+    invocation_dir = config.invocation_params.dir
+    for ignored in config.getoption("ignore") or []:
+        if collection_path == (invocation_dir / ignored).resolve():
+            return True
+    return None
