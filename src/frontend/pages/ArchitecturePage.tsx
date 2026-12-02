@@ -11,6 +11,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
+import {
+  FoundationIllustration,
+  MarketWeatherIllustration,
+  ReturnRangesIllustration,
+  DiversificationIllustration,
+  GuardrailsIllustration,
+  HeroIllustration,
+} from "../components/architecture/StageIllustrations";
 
 type StageId = "foundation" | "regime" | "forecast" | "portfolio" | "guardrails";
 
@@ -32,103 +40,6 @@ interface Stage {
   hood: string[];
   Visual: React.FC;
 }
-
-const VisualFrame: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <svg viewBox="0 0 360 132" className="block w-full max-w-[520px] mx-auto h-auto select-none" role="img" aria-label={label}>
-    <rect x="0" y="0" width="360" height="132" rx="10" fill="var(--color-paper)" />
-    {children}
-  </svg>
-);
-
-const RegimeVisual: React.FC = () => (
-  <VisualFrame label="Market phases: Bull lasts about 52.9 days, Bear 32.8 days, Sideways 73.2 days">
-    <path
-      d="M 14 96 C 48 96, 62 36, 112 36 C 158 36, 172 104, 214 104 C 252 104, 266 66, 310 66 C 328 66, 340 58, 348 54"
-      fill="none"
-      stroke="var(--color-accent)"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    />
-    <circle cx="112" cy="36" r="5" fill="var(--color-profit)" />
-    <circle cx="214" cy="104" r="5" fill="var(--color-loss)" />
-    <circle cx="310" cy="66" r="5" fill="var(--color-warning)" />
-    <text x="112" y="24" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-profit)">
-      Bull 52.9d
-    </text>
-    <text x="214" y="124" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-loss)">
-      Bear 32.8d
-    </text>
-    <text x="310" y="52" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-warning)">
-      Sideways 73.2d
-    </text>
-  </VisualFrame>
-);
-
-const RangeVisual: React.FC = () => (
-  <VisualFrame label="A price range widening over time with a likely low, middle and high path">
-    <path d="M 20 70 L 110 70 L 300 22 L 300 118 L 110 70 Z" fill="var(--color-accent-wash)" />
-    <line x1="20" y1="70" x2="110" y2="70" stroke="var(--color-ink-2)" strokeWidth="2" />
-    <line x1="110" y1="70" x2="300" y2="22" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
-    <line x1="110" y1="70" x2="300" y2="62" stroke="var(--color-accent)" strokeWidth="2.5" />
-    <line x1="110" y1="70" x2="300" y2="118" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
-    <text x="308" y="26" fontSize="12" fill="var(--color-accent)">High</text>
-    <text x="308" y="66" fontSize="12" fill="var(--color-ink)">Likely</text>
-    <text x="308" y="122" fontSize="12" fill="var(--color-accent)">Low</text>
-    <text x="20" y="22" fontSize="12" fill="var(--color-muted)">Today</text>
-  </VisualFrame>
-);
-
-const FlowVisual: React.FC<{ steps: { top: string; bottom: string; tone: "plain" | "accent" | "profit" }[] }> = ({
-  steps,
-}) => (
-  <ol className="grid grid-cols-1 xl:grid-cols-3 gap-2 list-none p-0 m-0">
-    {steps.map((s, i) => (
-      <li
-        key={s.top}
-        className={`rounded-input px-3 py-2.5 min-w-0 ${
-          s.tone === "accent" ? "bg-accent-dim" : s.tone === "profit" ? "bg-profit-dim" : "bg-paper"
-        }`}
-      >
-        <div className="flex items-center gap-2 text-xs text-ink-muted">
-          <span className="font-mono font-tabular">{i + 1}</span>
-          <span className="h-px flex-1 bg-rule" aria-hidden="true" />
-        </div>
-        <p className="mt-1 text-sm font-semibold text-ink break-words">{s.top}</p>
-        <p className="text-xs text-ink-2 break-words">{s.bottom}</p>
-      </li>
-    ))}
-  </ol>
-);
-
-const FoundationVisual: React.FC = () => (
-  <FlowVisual
-    steps={[
-      { top: "NSE daily prices", bottom: "66 files, 61 stocks", tone: "plain" },
-      { top: "Past data only", bottom: "Gaps use the last known price", tone: "accent" },
-      { top: "Liquid stocks only", bottom: "Daily value 10 Cr or more, spread 0.15% or less", tone: "profit" },
-    ]}
-  />
-);
-
-const PortfolioVisual: React.FC = () => (
-  <FlowVisual
-    steps={[
-      { top: "Spread across clusters", bottom: "22% cap on any one stock", tone: "accent" },
-      { top: "Whole shares", bottom: "Weights become real buy orders", tone: "plain" },
-      { top: "Idle cash in LIQUIDBEES", bottom: "0.61% drag at ₹1L", tone: "profit" },
-    ]}
-  />
-);
-
-const GuardrailsVisual: React.FC = () => (
-  <FlowVisual
-    steps={[
-      { top: "Real costs deducted", bottom: "16.4 bps (0.164%) on ₹9L, STT + GST", tone: "plain" },
-      { top: "Next-day prices", bottom: "Orders fill at the next day's price", tone: "accent" },
-      { top: "3-tier AI shield", bottom: "Fact-checks and blocks injection", tone: "profit" },
-    ]}
-  />
-);
 
 const STAGES: Stage[] = [
   {
@@ -153,7 +64,7 @@ const STAGES: Stage[] = [
       "Fallback: stale-cache-first (_load_real_stale_cache)",
       "Screen: ADTV >= 10 Cr, spread <= 0.15%",
     ],
-    Visual: FoundationVisual,
+    Visual: FoundationIllustration,
   },
   {
     id: "regime",
@@ -175,7 +86,7 @@ const STAGES: Stage[] = [
       "3-state Gaussian Mixture Model with causal EMA smoothing",
       "Laplace-smoothed Markov transitions for regime persistence",
     ],
-    Visual: RegimeVisual,
+    Visual: MarketWeatherIllustration,
   },
   {
     id: "forecast",
@@ -197,7 +108,7 @@ const STAGES: Stage[] = [
       "16 technical and CAPM signals, Ito-adjusted drift model",
       "Split-Conformal calibration producing Q10, Q50 and Q90 price cones",
     ],
-    Visual: RangeVisual,
+    Visual: ReturnRangesIllustration,
   },
   {
     id: "portfolio",
@@ -220,7 +131,7 @@ const STAGES: Stage[] = [
       "Hierarchical Risk Parity clustering",
       "Integer MILP solver for whole shares; idle cash swept into LIQUIDBEES",
     ],
-    Visual: PortfolioVisual,
+    Visual: DiversificationIllustration,
   },
   {
     id: "guardrails",
@@ -243,7 +154,7 @@ const STAGES: Stage[] = [
       "T+1 backtester: next-bar execution only",
       "3-tier AI shield on gemini-2.5-flash",
     ],
-    Visual: GuardrailsVisual,
+    Visual: GuardrailsIllustration,
   },
 ];
 
@@ -346,14 +257,19 @@ export const ArchitecturePage: React.FC = () => {
     <div className="min-h-screen bg-paper text-ink pb-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-8">
         <header className="space-y-5">
-          <div className="max-w-3xl space-y-3">
-            <h1 className="text-3xl sm:text-4xl font-display font-semibold tracking-tight text-ink text-balance break-words min-w-0">
-              How QuantNiti turns market noise into calibrated decisions
-            </h1>
-            <p className="text-base text-ink-2 leading-relaxed">
-              Every recommendation passes through a safe data foundation and four checks before it reaches your
-              money. Pick a step to see what it does and why it protects you.
-            </p>
+          <div className="grid lg:grid-cols-11 gap-3 lg:gap-6 items-center">
+            <div className="lg:col-span-6 min-w-0 space-y-3">
+              <h1 className="text-3xl sm:text-4xl font-display font-semibold tracking-tight text-ink text-balance break-words min-w-0">
+                How QuantNiti turns market noise into calibrated decisions
+              </h1>
+              <p className="text-base text-ink-2 leading-relaxed">
+                Every recommendation passes through a safe data foundation and four checks before it reaches your
+                money. Pick a step to see what it does and why it protects you.
+              </p>
+            </div>
+            <div className="lg:col-span-5 min-w-0">
+              <HeroIllustration />
+            </div>
           </div>
           <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
