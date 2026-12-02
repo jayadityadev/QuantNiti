@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import {
   GraduationCap,
   Wrench,
-  Loader2,
   Award,
   Sparkles,
   ArrowRight,
@@ -12,114 +11,24 @@ import { VideoFacades } from "../components/home/VideoFacades";
 import { GlassCard } from "../components/ui/GlassCard";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { StrategyShootout } from "../components/explore/StrategyShootout";
-import { apiUrl } from "../config";
+import { AsyncState } from "../components/ui/AsyncState";
+import { compareStrategies, getExploreStocks } from "../api/endpoints";
+import { useApi } from "../hooks/useApi";
 import { useNavigate } from "react-router-dom";
-
-export interface StrategyMetricRow {
-  strategy: string;
-  strategy_key?: string;
-  total_return_pct?: number;
-  cagr?: number;
-  sharpe_ratio?: number;
-  max_drawdown_pct?: number;
-  win_rate_pct?: number;
-  profit_factor?: number;
-  final_equity?: number;
-  error?: string;
-}
-
-export interface BacktestComparisonResult {
-  symbol: string;
-  name: string;
-  initial_capital?: number;
-  active_regime: string;
-  recommended_strategy: string;
-  recommended_strategy_key?: string;
-  recommendation_reason: string;
-  strategies: StrategyMetricRow[];
-}
-
-interface StrategyStockOption {
-  symbol: string;
-  name: string;
-}
-
-const STRATEGY_STOCKS: StrategyStockOption[] = [
-  { symbol: "RELIANCE.NS", name: "Reliance Industries (Energy)" },
-  { symbol: "TCS.NS", name: "Tata Consultancy Services (IT)" },
-  { symbol: "HDFCBANK.NS", name: "HDFC Bank (Financials)" },
-  { symbol: "INFY.NS", name: "Infosys Ltd (IT)" },
-  { symbol: "ICICIBANK.NS", name: "ICICI Bank (Financials)" },
-  { symbol: "BHARTIARTL.NS", name: "Bharti Airtel (Telecom)" },
-  { symbol: "SBIN.NS", name: "State Bank of India (Banking)" },
-  { symbol: "ITC.NS", name: "ITC Ltd (FMCG)" },
-  { symbol: "LT.NS", name: "Larsen & Toubro (Capital Goods)" },
-  { symbol: "SUNPHARMA.NS", name: "Sun Pharma (Healthcare)" },
-  { symbol: "GOLDBEES", name: "Nippon India Gold BeES (Safe-Haven Gold)" },
-  { symbol: "SILVERBEES", name: "Nippon India Silver BeES (Commodity Silver)" },
-  { symbol: "HAL.NS", name: "Hindustan Aeronautics (Defense)" },
-  { symbol: "BEL.NS", name: "Bharat Electronics (Defense)" },
-  { symbol: "TATASTEEL.NS", name: "Tata Steel (Metals)" },
-  { symbol: "^NSEI", name: "NIFTY 50 Index (Market Benchmark)" },
-];
-
-function isBacktestComparisonResult(value: unknown): value is BacktestComparisonResult {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as { strategies?: unknown; recommended_strategy?: unknown };
-  return Array.isArray(candidate.strategies) && typeof candidate.recommended_strategy === "string";
-}
-
-function buildFallbackComparison(sym: string): BacktestComparisonResult {
-  return {
-    symbol: sym,
-    name: STRATEGY_STOCKS.find((s) => s.symbol === sym)?.name || sym,
-    active_regime: "Sideways Consolidation",
-    recommended_strategy: "RSI Mean Reversion",
-    recommendation_reason:
-      "In the current Sideways Consolidation regime, RSI Mean Reversion dynamically harvests mean-reverting swing alpha while avoiding whipsaws.",
-    strategies: [
-      { strategy: "Buy & Hold", total_return_pct: 12.4, cagr: 6.0, sharpe_ratio: 0.62, max_drawdown_pct: -14.2, win_rate_pct: 100 },
-      { strategy: "Moving Average Crossover", total_return_pct: 8.5, cagr: 4.1, sharpe_ratio: 0.45, max_drawdown_pct: -9.8, win_rate_pct: 52 },
-      { strategy: "RSI Mean Reversion", total_return_pct: 21.8, cagr: 10.4, sharpe_ratio: 1.25, max_drawdown_pct: -6.5, win_rate_pct: 68 },
-      { strategy: "Bollinger Band Breakout", total_return_pct: 5.2, cagr: 2.5, sharpe_ratio: 0.31, max_drawdown_pct: -12.1, win_rate_pct: 48 },
-      { strategy: "Dual Momentum", total_return_pct: 14.1, cagr: 6.8, sharpe_ratio: 0.78, max_drawdown_pct: -11.0, win_rate_pct: 56 },
-    ],
-  };
-}
 
 export const LearnPage: React.FC = () => {
   const navigate = useNavigate();
-  const [selectedSymbol, setSelectedSymbol] = useState<string>("RELIANCE.NS");
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [comparisonResult, setComparisonResult] = useState<BacktestComparisonResult | null>(null);
+  const universe = useApi(getExploreStocks, []);
+  const [chosenSymbol, setChosenSymbol] = useState<string | null>(null);
+  const stocks = universe.data ?? [];
+  const selectedSymbol = chosenSymbol ?? (stocks.find((s) => s.symbol === "RELIANCE") ?? stocks[0])?.symbol ?? null;
 
-  const handleRunStrategyComparison = useCallback(async (sym: string = selectedSymbol) => {
-    setIsLoading(true);
-    try {
-      const res = await fetch(
-        apiUrl(`/api/backtest/compare?symbol=${encodeURIComponent(sym)}&initial_capital=100000`)
-      );
-      if (!res.ok) {
-        throw new Error("Failed to load backtest comparison");
-      }
-      const data: unknown = await res.json();
-      if (isBacktestComparisonResult(data)) {
-        setComparisonResult(data);
-      } else {
-        setComparisonResult(buildFallbackComparison(sym));
-      }
-    } catch {
-      setComparisonResult(buildFallbackComparison(sym));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedSymbol]);
-
-  useEffect(() => {
-    handleRunStrategyComparison("RELIANCE.NS");
-    // Run initial RELIANCE.NS comparison once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const comparison = useApi(
+    (signal) => compareStrategies(selectedSymbol as string, 100000, signal),
+    [selectedSymbol],
+    { enabled: selectedSymbol !== null }
+  );
+  const comparisonResult = comparison.data;
 
   return (
     <div className="w-full max-w-7xl mx-auto p-4 md:p-6 pb-10 space-y-6">
@@ -164,40 +73,41 @@ export const LearnPage: React.FC = () => {
             </div>
 
             {/* Stock Selector */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="strategy-symbol-select"
-                className="text-xs font-medium text-ink-muted block"
-              >
-                Select asset from universe (<span className="font-mono font-tabular num">58</span> assets)
-              </label>
-              <select
-                id="strategy-symbol-select"
-                value={selectedSymbol}
-                disabled={isLoading}
-                onChange={(e) => { setSelectedSymbol(e.target.value); handleRunStrategyComparison(e.target.value); }}
-                className="w-full px-3 py-2.5 min-h-[42px] rounded-input bg-paper-2 border border-rule text-sm font-medium text-ink hover:border-rule-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus:border-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:bg-paper-3 transition-colors duration-150 motion-reduce:transition-none"
-              >
-                {STRATEGY_STOCKS.map((s) => (
-                  <option key={s.symbol} value={s.symbol}>
-                    {s.name} ({s.symbol})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <AsyncState loading={universe.loading} error={universe.error} onRetry={universe.refetch} compact>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="strategy-symbol-select"
+                  className="text-xs font-medium text-ink-muted block"
+                >
+                  Select asset from universe (<span className="font-mono font-tabular num">{stocks.length}</span> assets)
+                </label>
+                <select
+                  id="strategy-symbol-select"
+                  value={selectedSymbol ?? ""}
+                  disabled={comparison.loading}
+                  onChange={(e) => setChosenSymbol(e.target.value)}
+                  className="w-full px-3 py-2.5 min-h-[42px] rounded-input bg-paper-2 border border-rule text-sm font-medium text-ink hover:border-rule-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus:border-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:bg-paper-3 transition-colors duration-150 motion-reduce:transition-none"
+                >
+                  {stocks.map((s) => (
+                    <option key={s.symbol} value={s.symbol}>
+                      {s.name} ({s.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </AsyncState>
 
             {/* Multi-Strategy Shootout View with Synchronized Normalized Equity Curves */}
-            <StrategyShootout symbol={selectedSymbol.replace(".NS", "")} />
+            {selectedSymbol && <StrategyShootout symbol={selectedSymbol} />}
 
-            {/* Run / Loading State */}
-            {isLoading ? (
-              <div className="py-8 flex flex-col items-center justify-center gap-2 text-accent">
-                <Loader2 className="w-6 h-6 motion-safe:animate-spin" />
-                <span className="text-xs font-medium">
-                  Running 5-strategy vectorized backtest…
-                </span>
-              </div>
-            ) : comparisonResult ? (
+            {/* Strategy comparison */}
+            <AsyncState
+              loading={comparison.loading}
+              error={universe.error ? null : comparison.error}
+              onRetry={comparison.refetch}
+              compact
+            >
+              {comparisonResult && (
               <div className="space-y-4">
                 {/* Stance Recommendation Well */}
                 <div className="p-4 rounded-input bg-accent-dim">
@@ -248,17 +158,17 @@ export const LearnPage: React.FC = () => {
                                 (returnVal ?? 0) >= 0 ? "text-profit" : "text-loss"
                               }`}
                             >
-                              {returnVal !== undefined
+                              {returnVal != null
                                 ? `${returnVal > 0 ? "+" : ""}${returnVal.toFixed(1)}%`
-                                : "N/A"}
+                                : "Not available"}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-ink">
-                              {item.sharpe_ratio !== undefined ? item.sharpe_ratio.toFixed(2) : "N/A"}
+                              {item.sharpe_ratio != null ? item.sharpe_ratio.toFixed(2) : "Not available"}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-loss">
-                              {item.max_drawdown_pct !== undefined
+                              {item.max_drawdown_pct != null
                                 ? `${item.max_drawdown_pct.toFixed(1)}%`
-                                : "N/A"}
+                                : "Not available"}
                             </td>
                           </tr>
                         );
@@ -272,7 +182,8 @@ export const LearnPage: React.FC = () => {
                   <span className="font-mono font-tabular num">5</span> bps transaction costs, daily EOD data
                 </p>
               </div>
-            ) : null}
+              )}
+            </AsyncState>
           </GlassCard>
         </div>
 
