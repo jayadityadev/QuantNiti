@@ -26,6 +26,7 @@ services:
       - PORT=8000
       - QUANTNITI_USE_VITE=1
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - DATABASE_URL=${DATABASE_URL:-}
       - WEB_CONCURRENCY=${WEB_CONCURRENCY:-1}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]

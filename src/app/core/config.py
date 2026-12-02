@@ -5,6 +5,31 @@ from typing import Optional
 import os
 from pydantic import BaseModel, Field, model_validator
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_env_file(path: Path) -> None:
+    """Load KEY=VALUE lines from a .env file into os.environ without overriding set variables.
+
+    Settings below read os.environ when this module is imported, so the file has to be
+    loaded first. Set QUANTNITI_DISABLE_DOTENV=1 to skip it (the test suite does).
+    """
+    if os.getenv("QUANTNITI_DISABLE_DOTENV") == "1" or not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key and key not in os.environ:
+            os.environ[key] = value.strip().strip("'\"")
+
+
+load_env_file(REPO_ROOT / ".env")
+
 
 class Settings(BaseModel):
     app_name: str = "QuantNiti Market Data & Portfolio Intelligence"
