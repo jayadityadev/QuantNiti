@@ -34,7 +34,7 @@ interface Stage {
 }
 
 const VisualFrame: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <svg viewBox="0 0 360 132" className="w-full h-auto select-none" role="img" aria-label={label}>
+  <svg viewBox="0 0 360 132" className="block w-full max-w-[520px] mx-auto h-auto select-none" role="img" aria-label={label}>
     <rect x="0" y="0" width="360" height="132" rx="10" fill="var(--color-paper)" />
     {children}
   </svg>
@@ -89,7 +89,7 @@ const FlowVisual: React.FC<{ steps: { top: string; bottom: string; tone: "plain"
           s.tone === "accent" ? "bg-accent-dim" : s.tone === "profit" ? "bg-profit-dim" : "bg-paper"
         }`}
       >
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div className="flex items-center gap-2 text-xs text-ink-muted">
           <span className="font-mono font-tabular">{i + 1}</span>
           <span className="h-px flex-1 bg-rule" aria-hidden="true" />
         </div>
@@ -123,8 +123,8 @@ const PortfolioVisual: React.FC = () => (
 const GuardrailsVisual: React.FC = () => (
   <FlowVisual
     steps={[
-      { top: "Real costs deducted", bottom: "16.4 bps on ₹9L, STT + GST", tone: "plain" },
-      { top: "Next-day prices", bottom: "Orders fill at the next bar", tone: "accent" },
+      { top: "Real costs deducted", bottom: "16.4 bps (0.164%) on ₹9L, STT + GST", tone: "plain" },
+      { top: "Next-day prices", bottom: "Orders fill at the next day's price", tone: "accent" },
       { top: "3-tier AI shield", bottom: "Fact-checks and blocks injection", tone: "profit" },
     ]}
   />
@@ -232,10 +232,10 @@ const STAGES: Stage[] = [
       "Every trade pays the real NSE delivery costs, and orders fill at the next day's price rather than the one you could not have known. A 3-tier AI shield fact-checks what the assistant tells you.",
     protects:
       "Returns you see are after costs, not before. The shield also blocks prompt-injection attempts so the assistant stays on your side.",
-    money: "16.4 bps on a ₹9L trade, 15.0 bps by default, including STT and GST.",
+    money: "16.4 bps (0.164%) on a ₹9L trade, 15.0 bps (0.15%) by default, including STT and GST.",
     figures: [
-      { value: "16.4 bps", label: "delivery friction on ₹9L" },
-      { value: "15.0 bps", label: "default friction" },
+      { value: "16.4 bps", label: "delivery cost on ₹9L (0.164%)" },
+      { value: "15.0 bps", label: "default cost (0.15%)" },
       { value: "3 tiers", label: "AI shield checks" },
     ],
     hood: [
@@ -360,14 +360,11 @@ export const ArchitecturePage: React.FC = () => {
               { v: "61", l: "NSE stocks screened for liquidity" },
               { v: "820", l: "out-of-sample checks behind the scorecard" },
               { v: "79% to 81%", l: "real prices inside the forecast range" },
-              { v: "16.4 bps", l: "trading cost counted on a ₹9L trade" },
+              { v: "16.4 bps", l: "trading cost counted on a ₹9L trade (0.164%)" },
             ].map((f) => (
-              <div key={f.l} className="bg-paper-2 rounded-card px-4 py-3 min-w-0">
-                <dt className="sr-only">{f.l}</dt>
-                <dd className="m-0">
-                  <span className="block font-mono font-tabular text-lg font-semibold text-ink">{f.v}</span>
-                  <span className="block text-xs text-ink-2 leading-snug">{f.l}</span>
-                </dd>
+              <div key={f.l} className="bg-paper-2 rounded-card px-4 py-3 min-w-0 flex flex-col-reverse justify-end">
+                <dt className="text-xs text-ink-2 leading-snug">{f.l}</dt>
+                <dd className="m-0 font-mono font-tabular text-lg font-semibold text-ink">{f.v}</dd>
               </div>
             ))}
           </dl>
@@ -398,13 +395,13 @@ export const ArchitecturePage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 lg:items-stretch">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-6 xl:items-start">
             <div
               role="tablist"
               aria-label="QuantNiti pipeline stages"
               aria-orientation="horizontal"
               onKeyDown={onTabKeyDown}
-              className="lg:col-span-4 grid grid-cols-5 lg:grid-cols-1 gap-1.5 lg:gap-2 lg:bg-paper-2 lg:rounded-card lg:p-2"
+              className="xl:col-span-4 grid grid-cols-5 xl:grid-cols-1 xl:content-start gap-1.5 xl:gap-2 xl:bg-paper-2 xl:rounded-card xl:p-2 xl:sticky xl:top-20"
             >
               {STAGES.map((s, i) => {
                 const active = i === index;
@@ -422,10 +419,10 @@ export const ArchitecturePage: React.FC = () => {
                     aria-controls={panelId(base, s.id)}
                     tabIndex={active ? 0 : -1}
                     onClick={() => select(i)}
-                    className={`min-h-[56px] lg:min-h-[44px] lg:flex-1 min-w-0 rounded-input px-1 py-2 lg:px-3 lg:py-3 flex flex-col lg:flex-row items-center lg:items-center gap-1 lg:gap-3 text-center lg:text-left transition-colors duration-[120ms] ${focusRing} ${
+                    className={`min-h-[56px] xl:min-h-[44px] min-w-0 rounded-input px-1 py-2 xl:px-3 xl:py-3 flex flex-col xl:flex-row items-center gap-1 xl:gap-3 text-center xl:text-left transition-colors duration-[120ms] ${focusRing} ${
                       active
                         ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink"
-                        : "bg-paper-2 lg:bg-transparent text-ink hover:bg-paper-3"
+                        : "bg-paper-2 xl:bg-transparent text-ink hover:bg-paper-3"
                     }`}
                   >
                     <span
@@ -440,12 +437,12 @@ export const ArchitecturePage: React.FC = () => {
                       {s.step}
                     </span>
                     <span className="min-w-0 block">
-                      <span className="block text-xs lg:hidden font-medium leading-tight">{s.shortLabel}</span>
-                      <span className="hidden lg:block text-sm font-semibold font-display leading-snug">
+                      <span className="block text-xs xl:hidden font-medium leading-tight">{s.shortLabel}</span>
+                      <span className="hidden xl:block text-sm font-semibold font-display leading-snug">
                         {s.title}
                       </span>
                       <span
-                        className={`hidden lg:block text-xs leading-snug ${
+                        className={`hidden xl:block text-xs leading-snug ${
                           active ? "opacity-80" : "text-ink-2"
                         }`}
                       >
@@ -457,7 +454,7 @@ export const ArchitecturePage: React.FC = () => {
               })}
             </div>
 
-            <div className="lg:col-span-8 min-w-0">
+            <div className="xl:col-span-8 min-w-0">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={stage.id}
@@ -469,7 +466,7 @@ export const ArchitecturePage: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className={`h-full bg-[var(--bg-card)] border border-rule shadow-card rounded-card p-5 sm:p-6 space-y-5 ${focusRing}`}
+                  className={`bg-[var(--bg-card)] border border-rule shadow-card dark:shadow-none rounded-card p-5 sm:p-6 space-y-5 ${focusRing}`}
                 >
                   <div className="space-y-1">
                     <p className="text-sm text-accent font-medium">
@@ -494,8 +491,11 @@ export const ArchitecturePage: React.FC = () => {
 
                   <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 list-none p-0 m-0">
                     {stage.figures.map((f) => (
-                      <li key={f.label} className="bg-paper-2 rounded-input px-3 py-2.5 min-w-0">
-                        <span className="block font-mono font-tabular text-lg font-semibold text-ink break-words">
+                      <li
+                        key={f.label}
+                        className="bg-[var(--bg-card-subtle)] rounded-input px-3 py-2.5 min-w-0 flex items-baseline gap-3 sm:block"
+                      >
+                        <span className="block shrink-0 font-mono font-tabular text-lg font-semibold text-ink break-words">
                           {f.value}
                         </span>
                         <span className="block text-xs text-ink-2 leading-snug">{f.label}</span>
@@ -535,7 +535,7 @@ export const ArchitecturePage: React.FC = () => {
                       {stage.hood.map((h) => (
                         <li
                           key={h}
-                          className="text-xs font-mono text-ink-2 bg-paper-2 rounded-input px-3 py-2 break-words [overflow-wrap:anywhere]"
+                          className="text-xs font-mono text-ink-2 bg-[var(--bg-card-subtle)] rounded-input px-3 py-2 break-words [overflow-wrap:anywhere]"
                         >
                           {h}
                         </li>
@@ -586,12 +586,12 @@ export const ArchitecturePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {HORIZON_SCORECARD.map((row) => (
                 <div key={row.horizon} className="bg-paper rounded-input p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-tabular text-sm font-semibold text-ink">{row.horizon}</span>
-                    <span className="text-xs text-muted">OOS 820 obs</span>
+                    <span className="text-xs text-ink-muted">820 checks</span>
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex justify-between gap-2 text-xs">
@@ -618,7 +618,7 @@ export const ArchitecturePage: React.FC = () => {
             </div>
           </motion.div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <motion.div {...reveal(0.05)} className="bg-paper-2 rounded-card p-5 sm:p-6 space-y-4">
               <div>
                 <h2 className="text-xl font-display font-semibold text-ink">Crisis replay</h2>
@@ -631,7 +631,7 @@ export const ArchitecturePage: React.FC = () => {
                   <div key={crisis.period} className="space-y-1.5">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 text-xs">
                       <span className="font-semibold text-ink">{crisis.period}</span>
-                      <span className="font-mono font-tabular text-muted break-words">
+                      <span className="font-mono font-tabular text-ink-muted break-words">
                         {crisis.segments.map((s) => `${s.pct.toFixed(1)}% ${s.label}`).join(" / ")}
                       </span>
                     </div>
@@ -670,7 +670,7 @@ export const ArchitecturePage: React.FC = () => {
                   <div key={row.horizon} className="space-y-1">
                     <div className="flex flex-wrap justify-between gap-x-3 text-xs font-mono font-tabular">
                       <span className="text-ink">{row.horizon}</span>
-                      <span className="text-loss">LGBM {row.lgbmRankIc.toFixed(4)}</span>
+                      <span className="text-loss">LightGBM {row.lgbmRankIc.toFixed(4)}</span>
                       <span className="text-profit">Stat ML +{row.statRankIc.toFixed(4)}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-1 h-2.5">
@@ -714,8 +714,10 @@ export const ArchitecturePage: React.FC = () => {
                 Build Portfolio
               </button>
               <PrimaryButton onClick={() => navigate("/")} className="shrink-0 min-h-[44px]">
-                <span>Explore Live Signals</span>
-                <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5">
+                  Explore Live Signals
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </span>
               </PrimaryButton>
             </div>
           </div>
