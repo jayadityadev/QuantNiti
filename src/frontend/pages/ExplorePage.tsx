@@ -203,8 +203,7 @@ function isExploreStockItem(value: unknown): value is ExploreStockItem {
 }
 
 export const ExplorePage: React.FC = () => {
-  const { allExploreStocks, setAllExploreStocks, setSelectedStockSymbol } =
-    useAppStore();
+  const { allExploreStocks, setAllExploreStocks } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedSector, setSelectedSector] = useState<string>("All");
@@ -296,14 +295,12 @@ export const ExplorePage: React.FC = () => {
 
   const handleSelectStock = (stock: ExploreStockItem) => {
     setActiveModalSymbol(stock.symbol);
-    setSelectedStockSymbol(stock.symbol);
     setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setActiveModalSymbol(null);
-    setSelectedStockSymbol(null);
   };
 
   // Staggered motion container

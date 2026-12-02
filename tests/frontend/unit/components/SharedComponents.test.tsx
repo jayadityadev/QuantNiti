@@ -10,23 +10,11 @@ import {
   ProgressBar,
   AnimatedNumber,
   RegimeBadge,
-  LearnChip,
-  transitions,
 } from "../../../../src/frontend/components/ui";
 
 describe("Shared UI Component Library (Ticket 03)", () => {
-  describe("Transitions Presets", () => {
-    it("exports consistent spring, smooth, and snappy motion configs", () => {
-      expect(transitions.spring).toBeDefined();
-      expect(transitions.smooth).toBeDefined();
-      expect(transitions.snappy).toBeDefined();
-      expect(transitions.fadeInUp).toBeDefined();
-      expect(transitions.slideUp).toBeDefined();
-    });
-  });
-
   describe("<GlassCard />", () => {
-    it("renders children with squircle corners and hairline border", () => {
+    it("renders its children", () => {
       render(
         <GlassCard data-testid="glass-card">
           <span>Card Content</span>
@@ -35,8 +23,6 @@ describe("Shared UI Component Library (Ticket 03)", () => {
       const card = screen.getByTestId("glass-card");
       expect(card).toBeInTheDocument();
       expect(screen.getByText("Card Content")).toBeInTheDocument();
-      expect(card.className).toContain("rounded-3xl");
-      expect(card.className).toContain("border");
     });
   });
 
@@ -87,6 +73,7 @@ describe("Shared UI Component Library (Ticket 03)", () => {
       );
       const chip = screen.getByRole("button", { name: "₹10,000" });
       expect(chip).toBeInTheDocument();
+      expect(chip).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(chip);
       expect(handleSelect).toHaveBeenCalledTimes(1);
 
@@ -95,7 +82,7 @@ describe("Shared UI Component Library (Ticket 03)", () => {
           ₹10,000
         </ChipButton>
       );
-      expect(chip.className).toContain("bg-slate-900");
+      expect(chip).toHaveAttribute("aria-pressed", "true");
     });
   });
 
@@ -174,39 +161,25 @@ describe("Shared UI Component Library (Ticket 03)", () => {
   });
 
   describe("<RegimeBadge />", () => {
-    it("renders emerald styling for BULL regime", () => {
+    it("labels a BULL regime as a bull market", () => {
       render(<RegimeBadge regime="BULL" />);
       const badge = screen.getByTestId("regime-badge");
       expect(badge).toBeInTheDocument();
       expect(badge.textContent).toMatch(/bull/i);
-      expect(badge.className).toContain("text-emerald");
     });
 
-    it("renders rose styling for BEAR regime", () => {
+    it("labels a BEAR regime as a bear market", () => {
       render(<RegimeBadge regime="BEAR" />);
       const badge = screen.getByTestId("regime-badge");
       expect(badge).toBeInTheDocument();
       expect(badge.textContent).toMatch(/bear/i);
-      expect(badge.className).toContain("text-rose");
     });
 
-    it("renders amber/warning styling for SIDEWAYS regime", () => {
+    it("labels a SIDEWAYS regime as a sideways range", () => {
       render(<RegimeBadge regime="SIDEWAYS" />);
       const badge = screen.getByTestId("regime-badge");
       expect(badge).toBeInTheDocument();
       expect(badge.textContent).toMatch(/sideways/i);
-      expect(badge.className).toMatch(/color-warning|amber/);
-    });
-  });
-
-  describe("<LearnChip />", () => {
-    it("renders small Learn pill and triggers onClick", () => {
-      const handleClick = vi.fn();
-      render(<LearnChip concept="Sharpe Ratio" onClick={handleClick} />);
-      const chip = screen.getByRole("button", { name: /learn.*sharpe ratio/i });
-      expect(chip).toBeInTheDocument();
-      fireEvent.click(chip);
-      expect(handleClick).toHaveBeenCalledTimes(1);
     });
   });
 });

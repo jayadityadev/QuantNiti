@@ -12,7 +12,6 @@ describe("Onboarding Integration Seam", () => {
     window.location.hash = "";
     useAppStore.setState({
       activeTab: "home",
-      theme: "light",
       isOnboarded: false,
       riskPersona: "Balanced",
       horizon: "6M",

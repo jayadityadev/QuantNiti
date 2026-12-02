@@ -23,10 +23,10 @@ export const RegimeBadge: React.FC<RegimeBadgeProps> = ({
   let displayLabel = regime;
 
   if (normalized.includes("BULL")) {
-    colorClasses = "bg-profit-dim text-emerald-700 dark:text-emerald-400 border-profit/25";
+    colorClasses = "bg-profit-dim text-profit border-profit/25";
     displayLabel = "Bull market";
   } else if (normalized.includes("BEAR")) {
-    colorClasses = "bg-loss-dim text-rose-700 dark:text-rose-400 border-loss/25";
+    colorClasses = "bg-loss-dim text-loss border-loss/25";
     displayLabel = "Bear market";
   } else if (normalized.includes("SIDEWAYS") || normalized.includes("NEUTRAL") || normalized.includes("CONSOLIDAT")) {
     colorClasses = "bg-[var(--color-warning-subtle)] text-[var(--color-warning)] border-[var(--color-warning)]/25";

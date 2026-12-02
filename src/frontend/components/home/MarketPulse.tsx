@@ -4,6 +4,7 @@ import { GlassCard, AnimatedNumber } from "../ui";
 import { marketStream, MarketTick } from "../../services/marketStream";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { apiUrl } from "../../config";
+import { useMarketClock } from "../../hooks/useMarketClock";
 
 export interface NiftyQuotePayload {
   symbol?: string;
@@ -16,37 +17,12 @@ export interface MarketPulseProps {
   className?: string;
 }
 
-/** Check if Indian National Stock Exchange (NSE/BSE) is currently open: Mon-Fri 09:15-15:30 IST */
-export function isIndianMarketOpen(): boolean {
-  try {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      weekday: "short",
-      hour: "numeric",
-      minute: "numeric",
-      hour12: false,
-    });
-    const parts = formatter.formatToParts(new Date());
-    const day = parts.find((p) => p.type === "weekday")?.value;
-    const hour = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
-    const minute = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
-
-    if (day === "Sat" || day === "Sun") return false;
-
-    const currentMin = hour * 60 + minute;
-    // Normal trading session: 09:15 to 15:30 IST
-    return currentMin >= 9 * 60 + 15 && currentMin <= 15 * 60 + 30;
-  } catch {
-    return false;
-  }
-}
-
 export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
   const [niftyPrice, setNiftyPrice] = useState(23010.0);
   const [niftyChange, setNiftyChange] = useState(73.25);
   const [niftyChangePct, setNiftyChangePct] = useState(0.32);
   const [lastUpdated, setLastUpdated] = useState<string>("Live");
-  const [isMarketOpen, setIsMarketOpen] = useState<boolean>(isIndianMarketOpen());
+  const isMarketOpen = useMarketClock().isMarketHours;
   const { request } = useAbortableRequest();
 
   useEffect(() => {
@@ -82,11 +58,6 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
     };
     fetchSnapshot();
 
-    // Check market hours periodically
-    const timer = setInterval(() => {
-      setIsMarketOpen(isIndianMarketOpen());
-    }, 30000);
-
     // Connect to SSE stream
     const unsubscribe = marketStream.subscribe((tick: MarketTick) => {
       if (
@@ -115,7 +86,6 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
     marketStream.connect();
 
     return () => {
-      clearInterval(timer);
       unsubscribe();
     };
   }, [request]);

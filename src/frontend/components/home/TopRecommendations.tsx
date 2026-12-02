@@ -28,7 +28,6 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
   const shouldReduceMotion = useReducedMotion();
   const allExploreStocks = useAppStore((state) => state.allExploreStocks) as ExploreStock[];
   const setAllExploreStocks = useAppStore((state) => state.setAllExploreStocks);
-  const setSelectedStockSymbol = useAppStore((state) => state.setSelectedStockSymbol);
   const { request } = useAbortableRequest();
 
   useEffect(() => {
@@ -108,7 +107,6 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
               >
                 <Link
                   to="/explore"
-                  onClick={() => setSelectedStockSymbol(stock.symbol)}
                   className="flex items-center justify-between py-3 px-2 -mx-2 rounded-input hover:bg-paper-2 active:bg-paper-3 transition-colors duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <div className="flex items-center gap-3 min-w-0">

@@ -6,7 +6,6 @@ describe("useAppStore Seam", () => {
     localStorage.clear();
     useAppStore.setState({
       activeTab: "home",
-      theme: "light",
       capital: 50000,
       horizon: "6M",
       riskPersona: "Balanced",
@@ -16,14 +15,10 @@ describe("useAppStore Seam", () => {
       activePortfolio: null,
       portfolios: [],
       allExploreStocks: [],
-      selectedStockSymbol: null,
-      activeBacktest: null,
       nitibotSessionId: "session_test",
-      charts: {},
       literacyCards: [],
       learnedConcepts: new Set<string>(),
       selectedLiteracyCategory: "all",
-      activeConceptKey: null,
       isOnboarded: false,
     });
   });
@@ -31,7 +26,6 @@ describe("useAppStore Seam", () => {
   it("initializes with AppState-matching defaults", () => {
     const state = useAppStore.getState();
     expect(state.activeTab).toBe("home");
-    expect(state.theme).toBe("light");
     expect(state.capital).toBe(50000);
     expect(state.horizon).toBe("6M");
     expect(state.isOnboarded).toBe(false);
@@ -42,23 +36,18 @@ describe("useAppStore Seam", () => {
     expect(state.activePortfolio).toBeNull();
     expect(state.portfolios).toEqual([]);
     expect(state.allExploreStocks).toEqual([]);
-    expect(state.selectedStockSymbol).toBeNull();
-    expect(state.activeBacktest).toBeNull();
     expect(state.nitibotSessionId).toMatch(/^session_/);
-    expect(state.charts).toEqual({});
     expect(state.literacyCards).toEqual([]);
     expect(state.learnedConcepts).toBeInstanceOf(Set);
     expect(state.selectedLiteracyCategory).toBe("all");
-    expect(state.activeConceptKey).toBeNull();
   });
 
-  it("updates activeTab, capital, horizon, riskPersona, and selectedStockSymbol via action setters", () => {
+  it("updates activeTab, capital, horizon, riskPersona via action setters", () => {
     const {
       setActiveTab,
       setCapital,
       setHorizon,
       setRiskPersona,
-      setSelectedStockSymbol,
     } = useAppStore.getState();
 
     setActiveTab("grow");
@@ -73,8 +62,6 @@ describe("useAppStore Seam", () => {
     setRiskPersona("Aggressive");
     expect(useAppStore.getState().riskPersona).toBe("Aggressive");
 
-    setSelectedStockSymbol("RELIANCE");
-    expect(useAppStore.getState().selectedStockSymbol).toBe("RELIANCE");
   });
 
   it("toggles learnedConcepts and syncs with localStorage", () => {

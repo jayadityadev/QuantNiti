@@ -8,4 +8,3 @@ export * from "./ModalSheet";
 export * from "./ProgressBar";
 export * from "./AnimatedNumber";
 export * from "./RegimeBadge";
-export * from "./LearnChip";

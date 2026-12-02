@@ -109,7 +109,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
 
     useAppStore.setState({
       activeTab: "home",
-      theme: "light",
       isOnboarded: false,
       riskPersona: "Balanced",
       horizon: "6M",
@@ -428,7 +427,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("7. Theme Toggle Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home", theme: "light" });
+      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
     });
 
     it("toggles light ↔ dark theme, persists in localStorage, and updates document attribute", async () => {

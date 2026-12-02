@@ -23,7 +23,7 @@ export interface MarketSessionInfo {
 }
 
 // Known National Stock Exchange (NSE) Trading Holidays (2025/2026 standard calendar)
-export const NSE_HOLIDAYS_YYYY_MM_DD = new Set<string>([
+const NSE_HOLIDAYS_YYYY_MM_DD = new Set<string>([
   // 2025
   "2025-01-26", "2025-02-26", "2025-03-14", "2025-03-31", "2025-04-10",
   "2025-04-14", "2025-04-18", "2025-05-01", "2025-08-15", "2025-08-27",
@@ -89,7 +89,7 @@ export function isNSEHoliday(dateKey: string): boolean {
 /**
  * Calculates next NSE trading day string.
  */
-export function getNextTradingDay(startDate: Date): { dayName: string; dateKey: string } {
+function getNextTradingDay(startDate: Date): { dayName: string; dateKey: string } {
   const cur = new Date(startDate.getTime());
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 

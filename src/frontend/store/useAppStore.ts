@@ -7,7 +7,6 @@ export type RiskPersona = "Conservative" | "Balanced" | "Aggressive" | "ESG-Cons
 
 export interface AppStoreState {
   activeTab: NavTab;
-  theme: "light" | "dark";
   capital: number;
   horizon: TimeHorizon;
   riskPersona: RiskPersona;
@@ -17,14 +16,10 @@ export interface AppStoreState {
   activePortfolio: any;
   portfolios: any[];
   allExploreStocks: any[];
-  selectedStockSymbol: string | null;
-  activeBacktest: any;
   nitibotSessionId: string;
-  charts: Record<string, any>;
   literacyCards: any[];
   learnedConcepts: Set<string>;
   selectedLiteracyCategory: string;
-  activeConceptKey: string | null;
   activeAsyncKeys: Set<string>;
   isOnboarded: boolean;
   user: any | null;
@@ -38,13 +33,10 @@ export interface AppStoreState {
 
   // Actions
   setActiveTab: (tab: NavTab) => void;
-  setTheme: (theme: "light" | "dark") => void;
   setCapital: (capital: number) => void;
   setHorizon: (horizon: TimeHorizon) => void;
   setRiskPersona: (persona: RiskPersona) => void;
   setIsOnboarded: (onboarded: boolean) => void;
-  setUser: (user: any | null) => void;
-  setToken: (token: string | null) => void;
   setSession: (session: AuthSession | null) => void;
   logout: () => void;
   setActiveRegime: (regime: any) => void;
@@ -53,11 +45,8 @@ export interface AppStoreState {
   setActivePortfolio: (portfolio: any) => void;
   setPortfolios: (portfolios: any[]) => void;
   setAllExploreStocks: (stocks: any[]) => void;
-  setSelectedStockSymbol: (symbol: string | null) => void;
-  setActiveBacktest: (backtest: any) => void;
   setLiteracyCards: (cards: any[]) => void;
   setSelectedLiteracyCategory: (category: string) => void;
-  setActiveConceptKey: (key: string | null) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
@@ -159,7 +148,6 @@ const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 
 export const useAppStore = create<AppStoreState>((set) => ({
   activeTab: "home",
-  theme: "light",
   capital: 50000,
   horizon: "6M",
   riskPersona: loadRiskPersona(),
@@ -174,14 +162,10 @@ export const useAppStore = create<AppStoreState>((set) => ({
   activePortfolio: null,
   portfolios: loadPortfolios(),
   allExploreStocks: [],
-  selectedStockSymbol: null,
-  activeBacktest: null,
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
-  charts: {},
   literacyCards: [],
   learnedConcepts: loadLearnedConcepts(),
   selectedLiteracyCategory: "all",
-  activeConceptKey: null,
   activeAsyncKeys: new Set(),
   activeModal: null,
   modalPayload: null,
@@ -189,7 +173,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   isResyncing: false,
 
   setActiveTab: (tab) => set({ activeTab: tab }),
-  setTheme: (theme) => set({ theme }),
   setCapital: (capital) => set({ capital }),
   setHorizon: (horizon) => set({ horizon }),
   setRiskPersona: (riskPersona) => {
@@ -202,8 +185,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     persistOnboarded(isOnboarded);
     set({ isOnboarded });
   },
-  setUser: (user) => set({ user, isAuthenticated: !!user }),
-  setToken: (token) => set({ token, isAuthenticated: !!token }),
   setSession: (session) => {
     saveAuthSession(session);
     set({
@@ -254,11 +235,8 @@ export const useAppStore = create<AppStoreState>((set) => ({
     });
   },
   setAllExploreStocks: (allExploreStocks) => set({ allExploreStocks }),
-  setSelectedStockSymbol: (selectedStockSymbol) => set({ selectedStockSymbol }),
-  setActiveBacktest: (activeBacktest) => set({ activeBacktest }),
   setLiteracyCards: (literacyCards) => set({ literacyCards }),
   setSelectedLiteracyCategory: (selectedLiteracyCategory) => set({ selectedLiteracyCategory }),
-  setActiveConceptKey: (activeConceptKey) => set({ activeConceptKey }),
 
   addActiveAsyncKey: (key: string) => {
     set((state) => {

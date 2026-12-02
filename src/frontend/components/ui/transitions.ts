@@ -6,13 +6,7 @@ export const springTransition: Transition = {
   damping: 30,
 };
 
-export const snappyTransition: Transition = {
-  type: "spring",
-  stiffness: 440,
-  damping: 32,
-};
-
-export const smoothTransition: Transition = {
+const smoothTransition: Transition = {
   duration: 0.22,
   ease: [0.16, 1, 0.3, 1],
 };
@@ -43,12 +37,4 @@ export const slideUpVariants: Variants = {
     opacity: 0,
     transition: { duration: 0.16, ease: [0.7, 0, 0.84, 0] },
   },
-};
-
-export const transitions = {
-  spring: springTransition,
-  snappy: snappyTransition,
-  smooth: smoothTransition,
-  fadeInUp: fadeInUpVariants,
-  slideUp: slideUpVariants,
 };

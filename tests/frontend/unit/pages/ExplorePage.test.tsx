@@ -232,7 +232,6 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
     vi.restoreAllMocks();
     useAppStore.setState({
       allExploreStocks: MOCK_STOCKS,
-      selectedStockSymbol: null,
     });
 
     global.fetch = vi.fn((url: string | URL | Request) => {
