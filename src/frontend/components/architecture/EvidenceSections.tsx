@@ -3,6 +3,8 @@ import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { DUR, EASE } from "./storyMotion";
+import { TECH_STACK } from "./storyData";
+import { INNER, SECTION_PY, SectionHead, TONES } from "./storyUi";
 
 const BIG_NUM = "font-mono font-tabular font-semibold tracking-tight leading-none";
 
@@ -255,3 +257,28 @@ export const Ablation: React.FC = () => {
     </div>
   );
 };
+
+/** The evidence band: scorecard, crisis replay, ablation and the tech list. Children render at the end. */
+export const EvidenceSection: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
+  <section id="evidence" aria-labelledby="evidence-title" data-story="5" className={`${TONES.light.band} ${TONES.light.text}`}>
+    <div className={`${INNER} ${SECTION_PY}`}>
+      <SectionHead id="evidence-title" kicker="Behind the receipt" title="The evidence" t={TONES.light} />
+      <div className="mt-20 space-y-24 sm:mt-28 sm:space-y-36">
+        <Scorecard />
+        <CrisisReplay />
+        <Ablation />
+        <div className="border-t border-rule-strong pt-12 sm:pt-16">
+          <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Built with</h3>
+          <ul className="m-0 mt-6 flex list-none flex-wrap gap-x-8 gap-y-3 p-0">
+            {TECH_STACK.map((tech) => (
+              <li key={tech} className="text-base text-ink-2">
+                {tech}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {children}
+      </div>
+    </div>
+  </section>
+);
