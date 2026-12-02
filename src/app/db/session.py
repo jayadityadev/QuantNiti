@@ -22,6 +22,15 @@ from app.db.base import Base
 
 logger = logging.getLogger("quantniti.db")
 
+LIBPQ_ONLY_PARAMS = frozenset({
+    "channel_binding",
+    "gssencmode",
+    "sslcompression",
+    "sslsni",
+    "sslcrl",
+    "requiressl",
+})
+
 
 def normalize_database_url(url: Optional[str]) -> str:
     """Normalize database URL for async drivers (asyncpg for PG, aiosqlite for SQLite).
@@ -52,6 +61,12 @@ def normalize_database_url(url: Optional[str]) -> str:
                 if "ssl" not in query_params:
                     # Map 'require', 'verify-ca', 'verify-full' to 'require' for asyncpg
                     query_params["ssl"] = ["require"] if ssl_val and ssl_val[0] in ("require", "verify-ca", "verify-full") else ssl_val
+
+            # SQLAlchemy hands every query param to asyncpg.connect() as a kwarg, and
+            # asyncpg rejects libpq-only ones (Neon URLs carry channel_binding=require).
+            for libpq_only in LIBPQ_ONLY_PARAMS.intersection(query_params):
+                query_params.pop(libpq_only)
+                logger.info(f"Dropped libpq-only parameter '{libpq_only}' from DATABASE_URL for asyncpg.")
 
             # Flatten list params back to standard query string
             flat_params = {k: v[0] if len(v) == 1 else v for k, v in query_params.items()}
