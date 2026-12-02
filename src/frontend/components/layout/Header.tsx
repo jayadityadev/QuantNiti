@@ -6,7 +6,6 @@ import { useAppStore } from "../../store/useAppStore";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
-import { AuthModal } from "../auth/AuthModal";
 
 interface HeaderProps {
   onCompareClick?: () => void;
@@ -22,7 +21,6 @@ export function Header({
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const { activeRegime, openModal, user, isAuthenticated, logout } = useAppStore();
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -235,8 +233,12 @@ export function Header({
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      if (isAuthenticated) logout();
-                      else setIsAuthOpen(true);
+                      if (isAuthenticated) {
+                        logout();
+                        navigate("/");
+                      } else {
+                        navigate("/login");
+                      }
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap border-t border-rule"
                   >
@@ -255,7 +257,6 @@ export function Header({
           </div>
         </div>
       </div>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </header>
   );
 }

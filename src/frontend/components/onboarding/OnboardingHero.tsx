@@ -1,350 +1,210 @@
-import React, { useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import {
-  TrendingUp,
-  ShieldCheck,
-  Target,
-  ArrowRight,
-  ChevronLeft,
-  CheckCircle2,
-  Sliders,
-  Sparkles,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
-import { GlassCard } from "../ui/GlassCard";
-import { PrimaryButton } from "../ui/PrimaryButton";
-import { GhostButton } from "../ui/GhostButton";
-import { ProgressBar } from "../ui/ProgressBar";
-import { AuthModal } from "../auth/AuthModal";
+import { Brand } from "../ui/Brand";
+import { DUR, EASE, SPRING } from "../architecture/storyMotion";
 import { QUIZ_QUESTIONS, calculatePersonaResult } from "./personaScoring";
-import { QuizAnswers, PersonaResult } from "./types";
+import { clearDraft, firstOpenQuestion, loadDraft, saveDraft } from "./onboardingDraft";
+import { PersonaResult, QuizAnswers } from "./types";
 
 export interface OnboardingHeroProps {
   onComplete?: (result: PersonaResult) => void;
 }
 
+const BIG_NUM = "font-mono font-tabular font-semibold tracking-tight leading-none";
+const BUTTON_FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
+const TOTAL = QUIZ_QUESTIONS.length;
+
+const Tick: React.FC<{ on: boolean; reduce: boolean }> = ({ on, reduce }) => (
+  <span
+    aria-hidden="true"
+    className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-[150ms] motion-reduce:transition-none ${
+      on ? "border-accent bg-accent text-accent-ink" : "border-rule-strong"
+    }`}
+  >
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+      <motion.path
+        d="M5 12.5l4.5 4.5L19 7"
+        initial={false}
+        animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }}
+        transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
+      />
+    </svg>
+  </span>
+);
+
+/** The three-question risk quiz and its result. Answers survive a reload for the tab session. */
 export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) => {
-  const shouldReduceMotion = useReducedMotion();
+  const reduce = useReducedMotion() ?? false;
   const { setRiskPersona, setHorizon, setIsOnboarded } = useAppStore();
+  const [answers, setAnswers] = useState<QuizAnswers>(loadDraft);
+  const [index, setIndex] = useState(() => firstOpenQuestion(answers));
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [questionIndex, setQuestionIndex] = useState<number>(0);
-  const [answers, setAnswers] = useState<QuizAnswers>({});
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  useEffect(() => saveDraft(answers), [answers]);
 
-  const currentQuestion = QUIZ_QUESTIONS[questionIndex];
-  const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
+  const isResult = index >= TOTAL;
+  const question = QUIZ_QUESTIONS[index];
+  const answer = question ? answers[question.id] : undefined;
+  const result = calculatePersonaResult(answers);
+  const stepNumber = Math.min(index + 1, TOTAL);
 
-  const handleSelectOption = (optionId: string) => {
-    if (!currentQuestion) return;
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: optionId,
-    }));
-  };
-
-  const handleNextQuestion = () => {
-    if (questionIndex < QUIZ_QUESTIONS.length - 1) {
-      setQuestionIndex((prev) => prev + 1);
-    } else {
-      setStep(3);
-    }
-  };
-
-  const handlePrevQuestion = () => {
-    if (questionIndex > 0) {
-      setQuestionIndex((prev) => prev - 1);
-    } else {
-      setStep(1);
-    }
-  };
-
-  const personaResult = calculatePersonaResult(answers);
-
-  const handleFinishOnboarding = () => {
-    setRiskPersona(personaResult.riskPersona);
-    setHorizon(personaResult.horizon);
+  const finish = () => {
+    setRiskPersona(result.riskPersona);
+    setHorizon(result.horizon);
+    clearDraft();
     setIsOnboarded(true);
-    onComplete?.(personaResult);
+    onComplete?.(result);
   };
 
-  // Motion transitions
-  const stepTransition = shouldReduceMotion
-    ? { duration: 0.05 }
-    : { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const };
-
-  const contentVariants = {
-    initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 20 },
-    animate: { opacity: 1, x: 0 },
-    exit: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -20 },
-  };
+  const slide = reduce ? { opacity: 0 } : { opacity: 0, x: 24 };
+  const leave = reduce ? { opacity: 0 } : { opacity: 0, x: -24 };
+  const transition = reduce ? { duration: 0.05 } : { duration: DUR.short, ease: EASE };
 
   return (
-    <div
-      data-testid="onboarding-hero"
-      className="fixed inset-0 z-50 overflow-y-auto flex flex-col justify-between bg-paper text-ink"
-    >
-      {/* Top Header / Progress Bar */}
-      <div className="w-full max-w-[520px] mx-auto px-6 pt-6 pb-2">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-input bg-accent text-accent-ink flex items-center justify-center shadow-card">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <span className="font-display font-semibold tracking-tight text-ink text-base">
-              QuantNiti
-            </span>
-          </div>
-          <span className="font-body text-xs font-medium text-accent">
-            Step <span className="font-mono font-tabular">{step}</span> of{" "}
-            <span className="font-mono font-tabular">3</span>
+    <div data-testid="onboarding-hero" className="flex min-h-screen flex-col bg-paper text-ink">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 pt-6 sm:px-8">
+        <Brand />
+        <p aria-live="polite" className="text-sm font-medium text-ink-2">
+          {isResult ? (
+            "Your profile"
+          ) : (
+            <>
+              Question <span className={`${BIG_NUM} text-base text-ink`}>{stepNumber}</span> of{" "}
+              <span className={`${BIG_NUM} text-base text-ink`}>{TOTAL}</span>
+            </>
+          )}
+        </p>
+      </header>
+      <div className="mx-auto mt-5 flex w-full max-w-3xl gap-2 px-6 sm:px-8" role="presentation">
+        {QUIZ_QUESTIONS.map((q, i) => (
+          <span key={q.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-paper-3">
+            <motion.span
+              className="block h-full origin-left rounded-full bg-accent"
+              initial={false}
+              animate={{ scaleX: i < index || isResult ? 1 : i === index ? 0.5 : 0 }}
+              transition={reduce ? { duration: 0 } : SPRING}
+            />
           </span>
-        </div>
-
-        <ProgressBar totalSteps={3} currentStep={step} />
+        ))}
       </div>
 
-      {/* Main Step Container */}
-      <div className="w-full max-w-[520px] mx-auto px-6 py-4 flex-1 flex flex-col justify-center">
-        <AnimatePresence mode="wait">
-          {/* STEP 1: Welcome Splash */}
-          {step === 1 && (
-            <motion.div
-              key="step-1"
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={stepTransition}
-              className="flex flex-col items-center text-center space-y-6 my-auto"
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-12 sm:px-8 sm:py-16">
+        <AnimatePresence mode="wait" initial={false}>
+          {question && (
+            <motion.section
+              key={question.id}
+              initial={slide}
+              animate={{ opacity: 1, x: 0 }}
+              exit={leave}
+              transition={transition}
+              aria-labelledby="quiz-prompt"
             >
-              {/* Hero Badge */}
-              <motion.div
-                initial={shouldReduceMotion ? false : { scale: 0.88, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={stepTransition}
-                className="w-16 h-16 rounded-card bg-accent text-accent-ink flex items-center justify-center shadow-card"
+              <p className="text-base font-medium text-accent">{question.title}</p>
+              <h1
+                id="quiz-prompt"
+                className="mt-3 font-display text-[clamp(1.9rem,5vw,3.25rem)] font-semibold leading-[1.05] tracking-tight text-balance"
               >
-                <TrendingUp className="w-8 h-8" />
-              </motion.div>
-
-              {/* Headings */}
-              <div className="space-y-3">
-                <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-                  Intelligent investing, made simple
-                </h1>
-                <p className="font-body text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
-                  AI-driven portfolio intelligence for Indian retail investors. Quantitative asset allocation,
-                  regime-aware risk guardrails, and automated compounding defense.
-                </p>
-              </div>
-
-              {/* Value Highlights */}
-              <div className="w-full grid grid-cols-1 gap-2.5 pt-2 text-left">
-                <GlassCard className="p-3.5 flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-profit shrink-0" />
-                  <div className="font-body text-xs">
-                    <p className="font-semibold text-ink">Regime-adaptive guardrails</p>
-                    <p className="text-ink-muted">
-                      Protects your capital across bull, bear, and sideways regimes.
-                    </p>
-                  </div>
-                </GlassCard>
-
-                <GlassCard className="p-3.5 flex items-center gap-3">
-                  <Target className="w-5 h-5 text-accent shrink-0" />
-                  <div className="font-body text-xs">
-                    <p className="font-semibold text-ink">Personalized persona calibrations</p>
-                    <p className="text-ink-muted">
-                      Tailored risk tolerance and compounding horizons.
-                    </p>
-                  </div>
-                </GlassCard>
-              </div>
-
-              {/* CTA Button */}
-              <div className="w-full pt-4">
-                <p className="sr-only">Begin onboarding questionnaire</p>
-                <PrimaryButton
-                  fullWidth
-                  onClick={() => setStep(2)}
-                  icon={<ArrowRight className="w-4 h-4" />}
-                >
-                  Get started
-                </PrimaryButton>
-                {/* Returning users sign in here; success marks them onboarded */}
-                <button
-                  type="button"
-                  onClick={() => setIsAuthOpen(true)}
-                  className="mt-3 font-body text-xs text-ink-muted hover:text-ink underline rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  Already have an account? Sign in
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* STEP 2: Persona Quiz */}
-          {step === 2 && currentQuestion && (
-            <motion.div
-              key={`question-${questionIndex}`}
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={stepTransition}
-              className="flex flex-col space-y-6 my-auto"
-            >
-              {/* Question Meta & Prompt */}
-              <div className="space-y-2">
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex items-center justify-between font-body text-xs font-medium text-accent"
-                >
-                  <span>{currentQuestion.title}</span>
-                  <span>
-                    Question <span className="font-mono font-tabular">{questionIndex + 1}</span> of{" "}
-                    <span className="font-mono font-tabular">{QUIZ_QUESTIONS.length}</span>
-                  </span>
-                </div>
-                <h2 className="font-display text-lg sm:text-xl font-semibold text-ink tracking-tight leading-snug">
-                  {currentQuestion.prompt}
-                </h2>
-              </div>
-
-              {/* Option Cards */}
-              <div className="space-y-3">
-                {currentQuestion.options.map((option) => {
-                  const isSelected = currentAnswer === option.id;
+                {question.prompt}
+              </h1>
+              <div role="group" aria-labelledby="quiz-prompt" className="mt-10 border-t border-rule-strong sm:mt-12">
+                {question.options.map((option, i) => {
+                  const on = answer === option.id;
                   return (
-                    <motion.button
+                    <button
                       key={option.id}
                       type="button"
-                      whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-                      onClick={() => handleSelectOption(option.id)}
-                      className={`w-full text-left p-4 rounded-card border transition-colors duration-150 flex items-start justify-between gap-3 active:bg-paper-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none ${
-                        isSelected
-                          ? "border-accent bg-accent-dim shadow-card"
-                          : "border-rule bg-[var(--bg-card)] hover:border-rule-strong hover:bg-paper-2"
+                      aria-pressed={on}
+                      onClick={() => setAnswers((prev) => ({ ...prev, [question.id]: option.id }))}
+                      className={`grid w-full grid-cols-[2.5rem_1fr_auto] items-start gap-x-3 border-b border-rule-strong px-2 py-5 text-left transition-colors duration-[150ms] motion-reduce:transition-none sm:grid-cols-[3.5rem_1fr_auto] sm:px-3 sm:py-6 ${BUTTON_FOCUS} ${
+                        on ? "bg-paper-2" : "hover:bg-paper-2"
                       }`}
                     >
-                      <div className="space-y-1 pr-2">
-                        <p className="font-display font-semibold text-sm sm:text-base text-ink">
-                          {option.title}
-                        </p>
-                        <p className="font-body text-xs text-ink-muted leading-relaxed">
-                          {option.subtitle}
-                        </p>
-                      </div>
-
-                      <div
-                        className={`w-5 h-5 mt-0.5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-                          isSelected
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule bg-paper-2"
-                        }`}
-                      >
-                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-accent-ink" />}
-                      </div>
-                    </motion.button>
+                      <span aria-hidden="true" className={`${BIG_NUM} pt-1 text-2xl sm:text-3xl ${on ? "text-accent" : "text-ink-muted"}`}>
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-display text-xl font-semibold tracking-tight sm:text-2xl">{option.title}</span>
+                        <span className="mt-1 block text-base leading-relaxed text-ink-2">{option.subtitle}</span>
+                      </span>
+                      <Tick on={on} reduce={reduce} />
+                    </button>
                   );
                 })}
               </div>
-
-              {/* Action Controls */}
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <GhostButton
-                  onClick={handlePrevQuestion}
-                  icon={<ChevronLeft className="w-4 h-4" />}
+              <div className="mt-10 flex items-center justify-between gap-3">
+                {index > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setIndex(index - 1)}
+                    className={`inline-flex min-h-[48px] items-center gap-2 rounded-input px-3 text-base font-medium text-ink-2 hover:text-ink ${BUTTON_FOCUS}`}
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  disabled={!answer}
+                  onClick={() => setIndex(index + 1)}
+                  className={`inline-flex min-h-[52px] items-center gap-2 rounded-input bg-accent px-6 text-base font-medium text-accent-ink transition-[transform,background-color] duration-[150ms] hover:bg-accent-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:active:scale-100 ${BUTTON_FOCUS}`}
                 >
-                  Back
-                </GhostButton>
-
-                <PrimaryButton
-                  disabled={!currentAnswer}
-                  onClick={handleNextQuestion}
-                  icon={<ArrowRight className="w-4 h-4" />}
-                >
-                  {questionIndex === QUIZ_QUESTIONS.length - 1 ? "See My Profile" : "Continue"}
-                </PrimaryButton>
+                  {index === TOTAL - 1 ? "See my profile" : "Continue"}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-            </motion.div>
+            </motion.section>
           )}
 
-          {/* STEP 3: Personalized Result */}
-          {step === 3 && (
-            <motion.div
-              key="step-3"
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={stepTransition}
-              className="flex flex-col items-center text-center space-y-6 my-auto"
-            >
-              {/* Badge Reveal */}
-              <motion.div
-                initial={shouldReduceMotion ? false : { scale: 0.85, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={stepTransition}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-input bg-accent-dim border border-accent/25 text-accent font-body text-xs font-medium shadow-card"
+          {isResult && (
+            <motion.section key="result" initial={slide} animate={{ opacity: 1, x: 0 }} exit={leave} transition={transition} aria-labelledby="result-title">
+              <p className="text-base font-medium text-accent">You are</p>
+              <h1
+                id="result-title"
+                className="mt-3 font-display text-[clamp(2.4rem,7vw,4.75rem)] font-semibold leading-[1] tracking-[-0.03em] text-balance"
               >
-                <Sliders className="w-4 h-4 text-accent" />
-                <span>Personalized profile</span>
-              </motion.div>
-
-              <div className="space-y-2">
-                <h2 className="font-display text-2xl font-semibold text-ink">
-                  You’re a {personaResult.title}
-                </h2>
-                <p className="font-body text-sm text-ink-muted leading-relaxed max-w-sm mx-auto">
-                  {personaResult.description}
-                </p>
-              </div>
-
-              {/* Suggested Setup Card */}
-              <GlassCard className="w-full p-4 space-y-3 text-left">
-                <div className="flex justify-between items-center text-xs pb-2 border-b border-rule font-body">
-                  <span className="text-ink-muted font-medium">Recommended horizon:</span>
-                  <span className="font-mono font-tabular font-semibold text-accent">
-                    {personaResult.horizon}
-                  </span>
+                {result.title}
+              </h1>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-2">{result.description}</p>
+              <dl className="mt-12 grid gap-10 border-t border-rule-strong pt-10 sm:grid-cols-2">
+                <div>
+                  <dd className={`${BIG_NUM} m-0 text-[clamp(3.5rem,11vw,6rem)]`}>{result.horizon}</dd>
+                  <dt className="mt-3 text-sm text-ink-2">Recommended horizon</dt>
                 </div>
-                <div className="space-y-1">
-                  <p className="font-body text-xs text-ink-muted">Target asset allocation:</p>
-                  <p className="font-body text-xs font-semibold text-ink">
-                    {personaResult.suggestedAllocation}
-                  </p>
+                <div>
+                  <dd className="m-0 font-display text-xl font-semibold leading-snug tracking-tight">{result.suggestedAllocation}</dd>
+                  <dt className="mt-3 text-sm text-ink-2">Target asset allocation</dt>
+                  <dd className="m-0 mt-5 text-base text-ink">{result.drawdownGuidance}</dd>
                 </div>
-                <div className="font-body text-xs text-profit font-medium flex items-center gap-1.5 pt-1">
-                  <ShieldCheck className="w-4 h-4 text-profit shrink-0" />
-                  <span>{personaResult.drawdownGuidance}</span>
-                </div>
-              </GlassCard>
-
-              {/* Finish CTA */}
-              <div className="w-full pt-2">
-                <PrimaryButton
-                  fullWidth
-                  onClick={handleFinishOnboarding}
-                  icon={<ArrowRight className="w-4 h-4" />}
+              </dl>
+              <div className="mt-12 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIndex(TOTAL - 1)}
+                  className={`inline-flex min-h-[48px] items-center gap-2 rounded-input px-3 text-base font-medium text-ink-2 hover:text-ink ${BUTTON_FOCUS}`}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={finish}
+                  className={`inline-flex min-h-[52px] items-center gap-2 rounded-input bg-accent px-6 text-base font-medium text-accent-ink transition-[transform,background-color] duration-[150ms] hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${BUTTON_FOCUS}`}
                 >
                   Enter QuantNiti
-                </PrimaryButton>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-            </motion.div>
+            </motion.section>
           )}
         </AnimatePresence>
-      </div>
+      </main>
 
-      {/* Footer reassurance */}
-      <div className="w-full max-w-[520px] mx-auto px-6 pb-6 text-center">
-        <p className="font-body text-xs text-ink-muted">
-          Your risk persona is advisory and can be updated anytime in the Grow tab.
-        </p>
-      </div>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <footer className="mx-auto w-full max-w-3xl px-6 pb-8 sm:px-8">
+        <p className="text-sm text-ink-muted">Your risk persona is advisory and can be updated anytime in the Grow tab.</p>
+      </footer>
     </div>
   );
 };

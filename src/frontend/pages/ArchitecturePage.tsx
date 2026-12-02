@@ -3,6 +3,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { EvidenceSection } from "../components/architecture/EvidenceSections";
+import { STORY_LEDE } from "../components/architecture/storyData";
 import { Story } from "../components/architecture/Story";
 import { INNER, StoryHeadline, TONES } from "../components/architecture/storyUi";
 import { StoryHeroIllustration } from "../components/architecture/StoryIllustrations";
@@ -28,8 +29,7 @@ export const ArchitecturePage: React.FC = () => {
               <StoryHeadline id="story-title" />
               <div className="mt-6 grid items-end gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-12">
                 <p className="max-w-xl text-lg leading-relaxed text-graphite-ink/80 lg:col-span-6">
-                  Every recommendation passes through a safe data foundation and four checks before it reaches your
-                  money. Scroll to follow one from raw prices to your portfolio, then read the receipt.
+                  {STORY_LEDE} Scroll to follow one from raw prices to your portfolio, then read the receipt.
                 </p>
                 <div className="lg:col-span-6">
                   <StoryHeroIllustration tone="dark" />

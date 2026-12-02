@@ -117,22 +117,40 @@ export const ChapterHead: React.FC<{ chapter: ChapterData; t: ToneClasses; cente
   </div>
 );
 
-export const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines, t }) => {
+/** Height-animated panel. Stays out of the tab order and accessibility tree while closed. */
+export const Collapse: React.FC<{ id: string; open: boolean; children: React.ReactNode }> = ({ id, open, children }) => {
   const reduce = useReducedMotion() ?? false;
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) setShown(true);
+  }, [open]);
+  return (
+    <motion.div
+      id={id}
+      hidden={!shown}
+      initial={false}
+      animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
+      transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
+      onAnimationComplete={() => {
+        if (!open) setShown(false);
+      }}
+      className="overflow-hidden"
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+export const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines, t }) => {
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(false);
   const id = useId().replace(/:/g, "");
-  const toggle = () => {
-    if (!open) setShown(true);
-    setOpen((v) => !v);
-  };
   return (
     <div className={`${GAP_M} border-t ${t.rule} pt-2`}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={toggle}
+        onClick={() => setOpen((v) => !v)}
         className={`-ml-2 inline-flex min-h-[44px] items-center gap-2 rounded-input px-2 text-sm font-medium ${t.muted} ${t.focus}`}
       >
         <ChevronDown
@@ -141,17 +159,7 @@ export const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines
         />
         For the engineers
       </button>
-      <motion.div
-        id={id}
-        hidden={!shown}
-        initial={false}
-        animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
-        transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
-        onAnimationComplete={() => {
-          if (!open) setShown(false);
-        }}
-        className="overflow-hidden"
-      >
+      <Collapse id={id} open={open}>
         <ul className="m-0 mt-1 list-none space-y-1.5 p-0">
           {lines.map((h) => (
             <li key={h} className={`font-mono text-xs leading-relaxed ${t.body} [overflow-wrap:anywhere]`}>
@@ -159,7 +167,7 @@ export const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines
             </li>
           ))}
         </ul>
-      </motion.div>
+      </Collapse>
     </div>
   );
 };

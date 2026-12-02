@@ -117,3 +117,7 @@ export const TECH_STACK = [
   "Gemini 2.5 Flash",
   "SQLite / PostgreSQL",
 ];
+
+/** The opening sentence of both the landing hero and the in-app story. */
+export const STORY_LEDE =
+  "Every recommendation passes through a safe data foundation and four checks before it reaches your money.";

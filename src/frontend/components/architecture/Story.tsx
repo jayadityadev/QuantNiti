@@ -37,11 +37,13 @@ export interface StoryProps {
   before?: React.ReactNode;
   /** Content after the receipt (the rail stays hidden over it). */
   after?: React.ReactNode;
+  /** Shown under the receipt title, e.g. a call to action. */
+  receiptAction?: React.ReactNode;
   /** Sets --story-top for this story; leave out when an ancestor already sets it. */
   topOffset?: string;
 }
 
-export const Story: React.FC<StoryProps> = ({ opening, before, after, topOffset }) => {
+export const Story: React.FC<StoryProps> = ({ opening, before, after, receiptAction, topOffset }) => {
   const reduce = useReducedMotion() ?? false;
   const storyRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(-1);
@@ -359,6 +361,7 @@ export const Story: React.FC<StoryProps> = ({ opening, before, after, topOffset 
               <p className={`mt-3 text-base ${dark.body}`}>
                 One recommendation, every check it passed, itemised.
               </p>
+              {receiptAction && <div className="mt-8">{receiptAction}</div>}
             </div>
 
             <div className="mx-auto w-full max-w-xl lg:col-span-7">

@@ -90,6 +90,26 @@ export async function readAuthResponse(response: Response): Promise<AuthSession>
   };
 }
 
+export type AuthMode = "login" | "signup";
+
+export interface AuthCredentials {
+  email: string;
+  password: string;
+  fullName?: string;
+}
+
+/** Calls the login or register endpoint. Rejects with an Error whose message can be shown as-is. */
+export async function requestAuth(mode: AuthMode, credentials: AuthCredentials): Promise<AuthSession> {
+  const { email, password, fullName } = credentials;
+  const isLogin = mode === "login";
+  const response = await fetch(apiUrl(isLogin ? "/api/auth/login" : "/api/auth/register"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(isLogin ? { email, password } : { email, password, full_name: fullName?.trim() || undefined }),
+  });
+  return readAuthResponse(response);
+}
+
 /** Message for an error thrown by fetch itself or by readAuthResponse. */
 export function describeAuthError(err: unknown): string {
   // fetch rejects with TypeError when the server cannot be reached at all

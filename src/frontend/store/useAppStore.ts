@@ -115,6 +115,16 @@ function loadLearnedConcepts(): Set<string> {
   return new Set();
 }
 
+function persistOnboarded(onboarded: boolean) {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.setItem(ONBOARDED_STORAGE_KEY, String(onboarded));
+    } catch {
+      // Storage unavailable: onboarding state lives in memory only
+    }
+  }
+}
+
 function loadIsOnboarded(): boolean {
   if (typeof window !== "undefined" && window.localStorage) {
     try {
@@ -189,9 +199,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
     set({ riskPersona });
   },
   setIsOnboarded: (isOnboarded) => {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(ONBOARDED_STORAGE_KEY, String(isOnboarded));
-    }
+    persistOnboarded(isOnboarded);
     set({ isOnboarded });
   },
   setUser: (user) => set({ user, isAuthenticated: !!user }),
@@ -205,9 +213,11 @@ export const useAppStore = create<AppStoreState>((set) => ({
       isAuthenticated: !!session,
     });
   },
+  // Signing out returns the visitor to the public landing page, which only shows to someone not onboarded
   logout: () => {
     saveAuthSession(null);
-    set({ user: null, token: null, refreshToken: null, isAuthenticated: false });
+    persistOnboarded(false);
+    set({ user: null, token: null, refreshToken: null, isAuthenticated: false, isOnboarded: false });
   },
   setActiveRegime: (activeRegime) => set({ activeRegime }),
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
