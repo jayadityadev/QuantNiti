@@ -23,6 +23,14 @@ from app.ml.simulation.rebalance import (
 )
 
 
+class PortfolioNotFoundError(KeyError):
+    """No stored portfolio has this id."""
+
+    def __init__(self, portfolio_id: str):
+        super().__init__(f"Portfolio '{portfolio_id}' not found.")
+        self.portfolio_id = portfolio_id
+
+
 class PortfolioService:
     """Core domain service for Virtual Paper Portfolio tracking and rebalancing."""
 
@@ -85,7 +93,7 @@ class PortfolioService:
         if not portfolio:
             portfolio = self.repository.get_portfolio(portfolio_id)
             if not portfolio:
-                raise KeyError(f"Portfolio '{portfolio_id}' not found.")
+                raise PortfolioNotFoundError(portfolio_id)
 
         # Fetch latest prices and previous close prices for all holdings
         latest_prices: Dict[str, float] = {}

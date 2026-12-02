@@ -26,6 +26,7 @@ from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
 from app.core.models import ExploreStockSummary
 from app.data.service import MarketDataService
+from app.data.streaming import MarketTickGenerator
 from app.db import init_db
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
@@ -35,7 +36,7 @@ from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
 from app.ml.reviews.agent import ReviewVerificationAgent
 from app.ml.reviews.service import ReviewService
-from app.ml.simulation.service import PortfolioService
+from app.ml.simulation.service import PortfolioNotFoundError, PortfolioService
 
 
 def create_app(
@@ -99,6 +100,13 @@ def create_app(
             },
         )
 
+    @app.exception_handler(PortfolioNotFoundError)
+    async def portfolio_not_found_handler(request: Request, exc: PortfolioNotFoundError):
+        return JSONResponse(
+            status_code=404,
+            content={"detail": f"Portfolio with ID '{exc.portfolio_id}' was not found."},
+        )
+
     # Attach Services to state
     market_svc = service or MarketDataService()
     regime_svc = regime_service or RegimeService(market_service=market_svc)
@@ -141,6 +149,7 @@ def create_app(
     app.state.nitibot_service = nitibot_svc
     app.state.alert_service = alert_svc
     app.state.review_service = review_svc
+    app.state.tick_generator = MarketTickGenerator(market_service=market_svc, mode="synthetic")
 
     # Static assets directory - Vite React SPA bundle
     static_dir = Path(__file__).resolve().parent.parent / "static"

@@ -13,8 +13,11 @@ from app.ml.simulation.service import PortfolioService
 
 
 @pytest.fixture
-def app_instance():
-    """Create FastAPI application with PortfolioService and in-memory PortfolioRepository attached."""
+def app_instance(tmp_path):
+    """Create FastAPI application with PortfolioService and a file-backed PortfolioRepository attached.
+
+    Handlers run in the threadpool, and an in-memory SQLite database is private to one thread.
+    """
     market_svc = MarketDataService()
     regime_svc = RegimeService(market_service=market_svc)
     explore_svc = ExploreService(market_service=market_svc, regime_service=regime_svc)
@@ -23,7 +26,7 @@ def app_instance():
         regime_service=regime_svc,
         explore_service=explore_svc,
     )
-    repo = PortfolioRepository(database_url="sqlite:///:memory:")
+    repo = PortfolioRepository(database_url=f"sqlite:///{tmp_path / 'portfolios.db'}")
     portfolio_svc = PortfolioService(
         market_service=market_svc,
         regime_service=regime_svc,
