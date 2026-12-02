@@ -2,7 +2,7 @@
 // critique: Quantitative fintech advertisement grounded strictly in live exchange telemetry and empirical factor models without invented metrics or nested cards.
 
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Radar, TrendingUp, ArrowRight, Layers } from "lucide-react";
 import { AuthModal } from "../auth/AuthModal";
 import { useAppStore } from "../../store/useAppStore";
@@ -15,6 +15,7 @@ export const LandingPage: React.FC = () => {
   const [liveRegime, setLiveRegime] = useState<RegimeTelemetry | null>(null);
   const [niftyQuote, setNiftyQuote] = useState<NiftyQuotePayload | null>(null);
   const setIsOnboarded = useAppStore((state) => state.setIsOnboarded);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let isMounted = true;
@@ -44,9 +45,13 @@ export const LandingPage: React.FC = () => {
     setIsAuthModalOpen(true);
   };
 
-  const handleGuestEntry = () => {
+  // /landing renders outside the app shell, so entering the app means leaving this route
+  const enterApp = () => {
     setIsOnboarded(true);
+    navigate("/home");
   };
+
+  const handleGuestEntry = enterApp;
 
   const regimeName = liveRegime?.regime || "Low-Volatility Bull";
   const rawBullProb = liveRegime?.probabilities?.bull ?? liveRegime?.probabilities?.BULL;
@@ -360,7 +365,7 @@ export const LandingPage: React.FC = () => {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onSuccess={() => setIsOnboarded(true)}
+        onSuccess={enterApp}
       />
     </div>
   );
