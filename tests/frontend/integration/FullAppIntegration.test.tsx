@@ -25,6 +25,12 @@ vi.mock("framer-motion", async () => {
           {children}
         </button>
       ),
+      section: ({ children, className, initial, animate, exit, transition, ...props }: any) => (
+        <section className={className} {...props}>
+          {children}
+        </section>
+      ),
+      path: ({ initial, animate, transition, ...props }: any) => <path {...props} />,
       aside: ({ children, className, ...props }: any) => (
         <aside className={className} {...props}>
           {children}
