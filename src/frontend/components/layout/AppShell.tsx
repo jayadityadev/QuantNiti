@@ -6,6 +6,7 @@ import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
 import { useAppStore, NavTab } from "../../store/useAppStore";
 import { abortRegistry } from "../../services/abortRegistry";
+import { revalidateSession } from "../../services/authSession";
 import { OnboardingHero } from "../onboarding/OnboardingHero";
 import { LandingPage } from "../landing/LandingPage";
 import { GrowPage } from "../grow/GrowPage";
@@ -24,6 +25,16 @@ export function AppShell() {
   const { activeTab, setActiveTab, clearActiveAsyncKeys, isOnboarded } = useAppStore();
   const isLandingRoute = location.pathname.toLowerCase() === "/landing";
   const isArchitectureRoute = location.pathname.toLowerCase() === "/architecture";
+
+  // Once per load: confirm a stored session is still valid, refreshing or dropping it
+  useEffect(() => {
+    const { token, refreshToken, user, setSession } = useAppStore.getState();
+    if (!token || !user) return;
+    const stored = { accessToken: token, refreshToken, user };
+    revalidateSession(stored).then((next) => {
+      if (next !== stored) setSession(next);
+    });
+  }, []);
 
   useEffect(() => {
     abortRegistry.abortAll("tab-switch");
