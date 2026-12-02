@@ -495,3 +495,32 @@ class TestAuthAndWorkspaceEndpoints:
         ws_data = ws_res.json()
         assert len(ws_data["baskets"]) == 2  # default basket + new basket
         assert len(ws_data["paper_trades"]) == 1
+
+    async def test_workspace_writes_reject_invalid_token_instead_of_guest_echo(self, client: AsyncClient):
+        reg_res = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "calib_user@example.com", "password": "SecurePassword9!"},
+        )
+        headers = {"Authorization": f"Bearer {reg_res.json()['access_token']}"}
+        body = {"persona": "Aggressive", "max_volatility": 0.3, "max_drawdown_limit": 0.25}
+
+        # Anonymous callers still get the guest echo
+        guest_res = await client.put("/api/v1/workspace/risk-calibration", json=body)
+        assert guest_res.status_code == 200
+        assert guest_res.json()["is_guest"] is True
+
+        # A bad or expired token must not be reported as a successful save
+        bad = {"Authorization": "Bearer not.a.valid.token"}
+        assert (await client.put("/api/v1/workspace/risk-calibration", headers=bad, json=body)).status_code == 401
+        assert (await client.post(
+            "/api/v1/workspace/trades", headers=bad, json={"symbol": "TCS", "shares": 1.0}
+        )).status_code == 401
+        assert (await client.put(
+            "/api/v1/workspace/baskets/x/holdings", headers=bad, json={"basket_id": "x", "holdings": []}
+        )).status_code == 401
+
+        # A valid token saves and reads back
+        ok_res = await client.put("/api/v1/workspace/risk-calibration", headers=headers, json=body)
+        assert ok_res.status_code == 200
+        ws = (await client.get("/api/v1/workspace/active", headers=headers)).json()
+        assert ws["risk_calibrations"][0]["persona"] == "Aggressive"
