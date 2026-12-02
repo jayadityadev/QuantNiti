@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { OnboardingHero } from "../../../../src/frontend/components/onboarding/OnboardingHero";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
@@ -8,6 +9,7 @@ import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 describe("OnboardingHero Component Seam", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     useAppStore.setState({
       isOnboarded: false,
       riskPersona: "Balanced",
@@ -15,38 +17,30 @@ describe("OnboardingHero Component Seam", () => {
     });
   });
 
-  it("renders Step 1 Welcome Splash with QuantNiti value prop and 'Get Started' button", () => {
-    render(<OnboardingHero />);
-
-    expect(screen.getByText(/QuantNiti/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/AI-driven portfolio intelligence for Indian retail investors/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /get started/i })
-    ).toBeInTheDocument();
+  it("opens on question 1 with progress and no welcome splash", () => {
+    render(<MemoryRouter><OnboardingHero /></MemoryRouter>);
+    expect(screen.getByText(/Your stocks dropped 15% in a week/i)).toBeInTheDocument();
+    expect(screen.getByText(/Scenario 1/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue/i })).toBeDisabled();
   });
 
-  it("advances from Step 1 to Step 2 (Persona Quiz) when clicking 'Get Started'", async () => {
-    const user = userEvent.setup();
-    render(<OnboardingHero />);
+  it("resumes at the first unanswered question after a reload", async () => {
+    sessionStorage.setItem("quantniti_onboarding_draft", JSON.stringify({ q1_drawdown: "hold" }));
+    render(<MemoryRouter><OnboardingHero /></MemoryRouter>);
+    expect(await screen.findByText(/How long can you leave your money invested/i)).toBeInTheDocument();
+  });
 
-    const getStartedBtn = screen.getByRole("button", { name: /get started/i });
-    await user.click(getStartedBtn);
-
-    // Q1 prompt should be visible
-    expect(
-      await screen.findByText(/Your stocks dropped 15% in a week/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Scenario 1/i)).toBeInTheDocument();
+  it("ignores a corrupt or stale draft and starts cleanly", () => {
+    sessionStorage.setItem("quantniti_onboarding_draft", JSON.stringify({ q1_drawdown: "nonsense", q2_horizon: 7 }));
+    render(<MemoryRouter><OnboardingHero /></MemoryRouter>);
+    expect(screen.getByText(/Your stocks dropped 15% in a week/i)).toBeInTheDocument();
+    sessionStorage.setItem("quantniti_onboarding_draft", "{not json");
+    expect(() => render(<MemoryRouter><OnboardingHero /></MemoryRouter>)).not.toThrow();
   });
 
   it("navigates through all 3 quiz questions using large tappable cards", async () => {
     const user = userEvent.setup();
-    render(<OnboardingHero />);
-
-    // Step 1 -> Step 2
-    await user.click(screen.getByRole("button", { name: /get started/i }));
+    render(<MemoryRouter><OnboardingHero /></MemoryRouter>);
 
     // Question 1
     expect(await screen.findByText(/Your stocks dropped 15% in a week/i)).toBeInTheDocument();
@@ -81,10 +75,7 @@ describe("OnboardingHero Component Seam", () => {
     const user = userEvent.setup();
     const onCompleteMock = vi.fn();
 
-    render(<OnboardingHero onComplete={onCompleteMock} />);
-
-    // Start
-    await user.click(screen.getByRole("button", { name: /get started/i }));
+    render(<MemoryRouter><OnboardingHero onComplete={onCompleteMock} /></MemoryRouter>);
 
     // Q1: Buy dip
     const q1Buy = await screen.findByRole("button", { name: /Buy the dip aggressively/i });
@@ -125,5 +116,6 @@ describe("OnboardingHero Component Seam", () => {
     // Verify localStorage
     expect(localStorage.getItem("quantniti_onboarded")).toBe("true");
     expect(localStorage.getItem("quantniti_risk_persona")).toBe("Aggressive");
+    expect(sessionStorage.getItem("quantniti_onboarding_draft")).toBeNull();
   });
 });

@@ -1,13 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { HashRouter, Routes, Route } from "react-router-dom";
-import { AuthModal } from "../../../../src/frontend/components/auth/AuthModal";
-import { LandingPage } from "../../../../src/frontend/components/landing/LandingPage";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "../../../../src/frontend/App";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
-import {
-  API_UNREACHABLE_MESSAGE,
-  AUTH_SESSION_STORAGE_KEY,
-} from "../../../../src/frontend/services/authSession";
+import { API_UNREACHABLE_MESSAGE, AUTH_SESSION_STORAGE_KEY } from "../../../../src/frontend/services/authSession";
 
 const authOk = {
   access_token: "access-1",
@@ -16,78 +12,157 @@ const authOk = {
   user: { id: "u1", email: "new@example.invalid", full_name: "New User", is_active: true, is_guest: false },
 };
 
-function fillAndSubmit(email = "new@example.invalid", password = "secret123") {
-  fireEvent.change(screen.getByPlaceholderText("investor@quantniti.in"), { target: { value: email } });
-  fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: password } });
-  fireEvent.click(screen.getByRole("button", { name: /sign in to workspace/i }));
+class ObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
 }
 
-describe("auth flow", () => {
+beforeAll(() => {
+  (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = ObserverStub;
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ObserverStub;
+  Element.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn();
+});
+
+const stubAuthApi = (response: () => Response) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) => Promise.resolve(String(url).includes("/api/auth/") ? response() : new Response("", { status: 503 })))
+  );
+
+async function fillLogin(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText("Email address"), "new@example.invalid");
+  await user.type(screen.getByLabelText("Password"), "secret123");
+}
+
+describe("auth pages", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     useAppStore.getState().logout();
-    useAppStore.getState().setIsOnboarded(false);
+    window.location.hash = "";
   });
   afterEach(() => vi.unstubAllGlobals());
 
   it("shows a clear message when the API is down (empty 500 from the dev proxy)", async () => {
+    const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 500 })));
-    render(<AuthModal isOpen onClose={() => {}} />);
-    fillAndSubmit();
+    window.location.hash = "#/login";
+    render(<App />);
+    await fillLogin(user);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText(API_UNREACHABLE_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByText(/JSON/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 
   it("shows a clear message when fetch cannot connect", async () => {
+    const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    render(<AuthModal isOpen onClose={() => {}} />);
-    fillAndSubmit();
+    window.location.hash = "#/login";
+    render(<App />);
+    await fillLogin(user);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText(API_UNREACHABLE_MESSAGE)).toBeInTheDocument();
   });
 
-  it("persists the session so a reload keeps the user signed in, and logout clears it", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(authOk), { status: 200 })));
-    const onClose = vi.fn();
-    render(<AuthModal isOpen onClose={onClose} />);
-    fillAndSubmit();
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-
-    const state = useAppStore.getState();
-    expect(state.isAuthenticated).toBe(true);
-    expect(state.token).toBe("access-1");
-    expect(state.refreshToken).toBe("refresh-1");
-    const stored = JSON.parse(localStorage.getItem(AUTH_SESSION_STORAGE_KEY) || "null");
-    expect(stored).toMatchObject({ accessToken: "access-1", refreshToken: "refresh-1" });
-    expect(stored.user.email).toBe("new@example.invalid");
-
-    useAppStore.getState().logout();
-    expect(localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
-    expect(useAppStore.getState().isAuthenticated).toBe(false);
+  it("validates inline and ties the message to the field with aria-describedby", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    window.location.hash = "#/signup";
+    render(<App />);
+    await user.type(screen.getByLabelText("Email address"), "not-an-email");
+    await user.type(screen.getByLabelText("Password"), "abc");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    const email = screen.getByLabelText("Email address");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    const message = document.getElementById(email.getAttribute("aria-describedby")!);
+    expect(message).toHaveTextContent(/does not look right/i);
+    expect(screen.getByLabelText("Full name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("leaves the landing page for the app after signing in", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(
-          String(url).includes("/api/auth/")
-            ? new Response(JSON.stringify(authOk), { status: 200 })
-            : new Response("", { status: 503 })
-        )
-      )
-    );
-    window.location.hash = "#/landing";
-    render(
-      <HashRouter>
-        <Routes>
-          <Route path="/landing" element={<LandingPage />} />
-          <Route path="/home" element={<div>home page</div>} />
-        </Routes>
-      </HashRouter>
-    );
-    fireEvent.click(screen.getByRole("button", { name: /launch workspace/i }));
-    fillAndSubmit();
-    expect(await screen.findByText("home page")).toBeInTheDocument();
+  it("sets autocomplete attributes and can show the password", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/signup";
+    render(<App />);
+    expect(screen.getByLabelText("Email address")).toHaveAttribute("autocomplete", "email");
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("autocomplete", "new-password");
+    expect(password).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
+  });
+
+  it("links the two pages and leads back to the landing page", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/login";
+    render(<App />);
+    await user.click(screen.getByRole("link", { name: "Create an account" }));
+    expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Log in" }));
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /back to home/i }));
+    expect((await screen.findAllByRole("link", { name: "Get started" })).length).toBeGreaterThan(0);
+  });
+
+  it("sign up goes to the quiz, then to home, and keeps the session", async () => {
+    const user = userEvent.setup();
+    stubAuthApi(() => new Response(JSON.stringify(authOk), { status: 200 }));
+    window.location.hash = "#/signup";
+    render(<App />);
+    await user.type(screen.getByLabelText("Full name"), "New User");
+    await user.type(screen.getByLabelText("Email address"), "new@example.invalid");
+    await user.type(screen.getByLabelText("Password"), "secret123");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByTestId("onboarding-hero")).toBeInTheDocument();
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
+    expect(useAppStore.getState().isOnboarded).toBe(false);
+    const stored = JSON.parse(localStorage.getItem(AUTH_SESSION_STORAGE_KEY) || "null");
+    expect(stored).toMatchObject({ accessToken: "access-1", refreshToken: "refresh-1" });
+
+    await user.click(screen.getByRole("button", { name: /Exit & preserve cash/ }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: /1 to 3 Months/ }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: /Capital Safety/ }));
+    await user.click(screen.getByRole("button", { name: "See my profile" }));
+    await user.click(await screen.findByRole("button", { name: /enter quantniti/i }));
+    expect(await screen.findByText(/Home Page/i)).toBeInTheDocument();
     expect(useAppStore.getState().isOnboarded).toBe(true);
+  }, 15000);
+
+  it("log in goes straight to home", async () => {
+    const user = userEvent.setup();
+    stubAuthApi(() => new Response(JSON.stringify(authOk), { status: 200 }));
+    window.location.hash = "#/login";
+    render(<App />);
+    await fillLogin(user);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByText(/Home Page/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("onboarding-hero")).not.toBeInTheDocument();
+    expect(useAppStore.getState().isOnboarded).toBe(true);
+  });
+
+  it("log out clears the session and returns to the landing page", async () => {
+    const user = userEvent.setup();
+    useAppStore.getState().setSession({ accessToken: "a", refreshToken: "r", user: authOk.user });
+    useAppStore.getState().setIsOnboarded(true);
+    stubAuthApi(() => new Response("", { status: 503 }));
+    window.location.hash = "#/home";
+    render(<App />);
+    await user.click(await screen.findByTestId("overflow-menu-btn"));
+    await user.click(screen.getByTestId("auth-menu-btn"));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/market noise/i));
+    expect(localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
+    expect(useAppStore.getState().isAuthenticated).toBe(false);
+    expect(window.location.hash).toBe("#/");
   });
 });

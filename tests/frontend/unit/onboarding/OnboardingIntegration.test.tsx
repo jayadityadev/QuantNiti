@@ -8,6 +8,7 @@ import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 describe("Onboarding Integration Seam", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     document.documentElement.removeAttribute("data-theme");
     window.location.hash = "";
     useAppStore.setState({
@@ -19,12 +20,12 @@ describe("Onboarding Integration Seam", () => {
     });
   });
 
-  it("first visit shows onboarding hero full-screen and hides header/bottom navigation", async () => {
+  it("the quiz page is full-screen and hides header/bottom navigation", async () => {
+    window.location.hash = "#/onboarding";
     render(<App />);
 
-    // Onboarding hero should be rendered
     expect(await screen.findByTestId("onboarding-hero")).toBeInTheDocument();
-    expect(screen.getByText(/AI-driven portfolio intelligence for Indian retail investors/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your stocks dropped 15% in a week/i)).toBeInTheDocument();
 
     // Header brand and bottom navigation tabs should not be present
     expect(screen.queryByRole("tab", { name: /explore/i })).not.toBeInTheDocument();
@@ -33,11 +34,8 @@ describe("Onboarding Integration Seam", () => {
 
   it("completing onboarding transitions smoothly to Home tab and persists results across sessions", async () => {
     const user = userEvent.setup();
+    window.location.hash = "#/onboarding";
     render(<App />);
-
-    // 1. Welcome Splash -> Click Get Started
-    const getStartedBtn = await screen.findByRole("button", { name: /get started/i });
-    await user.click(getStartedBtn);
 
     // 2. Quiz Q1: Conservative option
     const q1Option = await screen.findByRole("button", { name: /Exit & preserve cash/i });
@@ -72,6 +70,13 @@ describe("Onboarding Integration Seam", () => {
     expect(useAppStore.getState().isOnboarded).toBe(true);
     expect(useAppStore.getState().riskPersona).toBe("Conservative");
   }, 15000);
+
+  it("first visit to an app route lands on the public landing page, not a blank shell", async () => {
+    window.location.hash = "#/grow";
+    render(<App />);
+    expect((await screen.findAllByRole("link", { name: "Get started" })).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("onboarding-hero")).not.toBeInTheDocument();
+  });
 
   it("second visit skips onboarding hero entirely and lands directly on Home tab", async () => {
     localStorage.setItem("quantniti_onboarded", "true");

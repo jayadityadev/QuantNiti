@@ -115,3 +115,21 @@ if (typeof HTMLCanvasElement !== "undefined") {
     };
   } as any;
 }
+
+// jsdom has no layout observers; framer-motion's in-view animations and the landing story need them
+class ObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+for (const name of ["IntersectionObserver", "ResizeObserver"]) {
+  if (!(name in globalThis)) Object.defineProperty(globalThis, name, { value: ObserverStub, writable: true, configurable: true });
+}
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+if (typeof window !== "undefined" && !window.scrollTo.toString().includes("native")) {
+  // jsdom logs "not implemented" for scrollTo; make it a no-op
+  window.scrollTo = (() => {}) as typeof window.scrollTo;
+}
