@@ -3,7 +3,6 @@ import pandas as pd
 import pytest
 from app.ml.forecasting.factors import (
     compute_bollinger_bands,
-    compute_ema,
     compute_macd,
     compute_max_drawdown,
     compute_rsi,

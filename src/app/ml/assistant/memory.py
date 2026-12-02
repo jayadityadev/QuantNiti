@@ -1,8 +1,9 @@
 """Session-scoped conversation memory for NitiBot."""
 
+import threading
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 
 @dataclass
@@ -22,6 +23,8 @@ class ConversationMemoryManager:
         self._sessions: Dict[str, List[MessageTurn]] = {}
         # session_id -> last_activity_timestamp
         self._last_accessed: Dict[str, float] = {}
+        # Shared by every chat request in the threadpool; the expiry sweep iterates the dicts.
+        self._lock = threading.RLock()
 
     def _cleanup_expired(self) -> None:
         now = time.time()
@@ -34,20 +37,22 @@ class ConversationMemoryManager:
             self._last_accessed.pop(sid, None)
 
     def add_user_message(self, session_id: str, content: str) -> None:
-        self._cleanup_expired()
-        if session_id not in self._sessions:
-            self._sessions[session_id] = []
-        self._sessions[session_id].append(MessageTurn(role="user", content=content))
-        self._last_accessed[session_id] = time.time()
-        self._enforce_window(session_id)
+        with self._lock:
+            self._cleanup_expired()
+            if session_id not in self._sessions:
+                self._sessions[session_id] = []
+            self._sessions[session_id].append(MessageTurn(role="user", content=content))
+            self._last_accessed[session_id] = time.time()
+            self._enforce_window(session_id)
 
     def add_assistant_message(self, session_id: str, content: str) -> None:
-        self._cleanup_expired()
-        if session_id not in self._sessions:
-            self._sessions[session_id] = []
-        self._sessions[session_id].append(MessageTurn(role="assistant", content=content))
-        self._last_accessed[session_id] = time.time()
-        self._enforce_window(session_id)
+        with self._lock:
+            self._cleanup_expired()
+            if session_id not in self._sessions:
+                self._sessions[session_id] = []
+            self._sessions[session_id].append(MessageTurn(role="assistant", content=content))
+            self._last_accessed[session_id] = time.time()
+            self._enforce_window(session_id)
 
     def _enforce_window(self, session_id: str) -> None:
         # Each turn consists of up to 2 messages (user + assistant)
@@ -57,12 +62,14 @@ class ConversationMemoryManager:
             self._sessions[session_id] = history[-max_messages:]
 
     def get_history(self, session_id: str) -> List[MessageTurn]:
-        self._cleanup_expired()
-        return list(self._sessions.get(session_id, []))
+        with self._lock:
+            self._cleanup_expired()
+            return list(self._sessions.get(session_id, []))
 
     def clear_session(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
-        self._last_accessed.pop(session_id, None)
+        with self._lock:
+            self._sessions.pop(session_id, None)
+            self._last_accessed.pop(session_id, None)
 
     def get_formatted_history(self, session_id: str) -> List[Dict[str, str]]:
         """Format history for Gemini API contents structure (role 'user' and 'model')."""

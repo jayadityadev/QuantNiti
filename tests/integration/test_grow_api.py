@@ -61,41 +61,6 @@ async def test_post_grow_recommend_success(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_get_grow_recommend_success(app_instance):
-    """GET /api/v1/grow/recommend with query parameters returns 200."""
-    async with AsyncClient(
-        transport=ASGITransport(app=app_instance),
-        base_url="http://test",
-    ) as client:
-        response = await client.get(
-            f"{settings.api_v1_prefix}/grow/recommend?capital=30000&horizon=3M&risk_persona=Conservative"
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["capital"] == 30000.0
-        assert data["horizon"] == "3M"
-        assert data["risk_persona"] == "Conservative"
-
-
-@pytest.mark.asyncio
-async def test_post_baskets_recommend_alias(app_instance):
-    """POST /api/v1/baskets/recommend alias route returns 200."""
-    async with AsyncClient(
-        transport=ASGITransport(app=app_instance),
-        base_url="http://test",
-    ) as client:
-        payload = {
-            "capital": 75000.0,
-            "horizon": "12M",
-            "risk_persona": "Aggressive",
-        }
-        response = await client.post(f"{settings.api_v1_prefix}/baskets/recommend", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["risk_persona"] == "Aggressive"
-
-
-@pytest.mark.asyncio
 async def test_grow_recommend_validation_errors(app_instance):
     """Invalid capital, horizon, or persona returns 422 Unprocessable Entity."""
     async with AsyncClient(

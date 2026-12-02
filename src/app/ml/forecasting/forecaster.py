@@ -1,12 +1,11 @@
 """Multi-Horizon Probabilistic Stock Growth Forecaster."""
 
-from datetime import datetime, timezone
 from typing import Dict, Optional, Tuple
 import numpy as np
 import pandas as pd
 from scipy.stats import t as student_t
 
-from app.core.models import HorizonForecastCone, MultiHorizonGrowthForecast
+from app.schemas.forecast import HorizonForecastCone, MultiHorizonGrowthForecast
 from app.ml.forecasting.factors import extract_stock_factors
 
 

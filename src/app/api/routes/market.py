@@ -1,10 +1,11 @@
 """Market Data REST API Routes."""
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from app.core.models import (
+from app.api.deps import MarketServiceDep
+from app.schemas.market import (
     MarketHistoryResponse,
     OHLCVBar,
     ReturnsMatrixResponse,
@@ -12,15 +13,9 @@ from app.core.models import (
     SyncResult,
     UniverseStock,
 )
-from app.data.service import MarketDataService
 from app.universe import is_valid_symbol, normalize_symbol, _SYMBOL_MAP
 
 router = APIRouter(prefix="/market", tags=["Market Data"])
-
-
-def get_market_service(request: Request) -> MarketDataService:
-    """Dependency provider for MarketDataService attached to application state."""
-    return request.app.state.market_service
 
 
 class SyncRequest(BaseModel):
@@ -31,10 +26,10 @@ class SyncRequest(BaseModel):
 
 @router.get("/universe", response_model=List[UniverseStock])
 def get_universe(
+    service: MarketServiceDep,
     include_benchmarks: bool = Query(True, description="Include ^NSEI and ^INDIAVIX"),
     include_expanded: bool = Query(True, description="Include expanded multi-asset universe (ETFs, Defense, Metals)"),
     sector: Optional[str] = Query(None, description="Filter universe by sector name"),
-    service: MarketDataService = Depends(get_market_service),
 ):
     """Retrieve universe constituents and benchmarks."""
     stocks = service.get_universe(include_benchmarks=include_benchmarks, include_expanded=include_expanded)
@@ -45,11 +40,11 @@ def get_universe(
 
 @router.get("/history", response_model=MarketHistoryResponse)
 def get_history(
+    service: MarketServiceDep,
     symbol: str = Query(..., description="Stock symbol (e.g. RELIANCE, TCS, ^NSEI)"),
     start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD)"),
     force_refresh: bool = Query(False, description="Bypass local cache and re-fetch"),
-    service: MarketDataService = Depends(get_market_service),
 ):
     """Retrieve historical daily OHLCV bars and returns for a symbol."""
     canonical = normalize_symbol(symbol)
@@ -101,26 +96,23 @@ def get_history(
 
 @router.get("/quote/{symbol}", response_model=StockQuote)
 def get_quote(
+    service: MarketServiceDep,
     symbol: str,
-    service: MarketDataService = Depends(get_market_service),
 ):
     """Retrieve real-time/latest quote and day statistics."""
     canonical = normalize_symbol(symbol)
     if not is_valid_symbol(canonical):
         raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found in NIFTY 50 universe")
 
-    try:
-        return service.get_latest_quote(canonical)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch quote for '{symbol}': {str(e)}")
+    return service.get_latest_quote(canonical)
 
 
 @router.get("/returns", response_model=ReturnsMatrixResponse)
 def get_returns_matrix(
+    service: MarketServiceDep,
     symbols: str = Query(..., description="Comma-separated list of symbols (e.g. RELIANCE,TCS,INFY)"),
     start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD)"),
-    service: MarketDataService = Depends(get_market_service),
 ):
     """Retrieve aligned daily returns matrix for multiple assets."""
     symbol_list = [s.strip() for s in symbols.split(",") if s.strip()]
@@ -159,8 +151,8 @@ def get_returns_matrix(
 
 @router.post("/sync", response_model=SyncResult)
 def sync_universe(
+    service: MarketServiceDep,
     payload: Optional[SyncRequest] = None,
-    service: MarketDataService = Depends(get_market_service),
 ):
     """Trigger ingestion and caching for universe stocks."""
     syms = payload.symbols if payload and payload.symbols else None

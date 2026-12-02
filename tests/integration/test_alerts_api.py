@@ -5,16 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
-from app.core.models import (
-    AlertSeverity,
-    MarketRegimeType,
-    PortfolioState,
-    PushSubscriptionKeys,
-    PushSubscriptionRequest,
-    RiskPersona,
-    SmartAlert,
-    SmartAlertType,
-)
+from app.schemas.alerts import AlertSeverity, SmartAlert, SmartAlertType
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService

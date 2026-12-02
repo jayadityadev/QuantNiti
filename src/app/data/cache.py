@@ -1,6 +1,5 @@
 """High-performance Parquet-based market data cache."""
 
-import os
 import time
 from pathlib import Path
 from typing import List, Optional, Union

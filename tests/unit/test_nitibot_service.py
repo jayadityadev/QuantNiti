@@ -1,15 +1,10 @@
 """Unit tests for NitiBotService and Gemini Integration."""
 
-import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 import pytest
 
-from app.core.models import (
-    ChatMessageRequest,
-    ChatMessageResponse,
-    ChatStatusResponse,
-)
-from app.ml.assistant.service import NitiBotService, GeminiClientAdapter
+from app.schemas.assistant import ChatMessageRequest, ChatMessageResponse
+from app.ml.assistant.service import NitiBotService
 
 
 class MockGeminiAdapter:
@@ -103,3 +98,42 @@ def test_nitibot_service_system_prompt_contains_sebi_disclaimer():
     assert mock_adapter.last_system_instruction is not None
     assert "SEBI-registered advisor" in mock_adapter.last_system_instruction
     assert "educational assistant" in mock_adapter.last_system_instruction
+
+
+def test_concurrent_turns_in_one_session_do_not_interleave():
+    """Chat runs in the threadpool: a second question in the same session waits for the first
+    turn to finish, so the model sees q1, a1, q2 rather than two consecutive user turns."""
+    import threading
+
+    from app.schemas.assistant import RAGContextPayload
+
+    in_generate, release, calls = threading.Event(), threading.Event(), []
+
+    class BlockingAdapter:
+        def generate(self, contents, system_instruction=None):
+            calls.append(contents)
+            if len(calls) == 1:
+                in_generate.set()
+                release.wait(2)
+            return f"answer {len(calls)}"
+
+    builder = MagicMock()
+    builder.build_context.return_value = RAGContextPayload(grounding_text="ctx", sources=[])
+    service = NitiBotService(api_key="test-key", client_adapter=BlockingAdapter(), context_builder=builder)
+
+    def ask(question):
+        service.chat(ChatMessageRequest(message=question, session_id="s1"))
+
+    first = threading.Thread(target=ask, args=("first question",))
+    first.start()
+    assert in_generate.wait(2)
+    second = threading.Thread(target=ask, args=("second question",))
+    second.start()
+    second.join(0.3)  # without per-session serialisation the second turn completes here
+    release.set()
+    first.join(2)
+    second.join(2)
+
+    assert len(calls) == 2
+    assert [turn["role"] for turn in calls[1]] == ["user", "model", "user"]
+    assert calls[1][1]["text"] == "answer 1"

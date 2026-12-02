@@ -5,7 +5,6 @@ to detect promotional astroturfing, disguised marketing, and coordinated manipul
 """
 
 import logging
-import os
 import re
 from typing import Optional, Tuple
 from app.core.config import settings
@@ -54,7 +53,7 @@ def audit_tier3_llm(text: str, user_name: str = "") -> Tuple[bool, Optional[str]
             return False, "Excessive capitalization detected indicating promotional spam."
 
     # 2. Optional LLM Audit with Gemini if API key configured
-    api_key = os.environ.get("GEMINI_API_KEY") or getattr(settings, "gemini_api_key", None)
+    api_key = settings.gemini_api_key
     if api_key and len(api_key) > 10:
         try:
             # Using Google GenAI SDK if available

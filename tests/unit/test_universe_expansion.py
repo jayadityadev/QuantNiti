@@ -13,14 +13,13 @@ import pandas as pd
 import pytest
 
 from app.core.config import settings
-from app.core.models import AssetClass
+from app.schemas.market import AssetClass
 from app.data.liquidity import (
     DEFAULT_MAX_BID_ASK_SPREAD_PCT,
     DEFAULT_MIN_ADTV_RUPEES,
     DEFAULT_MIN_FREE_FLOAT_MCAP_RUPEES,
     LiquidityFilterConfig,
     LiquidityFilterEngine,
-    LiquidityMetrics,
     LiquidityScreeningResult,
     filter_universe_by_liquidity,
 )
@@ -30,20 +29,14 @@ from app.universe import (
     DEFAULT_NIFTY50_BASELINE,
     DEFAULT_RBI_REPO_RATE,
     DEFAULT_VIX_BASELINE,
-    DEFENSE_CONSTITUENTS,
     FIXED_INCOME_CONSTITUENTS,
-    FULL_INVESTMENT_UNIVERSE,
-    INVESTMENT_UNIVERSE,
-    METALS_CONSTITUENTS,
     MIDCAP150_CONSTITUENTS,
-    NIFTY50_CONSTITUENTS,
     NIFTY_NEXT50_CONSTITUENTS,
     denormalize_symbol,
     get_asset_class_for_symbol,
     get_full_universe_metadata,
     get_full_universe_symbols,
     get_sector_for_symbol,
-    get_universe_metadata,
     get_universe_symbols,
     is_valid_symbol,
     normalize_symbol,

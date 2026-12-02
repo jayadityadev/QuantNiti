@@ -2,7 +2,7 @@
 
 import pytest
 import json
-from app.core.models import MarketTick
+from app.schemas.alerts import MarketTick
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService

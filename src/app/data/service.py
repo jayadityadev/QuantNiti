@@ -1,18 +1,16 @@
 """Market Data Service layer coordinating Providers, Cleaner, and Local Cache."""
 
-import os
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from app.core.config import settings
-from app.core.models import StockQuote, UniverseStock, SyncResult
+from app.schemas.market import StockQuote, UniverseStock, SyncResult
 from app.data.cache import ParquetMarketCache
-from app.data.cleaner import align_to_trading_calendar, calculate_returns, validate_ohlcv_dataframe
+from app.data.cleaner import align_to_trading_calendar, calculate_returns
 from app.data.provider import MarketDataProvider, MockDataProvider, YahooFinanceProvider
 from app.universe import (
-    get_sector_for_symbol,
     get_universe_metadata,
     get_universe_symbols,
     normalize_symbol,
@@ -31,7 +29,7 @@ class MarketDataService:
         allow_synthetic: Optional[bool] = None,
     ):
         if provider is None:
-            if "PYTEST_CURRENT_TEST" in os.environ or settings.environment == "test":
+            if settings.environment == "test":
                 provider = MockDataProvider()
             else:
                 provider = YahooFinanceProvider()
@@ -162,7 +160,7 @@ class MarketDataService:
         is_default_cache_dir = self.cache.cache_dir.resolve() == settings.cache_dir.resolve()
 
         if is_default_cache_dir and (
-            "PYTEST_CURRENT_TEST" in os.environ or is_synthetic or is_mock_provider
+            settings.environment == "test" or is_synthetic or is_mock_provider
         ):
             return False
 

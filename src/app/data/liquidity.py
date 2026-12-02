@@ -8,7 +8,7 @@ Enforces strict institutional liquidity criteria on investable assets:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 import numpy as np
 import pandas as pd
 

@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from typing import List, Optional, Union
+from typing import List, Union
 
 
 def sanitize_raw_provider_data(df: pd.DataFrame) -> pd.DataFrame:

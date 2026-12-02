@@ -2,11 +2,7 @@
 
 import pytest
 
-from app.core.models import (
-    BacktestResponse,
-    MarketRegimeType,
-    StrategyType,
-)
+from app.schemas.backtest import BacktestResponse, StrategyType
 from app.data.service import MarketDataService
 from app.ml.backtest.service import BacktestService
 from app.ml.regime.service import RegimeService

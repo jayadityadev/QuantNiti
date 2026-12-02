@@ -1,61 +1,84 @@
 """Configuration settings for QuantNiti."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 import os
-from pydantic import BaseModel, Field, model_validator
+from dotenv import dotenv_values
+from pydantic import BaseModel, model_validator
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# The fallback JWT secret this repo once shipped. It is public, so tokens signed with it can be
+# forged by anyone: refuse it as the configured secret in every environment.
+PUBLISHED_JWT_SECRET = "quantniti-super-secure-jwt-key-2026-dev"
 
-def load_env_file(path: Path) -> None:
-    """Load KEY=VALUE lines from a .env file into os.environ without overriding set variables.
 
-    Settings below read os.environ when this module is imported, so the file has to be
-    loaded first. Set QUANTNITI_DISABLE_DOTENV=1 to skip it (the test suite does).
+def load_env(path: Path = REPO_ROOT / ".env") -> Dict[str, str]:
+    """Return the process environment layered over the values in the .env file.
+
+    Real environment variables win over the file. Set QUANTNITI_DISABLE_DOTENV=1 to ignore
+    the file (the test suite does).
     """
-    if os.getenv("QUANTNITI_DISABLE_DOTENV") == "1" or not path.is_file():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if key and key not in os.environ:
-            os.environ[key] = value.strip().strip("'\"")
+    values: Dict[str, str] = {}
+    if os.getenv("QUANTNITI_DISABLE_DOTENV") != "1":
+        file_values = dotenv_values(path, interpolate=False)
+        values.update({key: value for key, value in file_values.items() if value is not None})
+    values.update(os.environ)
+    return values
 
 
-load_env_file(REPO_ROOT / ".env")
+_ENV_VARS = {
+    "environment": "ENVIRONMENT",
+    "database_url": "DATABASE_URL",
+    "sqlite_url": "SQLITE_URL",
+    "gemini_api_key": "GEMINI_API_KEY",
+    "jwt_secret_file": "JWT_SECRET_FILE",
+    "jwt_algorithm": "JWT_ALGORITHM",
+    "jwt_access_expire_minutes": "JWT_ACCESS_EXPIRE_MINUTES",
+    "jwt_refresh_expire_days": "JWT_REFRESH_EXPIRE_DAYS",
+}
 
 
 class Settings(BaseModel):
-    app_name: str = "QuantNiti Market Data & Portfolio Intelligence"
-    environment: str = os.getenv("ENVIRONMENT", "development")
+    """The one place configuration is read. Field values come from the environment
+    (see _ENV_VARS), then the repo .env file, then these defaults; keyword arguments win over all."""
+
+    environment: str = "development"
     api_v1_prefix: str = "/api"
     data_dir: Path = Path("./data")
     cache_dir: Path = Path("./data/cache")
     cache_ttl_seconds: int = 3600 * 12  # 12 hours cache TTL
-    default_history_period_years: int = 5
     # Indian Macroeconomic Baseline Grounding (NIFTY 50 ~25,800, VIX ~16.5-17.3, RBI Repo 5.50%)
     default_nifty50_baseline: float = 25800.0
     default_vix_baseline: float = 16.80
     rbi_repo_rate: float = 0.055  # 5.50% RBI Repo Rate
 
-    # Database Configuration (Neon PostgreSQL with SQLite fallback)
-    database_url: Optional[str] = os.getenv("DATABASE_URL", None)
-    sqlite_url: str = os.getenv("SQLITE_URL", "sqlite+aiosqlite:///./quantniti.db")
+    # Database Configuration (Neon PostgreSQL with SQLite fallback; empty DATABASE_URL means SQLite)
+    database_url: Optional[str] = None
+    sqlite_url: str = "sqlite+aiosqlite:///./quantniti.db"
+
+    gemini_api_key: Optional[str] = None
 
     # JWT Authentication Configuration
     # With no SECRET_KEY/JWT_SECRET set, a random secret is generated once into this file
     # (shared by every worker, kept across restarts). There is no public fallback secret.
-    jwt_secret: str = os.getenv("SECRET_KEY") or os.getenv("JWT_SECRET") or ""
-    jwt_secret_file: Path = Path(os.getenv("JWT_SECRET_FILE", "./data/.jwt_secret"))
-    jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
-    jwt_access_expire_minutes: int = int(os.getenv("JWT_ACCESS_EXPIRE_MINUTES", "60"))
-    jwt_refresh_expire_days: int = int(os.getenv("JWT_REFRESH_EXPIRE_DAYS", "7"))
+    jwt_secret: str = ""
+    jwt_secret_file: Path = Path("./data/.jwt_secret")
+    jwt_algorithm: str = "HS256"
+    jwt_access_expire_minutes: int = 60
+    jwt_refresh_expire_days: int = 7
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_environment(cls, values: Dict[str, object]) -> Dict[str, object]:
+        env = load_env()
+        values = dict(values)
+        for field, var in _ENV_VARS.items():
+            if field not in values and var in env:
+                values[field] = env[var]
+        if "jwt_secret" not in values:
+            values["jwt_secret"] = env.get("SECRET_KEY") or env.get("JWT_SECRET") or ""
+        return values
 
     @staticmethod
     def _load_or_create_jwt_secret(path: Path) -> str:
@@ -81,9 +104,12 @@ class Settings(BaseModel):
         return secret
 
     @model_validator(mode="after")
-    def validate_production_security(self) -> "Settings":
-        if self.environment == "production" and self.jwt_secret == "quantniti-super-secure-jwt-key-2026-dev":
-            raise RuntimeError("FATAL: Insecure default JWT secret detected in production environment. Set SECRET_KEY.")
+    def ensure_jwt_secret(self) -> "Settings":
+        if self.jwt_secret == PUBLISHED_JWT_SECRET:
+            raise RuntimeError(
+                "SECRET_KEY/JWT_SECRET is set to the default secret published in this repository. "
+                "Set a private value, or unset it to have one generated."
+            )
         if not self.jwt_secret:
             self.jwt_secret = self._load_or_create_jwt_secret(self.jwt_secret_file)
         return self

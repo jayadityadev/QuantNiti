@@ -12,19 +12,13 @@ Audits:
 6. Invariance & Zero Stochastic Drift under repeated evaluations.
 """
 
-import math
-from typing import Dict, List
 import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.models import (
-    BacktestTrade,
-    CompoundingRequest,
-    MarketRegimeType,
-    RegimeProbabilities,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType, RegimeProbabilities
+from app.schemas.basket import RiskPersona
+from app.schemas.compounding import CompoundingRequest
 from app.ml.backtest.engine import BacktestResultData
 from app.ml.backtest.metrics import calculate_backtest_metrics
 from app.ml.forecasting.forecaster import MultiHorizonForecaster
@@ -33,14 +27,12 @@ from app.ml.portfolio.compounding_engine import (
     calculate_monthly_sip,
     calculate_step_up_sip,
     compute_gbm_quantile_cones,
-    find_compounding_tipping_point,
     generate_compounding_projection,
 )
 from app.ml.portfolio.hrp import (
     HRPOptimizer,
     apply_weight_caps,
     compute_diversification_ratio,
-    compute_hrp_weights,
     compute_portfolio_cvar,
     compute_shrunk_covariance,
     get_cluster_variance,
@@ -553,7 +545,7 @@ def test_dirichlet_regularization_eliminates_probability_collapse():
 def test_backtest_lookahead_bias_strict_day_zero_cash():
     """Active backtest strategies must strictly have position=0 on day 0 (no lookahead return)."""
     from app.ml.backtest.engine import BacktestEngine
-    from app.core.models import StrategyType
+    from app.schemas.backtest import StrategyType
 
     dates = pd.bdate_range("2024-01-01", periods=30)
     prices = 100.0 + np.arange(30) * 1.5  # Constant uptrend
@@ -572,7 +564,8 @@ def test_backtest_lookahead_bias_strict_day_zero_cash():
 
 def test_data_provenance_flags_exposed():
     """Data models strictly expose is_synthetic and provenance flags."""
-    from app.core.models import StockQuote, MarketTick, MarketHistoryResponse, OHLCVBar
+    from app.schemas.market import StockQuote
+    from app.schemas.alerts import MarketTick
 
     # Mock provider quote
     quote = StockQuote(

@@ -6,9 +6,9 @@ import random
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from app.core.models import MarketTick
+from app.schemas.alerts import MarketTick
 from app.data.service import MarketDataService
-from app.universe import get_universe_symbols, normalize_symbol
+from app.universe import normalize_symbol
 
 
 # Default baseline prices calibrated from current live market levels (NIFTY ~25,800, VIX ~16.8)

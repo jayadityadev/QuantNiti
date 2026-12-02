@@ -1,12 +1,11 @@
 """Vectorized Quantitative Strategy Backtesting Engine."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
-import numpy as np
 import pandas as pd
 
 from app.core.friction import OrderFrictionItem, calculate_indian_statutory_friction
-from app.core.models import BacktestTrade, StrategyType
+from app.schemas.backtest import BacktestTrade, StrategyType
 
 
 @dataclass

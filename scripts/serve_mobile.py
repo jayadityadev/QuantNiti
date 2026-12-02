@@ -86,9 +86,7 @@ def main():
     print(banner)
     print_qr_code(mobile_url)
 
-    # Set environment variables for Vite integration
     env = os.environ.copy()
-    env["QUANTNITI_USE_VITE"] = "1"
     env["PYTHONPATH"] = str(repo_root / "src")
 
     # Load .env variables if present

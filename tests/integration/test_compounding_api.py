@@ -4,7 +4,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
-from app.core.config import settings
 from app.data.service import MarketDataService
 from app.ml.forecasting.service import ExploreService
 from app.ml.portfolio.service import GrowService
@@ -121,7 +120,7 @@ async def test_compounding_endpoint_with_portfolio_id(app_instance):
     ) as client:
         # 1. Create a portfolio first
         create_res = await client.post(
-            "/api/portfolio/create",
+            "/api/portfolios/activate",
             json={
                 "name": "Compounding Growth Portfolio",
                 "capital": 100000.0,

@@ -1,6 +1,5 @@
 """Unit tests for Review Verification Tier 1 Deterministic Rules and Anti-Spam Filters (Ticket #21)."""
 
-import pytest
 from app.ml.reviews.tier1_filters import filter_tier1_content
 
 

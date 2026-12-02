@@ -3,7 +3,8 @@
 from typing import Any, Dict
 import numpy as np
 
-from app.core.models import MarketRegimeType, RegimeSuitability
+from app.schemas.regime import MarketRegimeType
+from app.schemas.forecast import RegimeSuitability
 
 
 def _finite(val: Any, default: float) -> float:

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from app.data.service import MarketDataService
 from app.ml.regime.features import extract_regime_features
 from app.ml.regime.classifier import MarketRegimeClassifier
-from app.core.models import MarketRegimeType
+from app.schemas.regime import MarketRegimeType
 
 plt.rcParams.update({
     "font.family": "sans-serif",

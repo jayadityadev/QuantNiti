@@ -10,11 +10,9 @@ Aggregates:
 
 import re
 from typing import Any, Dict, List, Optional
-from app.core.models import (
-    BasketRecommendationResponse,
-    CurrentRegimeResponse,
-    RAGContextPayload,
-)
+from app.schemas.regime import CurrentRegimeResponse
+from app.schemas.basket import BasketRecommendationResponse
+from app.schemas.assistant import RAGContextPayload
 from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
 

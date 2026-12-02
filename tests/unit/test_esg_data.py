@@ -1,13 +1,11 @@
 """Unit tests for ESG Conscience Score dataset and universe integration."""
 
-import pytest
-from app.core.models import UniverseStock
+from app.schemas.market import UniverseStock
 from app.data.service import MarketDataService
 from app.universe import (
     NIFTY50_CONSTITUENTS,
     get_esg_badge,
     get_esg_score_for_symbol,
-    get_universe_metadata,
 )
 
 

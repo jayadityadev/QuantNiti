@@ -3,13 +3,13 @@
 import hashlib
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from app.data.cleaner import sanitize_raw_provider_data, validate_ohlcv_dataframe
-from app.universe import denormalize_symbol, get_sector_for_symbol, normalize_symbol, _SYMBOL_MAP
+from app.data.cleaner import validate_ohlcv_dataframe
+from app.universe import denormalize_symbol, normalize_symbol, _SYMBOL_MAP
 
 
 class MarketDataProvider(ABC):

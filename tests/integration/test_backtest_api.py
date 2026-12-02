@@ -5,7 +5,8 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
-from app.core.models import BacktestCompareResponse, ExploreStockSummary, ShootoutResponse
+from app.schemas.forecast import ExploreStockSummary
+from app.schemas.backtest import BacktestCompareResponse, ShootoutResponse
 from app.data.service import MarketDataService
 from app.ml.backtest.service import BacktestService
 from app.ml.regime.service import RegimeService
@@ -53,40 +54,6 @@ async def test_post_backtest_run_success(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_get_backtest_run_success(app_instance):
-    """GET /api/v1/backtest/run with query parameters returns 200."""
-    async with AsyncClient(
-        transport=ASGITransport(app=app_instance),
-        base_url="http://test",
-    ) as client:
-        response = await client.get(
-            f"{settings.api_v1_prefix}/backtest/run?symbol=RELIANCE&strategy=Moving Average Crossover&initial_capital=75000"
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["symbol"] == "RELIANCE"
-        assert data["strategy"] == "Moving Average Crossover"
-
-
-@pytest.mark.asyncio
-async def test_post_quant_lab_backtest_alias(app_instance):
-    """POST /api/v1/quant-lab/backtest alias route returns 200."""
-    async with AsyncClient(
-        transport=ASGITransport(app=app_instance),
-        base_url="http://test",
-    ) as client:
-        payload = {
-            "symbol": "INFY",
-            "strategy": "RSI Mean Reversion",
-            "initial_capital": 50000.0,
-        }
-        response = await client.post(f"{settings.api_v1_prefix}/quant-lab/backtest", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["symbol"] == "INFY"
-
-
-@pytest.mark.asyncio
 async def test_backtest_validation_errors(app_instance):
     """Invalid capital, invalid strategy or unknown symbol returns error codes."""
     async with AsyncClient(
@@ -117,7 +84,7 @@ async def test_backtest_validation_errors(app_instance):
 
 @pytest.mark.asyncio
 async def test_backtest_compare_contract(app_instance):
-    """GET and POST /api/backtest/compare validate against BacktestCompareResponse."""
+    """GET /api/backtest/compare validates against BacktestCompareResponse."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
@@ -126,25 +93,16 @@ async def test_backtest_compare_contract(app_instance):
             f"{settings.api_v1_prefix}/backtest/compare?symbol=RELIANCE&initial_capital=100000"
         )
         assert get_resp.status_code == 200
-        parsed_get = BacktestCompareResponse.model_validate(get_resp.json())
-        assert parsed_get.symbol == "RELIANCE"
-        assert parsed_get.initial_capital == 100000.0
-        assert len(parsed_get.strategies) == 5
+        parsed = BacktestCompareResponse.model_validate(get_resp.json())
+        assert parsed.symbol == "RELIANCE"
+        assert parsed.initial_capital == 100000.0
+        assert len(parsed.strategies) == 5
 
-        post_resp = await client.post(
-            f"{settings.api_v1_prefix}/backtest/compare",
-            json={"symbol": "TCS", "initial_capital": 150000.0},
-        )
-        assert post_resp.status_code == 200
-        parsed_post = BacktestCompareResponse.model_validate(post_resp.json())
-        assert parsed_post.symbol == "TCS"
-        assert parsed_post.initial_capital == 150000.0
-        assert len(parsed_post.strategies) == 5
 
 
 @pytest.mark.asyncio
 async def test_backtest_shootout_contract(app_instance):
-    """GET and POST /api/backtest/shootout validate against ShootoutResponse."""
+    """GET /api/backtest/shootout validates against ShootoutResponse."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
@@ -153,21 +111,12 @@ async def test_backtest_shootout_contract(app_instance):
             f"{settings.api_v1_prefix}/backtest/shootout?symbol=RELIANCE&initial_capital=100000"
         )
         assert get_resp.status_code == 200
-        parsed_get = ShootoutResponse.model_validate(get_resp.json())
-        assert parsed_get.symbol == "RELIANCE"
-        assert parsed_get.initial_capital == 100000.0
-        assert 2 <= len(parsed_get.strategies) <= 4
-        assert parsed_get.strategies[0].best_in_class is not None
+        parsed = ShootoutResponse.model_validate(get_resp.json())
+        assert parsed.symbol == "RELIANCE"
+        assert parsed.initial_capital == 100000.0
+        assert 2 <= len(parsed.strategies) <= 4
+        assert parsed.strategies[0].best_in_class is not None
 
-        post_resp = await client.post(
-            f"{settings.api_v1_prefix}/backtest/shootout",
-            json={"symbol": "INFY", "initial_capital": 120000.0},
-        )
-        assert post_resp.status_code == 200
-        parsed_post = ShootoutResponse.model_validate(post_resp.json())
-        assert parsed_post.symbol == "INFY"
-        assert parsed_post.initial_capital == 120000.0
-        assert 2 <= len(parsed_post.strategies) <= 4
 
 
 @pytest.mark.asyncio

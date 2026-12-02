@@ -11,13 +11,9 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
-from app.core.models import (
-    AssetClass,
-    CurrentRegimeResponse,
-    MarketRegimeType,
-    RegimeProbabilities,
-    RiskPersona,
-)
+from app.schemas.market import AssetClass
+from app.schemas.regime import CurrentRegimeResponse, MarketRegimeType, RegimeProbabilities
+from app.schemas.basket import RiskPersona
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService

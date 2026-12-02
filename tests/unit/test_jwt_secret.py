@@ -42,3 +42,15 @@ def test_empty_secret_file_fails_loudly(tmp_path):
     secret_file.write_text("")
     with pytest.raises(RuntimeError, match="empty"):
         Settings(jwt_secret="", jwt_secret_file=secret_file)
+
+
+@pytest.mark.parametrize("environment", ["development", "production", "test"])
+def test_published_default_secret_is_refused_in_every_environment(tmp_path, environment):
+    with pytest.raises(RuntimeError, match="published"):
+        Settings(environment=environment, jwt_secret=PUBLIC_DEFAULT, jwt_secret_file=tmp_path / "s")
+
+
+def test_published_default_secret_from_environment_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", PUBLIC_DEFAULT)
+    with pytest.raises(RuntimeError, match="published"):
+        Settings(jwt_secret_file=tmp_path / "s")

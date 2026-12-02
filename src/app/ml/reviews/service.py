@@ -5,10 +5,10 @@ and persistent relational storage.
 """
 
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Optional
 import uuid
 
-from app.core.models import (
+from app.schemas.reviews import (
     ReviewItem,
     ReviewsListResponse,
     ReviewSubmissionRequest,

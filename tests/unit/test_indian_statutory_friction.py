@@ -1,6 +1,5 @@
 """Unit tests for Indian Statutory Friction Engine (src/app/core/friction.py)."""
 
-import pytest
 from app.core.friction import (
     calculate_indian_statutory_friction,
     get_slippage_bps_for_tier,

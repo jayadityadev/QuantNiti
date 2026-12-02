@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.models import MarketRegimeType, RegimeProbabilities
-from app.ml.regime.markov import MarkovRegimeModel, REGIME_ORDER
+from app.schemas.regime import MarketRegimeType, RegimeProbabilities
+from app.ml.regime.markov import MarkovRegimeModel
 
 
 def test_markov_regime_model_default_fit():

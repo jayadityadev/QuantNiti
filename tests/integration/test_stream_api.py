@@ -1,6 +1,5 @@
 """Integration tests for Server-Sent Events (SSE) /api/v1/stream/ticks endpoint (Ticket #20)."""
 
-import asyncio
 import json
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -76,3 +75,31 @@ async def test_stream_ticks_alias_route(app_instance):
         assert response.status_code == 200
         assert "text/event-stream" in response.headers.get("content-type", "")
         assert "event: tick\n" in response.text
+
+
+class _CountingProvider(MockDataProvider):
+    def __init__(self):
+        super().__init__()
+        self.quote_calls = 0
+
+    def fetch_quote(self, symbol):
+        self.quote_calls += 1
+        return super().fetch_quote(symbol)
+
+
+@pytest.mark.asyncio
+async def test_tick_generator_is_built_on_first_stream_request_not_at_startup(tmp_path):
+    """Seeding the generator fetches a quote per baseline symbol; app startup must not do that."""
+    provider = _CountingProvider()
+    service = MarketDataService(provider=provider, cache=ParquetMarketCache(cache_dir=tmp_path / "cache"))
+    app = create_app(service=service)
+    assert provider.quote_calls == 0
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        for _ in range(2):
+            response = await client.get("/api/stream/ticks?interval=0.01&max_ticks=1")
+            assert response.status_code == 200
+    generator = app.state.tick_generator
+    assert isinstance(generator, MarketTickGenerator)
+    assert generator.market_service is service

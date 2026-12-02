@@ -1,4 +1,3 @@
-import pytest
 from app.universe import (
     NIFTY50_CONSTITUENTS,
     BENCHMARK_SYMBOLS,

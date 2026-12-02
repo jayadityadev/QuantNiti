@@ -1,0 +1,4722 @@
+{
+ "operations": {
+  "GET /alerts": {
+   "parameters": [
+    {
+     "description": "Filter by Smart Alert type",
+     "in": "query",
+     "name": "type",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SmartAlertType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Filter by Smart Alert type",
+      "title": "Type"
+     }
+    },
+    {
+     "description": "Filter to only unread notifications",
+     "in": "query",
+     "name": "unread_only",
+     "required": false,
+     "schema": {
+      "default": false,
+      "description": "Filter to only unread notifications",
+      "title": "Unread Only",
+      "type": "boolean"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SmartAlertsResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /auth/me": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "GET /backtest/compare": {
+   "parameters": [
+    {
+     "description": "Symbol to compare",
+     "in": "query",
+     "name": "symbol",
+     "required": false,
+     "schema": {
+      "default": "RELIANCE",
+      "description": "Symbol to compare",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    {
+     "description": "Capital",
+     "in": "query",
+     "name": "initial_capital",
+     "required": false,
+     "schema": {
+      "default": 100000.0,
+      "description": "Capital",
+      "maximum": 100000000.0,
+      "minimum": 1000.0,
+      "title": "Initial Capital",
+      "type": "number"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BacktestCompareResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /backtest/shootout": {
+   "parameters": [
+    {
+     "description": "Asset symbol",
+     "in": "query",
+     "name": "symbol",
+     "required": false,
+     "schema": {
+      "default": "RELIANCE",
+      "description": "Asset symbol",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    {
+     "description": "Capital in INR",
+     "in": "query",
+     "name": "initial_capital",
+     "required": false,
+     "schema": {
+      "default": 100000.0,
+      "description": "Capital in INR",
+      "maximum": 100000000.0,
+      "minimum": 1000.0,
+      "title": "Initial Capital",
+      "type": "number"
+     }
+    },
+    {
+     "description": "Start date (YYYY-MM-DD)",
+     "in": "query",
+     "name": "start_date",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Start date (YYYY-MM-DD)",
+      "title": "Start Date"
+     }
+    },
+    {
+     "description": "End date (YYYY-MM-DD)",
+     "in": "query",
+     "name": "end_date",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "End date (YYYY-MM-DD)",
+      "title": "End Date"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShootoutResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /chat/status": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatStatusResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "GET /explore/profile/{symbol}": {
+   "parameters": [
+    {
+     "description": "Stock symbol",
+     "in": "path",
+     "name": "symbol",
+     "required": true,
+     "schema": {
+      "description": "Stock symbol",
+      "maxLength": 30,
+      "title": "Symbol",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StockIntelligenceProfile"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /explore/stocks": {
+   "parameters": [
+    {
+     "description": "Filter stocks by sector name",
+     "in": "query",
+     "name": "sector",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Filter stocks by sector name",
+      "title": "Sector"
+     }
+    },
+    {
+     "description": "Search stocks by symbol or company name",
+     "in": "query",
+     "name": "search",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Search stocks by symbol or company name",
+      "title": "Search"
+     }
+    },
+    {
+     "description": "Filter stocks by asset class (EQUITY, COMMODITY_ETF, SECTORAL)",
+     "in": "query",
+     "name": "asset_class",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "maxLength": 30,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Filter stocks by asset class (EQUITY, COMMODITY_ETF, SECTORAL)",
+      "title": "Asset Class"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/ExploreStockSummary"
+        },
+        "title": "Response List Explore Stocks Api V1 Explore Stocks Get",
+        "type": "array"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /literacy/all": {
+   "parameters": [
+    {
+     "description": "Optional category filter (basics, regimes, risk, quant)",
+     "in": "query",
+     "name": "category",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional category filter (basics, regimes, risk, quant)",
+      "title": "Category"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LiteracyListResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /market/quote/{symbol}": {
+   "parameters": [
+    {
+     "in": "path",
+     "name": "symbol",
+     "required": true,
+     "schema": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StockQuote"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /notifications/vapid-public-key": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {}
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "GET /portfolios": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/PortfolioState"
+        },
+        "title": "Response List Portfolios Endpoint Api V1 Portfolios Get",
+        "type": "array"
+       }
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "GET /regime/current": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CurrentRegimeResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "GET /reviews/{target_type}/{target_id}": {
+   "parameters": [
+    {
+     "description": "Target type: basket, portfolio, strategy, or platform",
+     "in": "path",
+     "name": "target_type",
+     "required": true,
+     "schema": {
+      "description": "Target type: basket, portfolio, strategy, or platform",
+      "title": "Target Type",
+      "type": "string"
+     }
+    },
+    {
+     "description": "Target identifier (e.g. balanced_6m, port-123)",
+     "in": "path",
+     "name": "target_id",
+     "required": true,
+     "schema": {
+      "description": "Target identifier (e.g. balanced_6m, port-123)",
+      "title": "Target Id",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewsListResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "GET /stream/ticks": {
+   "parameters": [
+    {
+     "description": "Comma-separated list of symbols (e.g. RELIANCE,TCS,^NSEI)",
+     "in": "query",
+     "name": "symbols",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Comma-separated list of symbols (e.g. RELIANCE,TCS,^NSEI)",
+      "title": "Symbols"
+     }
+    },
+    {
+     "description": "Tick broadcast interval in seconds",
+     "in": "query",
+     "name": "interval",
+     "required": false,
+     "schema": {
+      "default": 3.0,
+      "description": "Tick broadcast interval in seconds",
+      "maximum": 60.0,
+      "minimum": 0.01,
+      "title": "Interval",
+      "type": "number"
+     }
+    },
+    {
+     "description": "Limit ticks to stream before closing",
+     "in": "query",
+     "name": "max_ticks",
+     "required": false,
+     "schema": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Limit ticks to stream before closing",
+      "title": "Max Ticks"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {}
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /auth/login": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/LoginRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /auth/refresh": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/RefreshRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenRefreshResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /auth/register": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/RegisterRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "201": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /backtest/run": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/BacktestRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BacktestResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /chat": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/ChatMessageRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatMessageResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /grow/recommend": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/BasketRecommendationRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BasketRecommendationResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /notifications/subscribe": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/PushSubscriptionRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {}
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /portfolio/compounding": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/CompoundingRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompoundingResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /portfolios/activate": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/CreatePortfolioRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PortfolioState"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /reviews/submit": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/ReviewSubmissionRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewSubmissionResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  }
+ },
+ "schemas": {
+  "AlertSeverity": {
+   "enum": [
+    "INFO",
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+   ],
+   "title": "AlertSeverity",
+   "type": "string"
+  },
+  "AuthResponse": {
+   "properties": {
+    "access_token": {
+     "title": "Access Token",
+     "type": "string"
+    },
+    "refresh_token": {
+     "title": "Refresh Token",
+     "type": "string"
+    },
+    "token_type": {
+     "default": "bearer",
+     "title": "Token Type",
+     "type": "string"
+    },
+    "user": {
+     "$ref": "#/components/schemas/UserResponse"
+    },
+    "workspace": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Workspace"
+    }
+   },
+   "required": [
+    "access_token",
+    "refresh_token",
+    "user"
+   ],
+   "title": "AuthResponse",
+   "type": "object"
+  },
+  "BacktestCompareResponse": {
+   "properties": {
+    "active_regime": {
+     "title": "Active Regime",
+     "type": "string"
+    },
+    "initial_capital": {
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "recommendation_reason": {
+     "title": "Recommendation Reason",
+     "type": "string"
+    },
+    "recommended_strategy": {
+     "title": "Recommended Strategy",
+     "type": "string"
+    },
+    "recommended_strategy_key": {
+     "title": "Recommended Strategy Key",
+     "type": "string"
+    },
+    "strategies": {
+     "items": {
+      "$ref": "#/components/schemas/StrategyComparisonRow"
+     },
+     "title": "Strategies",
+     "type": "array"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "initial_capital",
+    "active_regime",
+    "recommended_strategy",
+    "recommended_strategy_key",
+    "recommendation_reason",
+    "strategies"
+   ],
+   "title": "BacktestCompareResponse",
+   "type": "object"
+  },
+  "BacktestDataPoint": {
+   "properties": {
+    "benchmark_equity": {
+     "title": "Benchmark Equity",
+     "type": "number"
+    },
+    "close_price": {
+     "title": "Close Price",
+     "type": "number"
+    },
+    "date": {
+     "title": "Date",
+     "type": "string"
+    },
+    "drawdown_pct": {
+     "title": "Drawdown Pct",
+     "type": "number"
+    },
+    "regime": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/MarketRegimeType"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "signal": {
+     "title": "Signal",
+     "type": "number"
+    },
+    "strategy_equity": {
+     "title": "Strategy Equity",
+     "type": "number"
+    }
+   },
+   "required": [
+    "date",
+    "close_price",
+    "signal",
+    "strategy_equity",
+    "benchmark_equity",
+    "drawdown_pct"
+   ],
+   "title": "BacktestDataPoint",
+   "type": "object"
+  },
+  "BacktestMetrics": {
+   "properties": {
+    "alpha": {
+     "title": "Alpha",
+     "type": "number"
+    },
+    "annualized_volatility": {
+     "title": "Annualized Volatility",
+     "type": "number"
+    },
+    "avg_trade_return_pct": {
+     "title": "Avg Trade Return Pct",
+     "type": "number"
+    },
+    "benchmark_cagr": {
+     "title": "Benchmark Cagr",
+     "type": "number"
+    },
+    "benchmark_max_drawdown_pct": {
+     "title": "Benchmark Max Drawdown Pct",
+     "type": "number"
+    },
+    "benchmark_total_return_pct": {
+     "title": "Benchmark Total Return Pct",
+     "type": "number"
+    },
+    "beta": {
+     "title": "Beta",
+     "type": "number"
+    },
+    "cagr": {
+     "title": "Cagr",
+     "type": "number"
+    },
+    "calmar_ratio": {
+     "title": "Calmar Ratio",
+     "type": "number"
+    },
+    "final_equity": {
+     "title": "Final Equity",
+     "type": "number"
+    },
+    "initial_capital": {
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "losing_trades": {
+     "title": "Losing Trades",
+     "type": "integer"
+    },
+    "max_drawdown_pct": {
+     "title": "Max Drawdown Pct",
+     "type": "number"
+    },
+    "profit_factor": {
+     "title": "Profit Factor",
+     "type": "number"
+    },
+    "sharpe_ratio": {
+     "title": "Sharpe Ratio",
+     "type": "number"
+    },
+    "sortino_ratio": {
+     "title": "Sortino Ratio",
+     "type": "number"
+    },
+    "total_return_pct": {
+     "title": "Total Return Pct",
+     "type": "number"
+    },
+    "total_trades": {
+     "title": "Total Trades",
+     "type": "integer"
+    },
+    "win_rate_pct": {
+     "title": "Win Rate Pct",
+     "type": "number"
+    },
+    "winning_trades": {
+     "title": "Winning Trades",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "initial_capital",
+    "final_equity",
+    "total_return_pct",
+    "cagr",
+    "annualized_volatility",
+    "sharpe_ratio",
+    "sortino_ratio",
+    "max_drawdown_pct",
+    "calmar_ratio",
+    "win_rate_pct",
+    "profit_factor",
+    "total_trades",
+    "winning_trades",
+    "losing_trades",
+    "avg_trade_return_pct",
+    "benchmark_total_return_pct",
+    "benchmark_cagr",
+    "benchmark_max_drawdown_pct",
+    "alpha",
+    "beta"
+   ],
+   "title": "BacktestMetrics",
+   "type": "object"
+  },
+  "BacktestRequest": {
+   "properties": {
+    "cost_bps": {
+     "default": 15.0,
+     "description": "Transaction fee in basis points",
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Cost Bps",
+     "type": "number"
+    },
+    "end_date": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "End Date"
+    },
+    "initial_capital": {
+     "default": 100000.0,
+     "maximum": 100000000.0,
+     "minimum": 1000.0,
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "parameters": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Parameters"
+    },
+    "slippage_bps": {
+     "default": 5.0,
+     "description": "Slippage in basis points",
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Slippage Bps",
+     "type": "number"
+    },
+    "start_date": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Start Date"
+    },
+    "strategy": {
+     "$ref": "#/components/schemas/StrategyType",
+     "default": "Buy & Hold"
+    },
+    "symbol": {
+     "default": "^NSEI",
+     "description": "NSE Symbol or Index",
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "title": "BacktestRequest",
+   "type": "object"
+  },
+  "BacktestResponse": {
+   "properties": {
+    "backtest_id": {
+     "title": "Backtest Id",
+     "type": "string"
+    },
+    "end_date": {
+     "title": "End Date",
+     "type": "string"
+    },
+    "equity_curve": {
+     "items": {
+      "$ref": "#/components/schemas/BacktestDataPoint"
+     },
+     "title": "Equity Curve",
+     "type": "array"
+    },
+    "initial_capital": {
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "metrics": {
+     "$ref": "#/components/schemas/BacktestMetrics"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "parameters_used": {
+     "additionalProperties": true,
+     "title": "Parameters Used",
+     "type": "object"
+    },
+    "regime_breakdown": {
+     "items": {
+      "$ref": "#/components/schemas/RegimePerformanceBreakdown"
+     },
+     "title": "Regime Breakdown",
+     "type": "array"
+    },
+    "start_date": {
+     "title": "Start Date",
+     "type": "string"
+    },
+    "strategy": {
+     "$ref": "#/components/schemas/StrategyType"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "trades": {
+     "items": {
+      "$ref": "#/components/schemas/BacktestTrade"
+     },
+     "title": "Trades",
+     "type": "array"
+    }
+   },
+   "required": [
+    "backtest_id",
+    "symbol",
+    "name",
+    "strategy",
+    "start_date",
+    "end_date",
+    "initial_capital",
+    "metrics",
+    "equity_curve",
+    "trades",
+    "regime_breakdown",
+    "parameters_used"
+   ],
+   "title": "BacktestResponse",
+   "type": "object"
+  },
+  "BacktestTrade": {
+   "properties": {
+    "bars_held": {
+     "title": "Bars Held",
+     "type": "integer"
+    },
+    "entry_date": {
+     "title": "Entry Date",
+     "type": "string"
+    },
+    "entry_price": {
+     "title": "Entry Price",
+     "type": "number"
+    },
+    "exit_date": {
+     "title": "Exit Date",
+     "type": "string"
+    },
+    "exit_price": {
+     "title": "Exit Price",
+     "type": "number"
+    },
+    "pnl": {
+     "title": "Pnl",
+     "type": "number"
+    },
+    "return_pct": {
+     "title": "Return Pct",
+     "type": "number"
+    },
+    "shares": {
+     "title": "Shares",
+     "type": "number"
+    },
+    "trade_type": {
+     "default": "LONG",
+     "title": "Trade Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "entry_date",
+    "exit_date",
+    "entry_price",
+    "exit_price",
+    "shares",
+    "return_pct",
+    "pnl",
+    "bars_held"
+   ],
+   "title": "BacktestTrade",
+   "type": "object"
+  },
+  "BasketAllocationItem": {
+   "properties": {
+    "actual_weight": {
+     "default": 0.0,
+     "title": "Actual Weight",
+     "type": "number"
+    },
+    "allocated_amount": {
+     "default": 0.0,
+     "title": "Allocated Amount",
+     "type": "number"
+    },
+    "asset_class": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "EQUITY",
+     "title": "Asset Class"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "esg_composite": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Esg Composite"
+    },
+    "growth_base_pct": {
+     "title": "Growth Base Pct",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "regime_suitability_score": {
+     "title": "Regime Suitability Score",
+     "type": "number"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "shares": {
+     "default": 0,
+     "title": "Shares",
+     "type": "integer"
+    },
+    "shares_approx": {
+     "default": 0,
+     "title": "Shares Approx",
+     "type": "integer"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "target_amount": {
+     "title": "Target Amount",
+     "type": "number"
+    },
+    "weight": {
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "title": "Weight",
+     "type": "number"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "weight",
+    "target_amount",
+    "current_price",
+    "growth_base_pct",
+    "regime_suitability_score"
+   ],
+   "title": "BasketAllocationItem",
+   "type": "object"
+  },
+  "BasketGrowthProjections": {
+   "properties": {
+    "base": {
+     "$ref": "#/components/schemas/RupeeGrowthTier"
+    },
+    "capital": {
+     "title": "Capital",
+     "type": "number"
+    },
+    "horizon": {
+     "title": "Horizon",
+     "type": "string"
+    },
+    "max_stress_drawdown_pct": {
+     "title": "Max Stress Drawdown Pct",
+     "type": "number"
+    },
+    "max_stress_drawdown_rupees": {
+     "title": "Max Stress Drawdown Rupees",
+     "type": "number"
+    },
+    "optimistic": {
+     "$ref": "#/components/schemas/RupeeGrowthTier"
+    },
+    "pessimistic": {
+     "$ref": "#/components/schemas/RupeeGrowthTier"
+    }
+   },
+   "required": [
+    "capital",
+    "horizon",
+    "optimistic",
+    "base",
+    "pessimistic",
+    "max_stress_drawdown_pct",
+    "max_stress_drawdown_rupees"
+   ],
+   "title": "BasketGrowthProjections",
+   "type": "object"
+  },
+  "BasketRecommendationRequest": {
+   "properties": {
+    "capital": {
+     "default": 50000.0,
+     "maximum": 10000000.0,
+     "minimum": 1000.0,
+     "title": "Capital",
+     "type": "number"
+    },
+    "horizon": {
+     "default": "6M",
+     "description": "Investment timeframe, e.g. 1M, 3M, 6M, 12M",
+     "title": "Horizon",
+     "type": "string"
+    },
+    "risk_persona": {
+     "$ref": "#/components/schemas/RiskPersona",
+     "default": "Balanced"
+    }
+   },
+   "title": "BasketRecommendationRequest",
+   "type": "object"
+  },
+  "BasketRecommendationResponse": {
+   "properties": {
+    "active_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "allocations": {
+     "items": {
+      "$ref": "#/components/schemas/BasketAllocationItem"
+     },
+     "title": "Allocations",
+     "type": "array"
+    },
+    "basket_id": {
+     "title": "Basket Id",
+     "type": "string"
+    },
+    "benchmark_comparisons": {
+     "items": {
+      "$ref": "#/components/schemas/BenchmarkComparisonItem"
+     },
+     "title": "Benchmark Comparisons",
+     "type": "array"
+    },
+    "capital": {
+     "title": "Capital",
+     "type": "number"
+    },
+    "cash_buffer_pct": {
+     "default": 0.0,
+     "title": "Cash Buffer Pct",
+     "type": "number"
+    },
+    "cluster_dendrogram": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Cluster Dendrogram"
+    },
+    "created_at": {
+     "title": "Created At",
+     "type": "string"
+    },
+    "cvar_95_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Cvar 95 Pct"
+    },
+    "diversification_ratio": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Diversification Ratio"
+    },
+    "growth_projections": {
+     "$ref": "#/components/schemas/BasketGrowthProjections"
+    },
+    "horizon": {
+     "title": "Horizon",
+     "type": "string"
+    },
+    "portfolio_esg_badge": {
+     "default": "\ud83d\udfe1 Moderate ESG",
+     "title": "Portfolio Esg Badge",
+     "type": "string"
+    },
+    "portfolio_esg_breakdown": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Portfolio Esg Breakdown",
+     "type": "object"
+    },
+    "portfolio_esg_score": {
+     "default": 0.0,
+     "title": "Portfolio Esg Score",
+     "type": "number"
+    },
+    "risk_persona": {
+     "$ref": "#/components/schemas/RiskPersona"
+    },
+    "total_invested": {
+     "default": 0.0,
+     "title": "Total Invested",
+     "type": "number"
+    },
+    "trust_card": {
+     "$ref": "#/components/schemas/TrustCardPillars"
+    },
+    "unallocated_cash": {
+     "default": 0.0,
+     "title": "Unallocated Cash",
+     "type": "number"
+    }
+   },
+   "required": [
+    "basket_id",
+    "capital",
+    "horizon",
+    "risk_persona",
+    "active_regime",
+    "created_at",
+    "allocations",
+    "growth_projections",
+    "trust_card",
+    "benchmark_comparisons"
+   ],
+   "title": "BasketRecommendationResponse",
+   "type": "object"
+  },
+  "BenchmarkComparison": {
+   "properties": {
+    "alpha": {
+     "title": "Alpha",
+     "type": "number"
+    },
+    "benchmark_3y_return": {
+     "title": "Benchmark 3Y Return",
+     "type": "number"
+    },
+    "beta": {
+     "title": "Beta",
+     "type": "number"
+    },
+    "correlation": {
+     "title": "Correlation",
+     "type": "number"
+    },
+    "stock_3y_return": {
+     "title": "Stock 3Y Return",
+     "type": "number"
+    }
+   },
+   "required": [
+    "stock_3y_return",
+    "benchmark_3y_return",
+    "alpha",
+    "beta",
+    "correlation"
+   ],
+   "title": "BenchmarkComparison",
+   "type": "object"
+  },
+  "BenchmarkComparisonItem": {
+   "properties": {
+    "drawdown_risk_label": {
+     "title": "Drawdown Risk Label",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "projected_gain_rupees": {
+     "title": "Projected Gain Rupees",
+     "type": "number"
+    },
+    "projected_return_pct": {
+     "title": "Projected Return Pct",
+     "type": "number"
+    },
+    "projected_value": {
+     "title": "Projected Value",
+     "type": "number"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "projected_return_pct",
+    "projected_value",
+    "projected_gain_rupees",
+    "drawdown_risk_label",
+    "summary"
+   ],
+   "title": "BenchmarkComparisonItem",
+   "type": "object"
+  },
+  "BenchmarkComparisonLive": {
+   "properties": {
+    "alpha_vs_fd": {
+     "title": "Alpha Vs Fd",
+     "type": "number"
+    },
+    "alpha_vs_nifty": {
+     "title": "Alpha Vs Nifty",
+     "type": "number"
+    },
+    "bank_fd_return_pct": {
+     "title": "Bank Fd Return Pct",
+     "type": "number"
+    },
+    "nifty_return_pct": {
+     "title": "Nifty Return Pct",
+     "type": "number"
+    },
+    "portfolio_return_pct": {
+     "title": "Portfolio Return Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "portfolio_return_pct",
+    "nifty_return_pct",
+    "bank_fd_return_pct",
+    "alpha_vs_nifty",
+    "alpha_vs_fd"
+   ],
+   "title": "BenchmarkComparisonLive",
+   "type": "object"
+  },
+  "ChatMessageRequest": {
+   "properties": {
+    "context": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Optional active client-side session context",
+     "title": "Context"
+    },
+    "message": {
+     "description": "Natural language user query",
+     "minLength": 1,
+     "title": "Message",
+     "type": "string"
+    },
+    "session_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Client session identifier for conversation memory",
+     "title": "Session Id"
+    }
+   },
+   "required": [
+    "message"
+   ],
+   "title": "ChatMessageRequest",
+   "type": "object"
+  },
+  "ChatMessageResponse": {
+   "properties": {
+    "reply": {
+     "title": "Reply",
+     "type": "string"
+    },
+    "session_id": {
+     "title": "Session Id",
+     "type": "string"
+    },
+    "sources": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Sources",
+     "type": "array"
+    }
+   },
+   "required": [
+    "reply",
+    "session_id"
+   ],
+   "title": "ChatMessageResponse",
+   "type": "object"
+  },
+  "ChatStatusResponse": {
+   "properties": {
+    "available": {
+     "title": "Available",
+     "type": "boolean"
+    },
+    "message": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Message"
+    },
+    "model": {
+     "default": "gemini-2.5-flash",
+     "title": "Model",
+     "type": "string"
+    }
+   },
+   "required": [
+    "available"
+   ],
+   "title": "ChatStatusResponse",
+   "type": "object"
+  },
+  "CompoundingMonthlyPoint": {
+   "properties": {
+    "gain_sip": {
+     "title": "Gain Sip",
+     "type": "number"
+    },
+    "gain_step_up": {
+     "title": "Gain Step Up",
+     "type": "number"
+    },
+    "invested_sip": {
+     "title": "Invested Sip",
+     "type": "number"
+    },
+    "invested_step_up": {
+     "title": "Invested Step Up",
+     "type": "number"
+    },
+    "month": {
+     "title": "Month",
+     "type": "integer"
+    },
+    "tipping_point_active": {
+     "default": false,
+     "title": "Tipping Point Active",
+     "type": "boolean"
+    },
+    "value_sip": {
+     "title": "Value Sip",
+     "type": "number"
+    },
+    "value_step_up": {
+     "title": "Value Step Up",
+     "type": "number"
+    },
+    "year": {
+     "title": "Year",
+     "type": "number"
+    }
+   },
+   "required": [
+    "month",
+    "year",
+    "invested_sip",
+    "value_sip",
+    "invested_step_up",
+    "value_step_up",
+    "gain_sip",
+    "gain_step_up"
+   ],
+   "title": "CompoundingMonthlyPoint",
+   "type": "object"
+  },
+  "CompoundingRequest": {
+   "properties": {
+    "annual_volatility_pct": {
+     "default": 15.0,
+     "description": "Annualized portfolio return volatility in %",
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Annual Volatility Pct",
+     "type": "number"
+    },
+    "expected_return_pct": {
+     "default": 12.0,
+     "description": "Annual expected return / CAGR in %",
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Expected Return Pct",
+     "type": "number"
+    },
+    "initial_lump_sum": {
+     "default": 0.0,
+     "description": "Initial one-time lump sum capital in \u20b9",
+     "minimum": 0.0,
+     "title": "Initial Lump Sum",
+     "type": "number"
+    },
+    "monthly_sip": {
+     "default": 5000.0,
+     "description": "Monthly SIP installment in \u20b9",
+     "minimum": 0.0,
+     "title": "Monthly Sip",
+     "type": "number"
+    },
+    "portfolio_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Optional active virtual portfolio ID",
+     "title": "Portfolio Id"
+    },
+    "step_up_pct": {
+     "default": 10.0,
+     "description": "Annual step-up increment percentage in % (e.g. 10%)",
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Step Up Pct",
+     "type": "number"
+    },
+    "tenure_years": {
+     "default": 5,
+     "description": "Investment horizon in years (1 to 10)",
+     "maximum": 10.0,
+     "minimum": 1.0,
+     "title": "Tenure Years",
+     "type": "integer"
+    }
+   },
+   "title": "CompoundingRequest",
+   "type": "object"
+  },
+  "CompoundingResponse": {
+   "properties": {
+    "alpha_vs_bank_fd": {
+     "title": "Alpha Vs Bank Fd",
+     "type": "number"
+    },
+    "annual_volatility_pct": {
+     "title": "Annual Volatility Pct",
+     "type": "number"
+    },
+    "bank_fd_hurdle_value": {
+     "title": "Bank Fd Hurdle Value",
+     "type": "number"
+    },
+    "expected_return_pct": {
+     "title": "Expected Return Pct",
+     "type": "number"
+    },
+    "initial_lump_sum": {
+     "title": "Initial Lump Sum",
+     "type": "number"
+    },
+    "lump_sum_summary": {
+     "$ref": "#/components/schemas/CompoundingSummary"
+    },
+    "monthly_sip": {
+     "title": "Monthly Sip",
+     "type": "number"
+    },
+    "monthly_trajectories": {
+     "items": {
+      "$ref": "#/components/schemas/CompoundingMonthlyPoint"
+     },
+     "title": "Monthly Trajectories",
+     "type": "array"
+    },
+    "regular_sip_summary": {
+     "$ref": "#/components/schemas/CompoundingSummary"
+    },
+    "step_up_pct": {
+     "title": "Step Up Pct",
+     "type": "number"
+    },
+    "step_up_sip_summary": {
+     "$ref": "#/components/schemas/CompoundingSummary"
+    },
+    "tenure_years": {
+     "title": "Tenure Years",
+     "type": "integer"
+    },
+    "tipping_point": {
+     "$ref": "#/components/schemas/CompoundingTippingPoint"
+    },
+    "yearly_trajectories": {
+     "items": {
+      "$ref": "#/components/schemas/CompoundingYearlyPoint"
+     },
+     "title": "Yearly Trajectories",
+     "type": "array"
+    }
+   },
+   "required": [
+    "initial_lump_sum",
+    "monthly_sip",
+    "tenure_years",
+    "expected_return_pct",
+    "step_up_pct",
+    "annual_volatility_pct",
+    "lump_sum_summary",
+    "regular_sip_summary",
+    "step_up_sip_summary",
+    "tipping_point",
+    "yearly_trajectories",
+    "monthly_trajectories",
+    "bank_fd_hurdle_value",
+    "alpha_vs_bank_fd"
+   ],
+   "title": "CompoundingResponse",
+   "type": "object"
+  },
+  "CompoundingSummary": {
+   "properties": {
+    "cagr_pct": {
+     "title": "Cagr Pct",
+     "type": "number"
+    },
+    "future_value": {
+     "title": "Future Value",
+     "type": "number"
+    },
+    "total_invested": {
+     "title": "Total Invested",
+     "type": "number"
+    },
+    "wealth_gain": {
+     "title": "Wealth Gain",
+     "type": "number"
+    }
+   },
+   "required": [
+    "total_invested",
+    "future_value",
+    "wealth_gain",
+    "cagr_pct"
+   ],
+   "title": "CompoundingSummary",
+   "type": "object"
+  },
+  "CompoundingTippingPoint": {
+   "properties": {
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "is_reached": {
+     "title": "Is Reached",
+     "type": "boolean"
+    },
+    "month": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Month"
+    },
+    "year": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Year"
+    }
+   },
+   "required": [
+    "is_reached",
+    "description"
+   ],
+   "title": "CompoundingTippingPoint",
+   "type": "object"
+  },
+  "CompoundingYearlyPoint": {
+   "properties": {
+    "bank_fd_value": {
+     "title": "Bank Fd Value",
+     "type": "number"
+    },
+    "gbm_base_50th": {
+     "title": "Gbm Base 50Th",
+     "type": "number"
+    },
+    "gbm_optimistic_90th": {
+     "title": "Gbm Optimistic 90Th",
+     "type": "number"
+    },
+    "gbm_pessimistic_10th": {
+     "title": "Gbm Pessimistic 10Th",
+     "type": "number"
+    },
+    "invested_lump_sum": {
+     "title": "Invested Lump Sum",
+     "type": "number"
+    },
+    "invested_sip": {
+     "title": "Invested Sip",
+     "type": "number"
+    },
+    "invested_step_up": {
+     "title": "Invested Step Up",
+     "type": "number"
+    },
+    "value_lump_sum": {
+     "title": "Value Lump Sum",
+     "type": "number"
+    },
+    "value_sip": {
+     "title": "Value Sip",
+     "type": "number"
+    },
+    "value_step_up": {
+     "title": "Value Step Up",
+     "type": "number"
+    },
+    "year": {
+     "title": "Year",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "year",
+    "invested_lump_sum",
+    "value_lump_sum",
+    "invested_sip",
+    "value_sip",
+    "invested_step_up",
+    "value_step_up",
+    "bank_fd_value",
+    "gbm_pessimistic_10th",
+    "gbm_base_50th",
+    "gbm_optimistic_90th"
+   ],
+   "title": "CompoundingYearlyPoint",
+   "type": "object"
+  },
+  "CreatePortfolioRequest": {
+   "properties": {
+    "basket_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Basket Id"
+    },
+    "capital": {
+     "default": 50000.0,
+     "maximum": 100000000.0,
+     "minimum": 1000.0,
+     "title": "Capital",
+     "type": "number"
+    },
+    "custom_allocations": {
+     "anyOf": [
+      {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Custom Allocations"
+    },
+    "horizon": {
+     "default": "6M",
+     "description": "Investment timeframe, e.g. 1M, 6M, 12M or custom months",
+     "title": "Horizon",
+     "type": "string"
+    },
+    "name": {
+     "default": "My AI Portfolio",
+     "minLength": 1,
+     "title": "Name",
+     "type": "string"
+    },
+    "risk_persona": {
+     "$ref": "#/components/schemas/RiskPersona",
+     "default": "Balanced"
+    }
+   },
+   "title": "CreatePortfolioRequest",
+   "type": "object"
+  },
+  "CurrentRegimeResponse": {
+   "properties": {
+    "as_of_date": {
+     "title": "As Of Date",
+     "type": "string"
+    },
+    "confidence": {
+     "title": "Confidence",
+     "type": "number"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "markov_analysis": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/MarkovTransitionStats"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "metrics": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Metrics",
+     "type": "object"
+    },
+    "probabilities": {
+     "$ref": "#/components/schemas/RegimeProbabilities"
+    },
+    "recommended_strategy": {
+     "title": "Recommended Strategy",
+     "type": "string"
+    },
+    "regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "regime_id": {
+     "title": "Regime Id",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "regime",
+    "regime_id",
+    "probabilities",
+    "confidence",
+    "metrics",
+    "description",
+    "recommended_strategy",
+    "as_of_date"
+   ],
+   "title": "CurrentRegimeResponse",
+   "type": "object"
+  },
+  "ESGScoreResponse": {
+   "properties": {
+    "badge": {
+     "title": "Badge",
+     "type": "string"
+    },
+    "esg_composite": {
+     "title": "Esg Composite",
+     "type": "number"
+    },
+    "esg_environment": {
+     "title": "Esg Environment",
+     "type": "number"
+    },
+    "esg_governance": {
+     "title": "Esg Governance",
+     "type": "number"
+    },
+    "esg_social": {
+     "title": "Esg Social",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "source": {
+     "default": "BRSR / CRISIL ESG / NSE Sustainability",
+     "title": "Source",
+     "type": "string"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "esg_composite",
+    "esg_environment",
+    "esg_social",
+    "esg_governance",
+    "badge"
+   ],
+   "title": "ESGScoreResponse",
+   "type": "object"
+  },
+  "ExploreStockSummary": {
+   "properties": {
+    "asset_class": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "EQUITY",
+     "title": "Asset Class"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "day_change": {
+     "title": "Day Change",
+     "type": "number"
+    },
+    "day_change_pct": {
+     "title": "Day Change Pct",
+     "type": "number"
+    },
+    "esg_badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Esg Badge"
+    },
+    "esg_composite": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Esg Composite"
+    },
+    "growth_6m_base_pct": {
+     "title": "Growth 6M Base Pct",
+     "type": "number"
+    },
+    "growth_6m_optimistic_pct": {
+     "title": "Growth 6M Optimistic Pct",
+     "type": "number"
+    },
+    "growth_6m_pessimistic_pct": {
+     "title": "Growth 6M Pessimistic Pct",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "regime_badge": {
+     "title": "Regime Badge",
+     "type": "string"
+    },
+    "regime_suitability_score": {
+     "title": "Regime Suitability Score",
+     "type": "number"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "volume": {
+     "title": "Volume",
+     "type": "number"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "current_price",
+    "day_change",
+    "day_change_pct",
+    "growth_6m_base_pct",
+    "growth_6m_optimistic_pct",
+    "growth_6m_pessimistic_pct",
+    "regime_suitability_score",
+    "regime_badge",
+    "volume"
+   ],
+   "title": "ExploreStockSummary",
+   "type": "object"
+  },
+  "HTTPValidationError": {
+   "properties": {
+    "detail": {
+     "items": {
+      "$ref": "#/components/schemas/ValidationError"
+     },
+     "title": "Detail",
+     "type": "array"
+    }
+   },
+   "title": "HTTPValidationError",
+   "type": "object"
+  },
+  "HorizonForecastCone": {
+   "properties": {
+    "base_pct": {
+     "title": "Base Pct",
+     "type": "number"
+    },
+    "base_price": {
+     "title": "Base Price",
+     "type": "number"
+    },
+    "conformal_coverage_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": 80.0,
+     "title": "Conformal Coverage Pct"
+    },
+    "days": {
+     "title": "Days",
+     "type": "integer"
+    },
+    "factor_attributions": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Factor Attributions"
+    },
+    "horizon": {
+     "title": "Horizon",
+     "type": "string"
+    },
+    "optimistic_pct": {
+     "title": "Optimistic Pct",
+     "type": "number"
+    },
+    "optimistic_price": {
+     "title": "Optimistic Price",
+     "type": "number"
+    },
+    "pessimistic_pct": {
+     "title": "Pessimistic Pct",
+     "type": "number"
+    },
+    "pessimistic_price": {
+     "title": "Pessimistic Price",
+     "type": "number"
+    }
+   },
+   "required": [
+    "horizon",
+    "days",
+    "pessimistic_pct",
+    "base_pct",
+    "optimistic_pct",
+    "pessimistic_price",
+    "base_price",
+    "optimistic_price"
+   ],
+   "title": "HorizonForecastCone",
+   "type": "object"
+  },
+  "LiteracyCard": {
+   "properties": {
+    "analogy": {
+     "description": "Relatable everyday comparison",
+     "minLength": 10,
+     "title": "Analogy",
+     "type": "string"
+    },
+    "category": {
+     "$ref": "#/components/schemas/LiteracyCategory",
+     "description": "Concept category"
+    },
+    "explanation": {
+     "description": "2 to 4 plain-English sentences",
+     "minLength": 10,
+     "title": "Explanation",
+     "type": "string"
+    },
+    "key": {
+     "description": "Unique slug concept identifier",
+     "minLength": 2,
+     "title": "Key",
+     "type": "string"
+    },
+    "related_keys": {
+     "description": "Related concept keys",
+     "items": {
+      "type": "string"
+     },
+     "title": "Related Keys",
+     "type": "array"
+    },
+    "title": {
+     "description": "Readable concept title",
+     "minLength": 2,
+     "title": "Title",
+     "type": "string"
+    },
+    "video": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/VideoFacadeMetadata"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "key",
+    "title",
+    "explanation",
+    "analogy",
+    "category"
+   ],
+   "title": "LiteracyCard",
+   "type": "object"
+  },
+  "LiteracyCategory": {
+   "enum": [
+    "basics",
+    "regimes",
+    "risk",
+    "quant"
+   ],
+   "title": "LiteracyCategory",
+   "type": "string"
+  },
+  "LiteracyListResponse": {
+   "properties": {
+    "cards": {
+     "items": {
+      "$ref": "#/components/schemas/LiteracyCard"
+     },
+     "title": "Cards",
+     "type": "array"
+    },
+    "categories": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Categories",
+     "type": "array"
+    },
+    "total": {
+     "title": "Total",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "total",
+    "categories",
+    "cards"
+   ],
+   "title": "LiteracyListResponse",
+   "type": "object"
+  },
+  "LoginRequest": {
+   "properties": {
+    "email": {
+     "description": "Account email address",
+     "title": "Email",
+     "type": "string"
+    },
+    "password": {
+     "maxLength": 72,
+     "minLength": 1,
+     "title": "Password",
+     "type": "string"
+    }
+   },
+   "required": [
+    "email",
+    "password"
+   ],
+   "title": "LoginRequest",
+   "type": "object"
+  },
+  "MarketRegimeType": {
+   "enum": [
+    "Low-Volatility Bull",
+    "High-Volatility Bear",
+    "Sideways Consolidation"
+   ],
+   "title": "MarketRegimeType",
+   "type": "string"
+  },
+  "MarkovTransitionStats": {
+   "properties": {
+    "expected_durations_days": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Expected Durations Days",
+     "type": "object"
+    },
+    "hurst_exponent": {
+     "default": 0.5,
+     "title": "Hurst Exponent",
+     "type": "number"
+    },
+    "market_memory": {
+     "default": "Random Walk",
+     "title": "Market Memory",
+     "type": "string"
+    },
+    "next_day_forecast": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Next Day Forecast",
+     "type": "object"
+    },
+    "stationary_distribution": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Stationary Distribution",
+     "type": "object"
+    },
+    "transition_matrix": {
+     "additionalProperties": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object"
+     },
+     "title": "Transition Matrix",
+     "type": "object"
+    }
+   },
+   "title": "MarkovTransitionStats",
+   "type": "object"
+  },
+  "MeResponse": {
+   "properties": {
+    "created_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Created At"
+    },
+    "email": {
+     "title": "Email",
+     "type": "string"
+    },
+    "full_name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Full Name"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "is_active": {
+     "title": "Is Active",
+     "type": "boolean"
+    },
+    "is_guest": {
+     "default": false,
+     "title": "Is Guest",
+     "type": "boolean"
+    },
+    "workspaces": {
+     "default": [],
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Workspaces",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "email",
+    "is_active"
+   ],
+   "title": "MeResponse",
+   "type": "object"
+  },
+  "MultiHorizonGrowthForecast": {
+   "properties": {
+    "as_of_date": {
+     "title": "As Of Date",
+     "type": "string"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "m1": {
+     "$ref": "#/components/schemas/HorizonForecastCone"
+    },
+    "m12": {
+     "$ref": "#/components/schemas/HorizonForecastCone"
+    },
+    "m3": {
+     "$ref": "#/components/schemas/HorizonForecastCone"
+    },
+    "m6": {
+     "$ref": "#/components/schemas/HorizonForecastCone"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "symbol",
+    "current_price",
+    "as_of_date",
+    "m1",
+    "m3",
+    "m6",
+    "m12"
+   ],
+   "title": "MultiHorizonGrowthForecast",
+   "type": "object"
+  },
+  "PortfolioHolding": {
+   "properties": {
+    "buy_price": {
+     "title": "Buy Price",
+     "type": "number"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "current_value": {
+     "title": "Current Value",
+     "type": "number"
+    },
+    "invested_amount": {
+     "title": "Invested Amount",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "pnl_1d": {
+     "default": 0.0,
+     "title": "Pnl 1D",
+     "type": "number"
+    },
+    "pnl_1d_pct": {
+     "default": 0.0,
+     "title": "Pnl 1D Pct",
+     "type": "number"
+    },
+    "prev_close_price": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Prev Close Price"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "shares": {
+     "title": "Shares",
+     "type": "integer"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "target_weight": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Target Weight"
+    },
+    "unrealized_pnl": {
+     "title": "Unrealized Pnl",
+     "type": "number"
+    },
+    "unrealized_pnl_pct": {
+     "title": "Unrealized Pnl Pct",
+     "type": "number"
+    },
+    "weight": {
+     "title": "Weight",
+     "type": "number"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "shares",
+    "buy_price",
+    "current_price",
+    "invested_amount",
+    "current_value",
+    "unrealized_pnl",
+    "unrealized_pnl_pct",
+    "weight"
+   ],
+   "title": "PortfolioHolding",
+   "type": "object"
+  },
+  "PortfolioState": {
+   "properties": {
+    "as_of_date": {
+     "title": "As Of Date",
+     "type": "string"
+    },
+    "benchmark_comparison": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/BenchmarkComparisonLive"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "cash": {
+     "title": "Cash",
+     "type": "number"
+    },
+    "created_at": {
+     "title": "Created At",
+     "type": "string"
+    },
+    "current_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "current_value": {
+     "title": "Current Value",
+     "type": "number"
+    },
+    "holdings": {
+     "items": {
+      "$ref": "#/components/schemas/PortfolioHolding"
+     },
+     "title": "Holdings",
+     "type": "array"
+    },
+    "horizon": {
+     "title": "Horizon",
+     "type": "string"
+    },
+    "initial_capital": {
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "initial_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "invested_capital": {
+     "title": "Invested Capital",
+     "type": "number"
+    },
+    "max_drawdown_pct": {
+     "default": 0.0,
+     "title": "Max Drawdown Pct",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "pnl_1d": {
+     "default": 0.0,
+     "title": "Pnl 1D",
+     "type": "number"
+    },
+    "pnl_1d_pct": {
+     "default": 0.0,
+     "title": "Pnl 1D Pct",
+     "type": "number"
+    },
+    "portfolio_id": {
+     "title": "Portfolio Id",
+     "type": "string"
+    },
+    "risk_persona": {
+     "$ref": "#/components/schemas/RiskPersona"
+    },
+    "total_pnl": {
+     "title": "Total Pnl",
+     "type": "number"
+    },
+    "total_pnl_pct": {
+     "title": "Total Pnl Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "portfolio_id",
+    "name",
+    "initial_capital",
+    "cash",
+    "invested_capital",
+    "current_value",
+    "total_pnl",
+    "total_pnl_pct",
+    "holdings",
+    "initial_regime",
+    "current_regime",
+    "risk_persona",
+    "horizon",
+    "created_at",
+    "as_of_date"
+   ],
+   "title": "PortfolioState",
+   "type": "object"
+  },
+  "PushSubscriptionKeys": {
+   "properties": {
+    "auth": {
+     "title": "Auth",
+     "type": "string"
+    },
+    "p256dh": {
+     "title": "P256Dh",
+     "type": "string"
+    }
+   },
+   "required": [
+    "p256dh",
+    "auth"
+   ],
+   "title": "PushSubscriptionKeys",
+   "type": "object"
+  },
+  "PushSubscriptionRequest": {
+   "properties": {
+    "endpoint": {
+     "title": "Endpoint",
+     "type": "string"
+    },
+    "keys": {
+     "$ref": "#/components/schemas/PushSubscriptionKeys"
+    },
+    "user_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "default_user",
+     "title": "User Id"
+    }
+   },
+   "required": [
+    "endpoint",
+    "keys"
+   ],
+   "title": "PushSubscriptionRequest",
+   "type": "object"
+  },
+  "RefreshRequest": {
+   "properties": {
+    "refresh_token": {
+     "description": "Valid JWT refresh token",
+     "title": "Refresh Token",
+     "type": "string"
+    }
+   },
+   "required": [
+    "refresh_token"
+   ],
+   "title": "RefreshRequest",
+   "type": "object"
+  },
+  "RegimePerformanceBreakdown": {
+   "properties": {
+    "benchmark_return_pct": {
+     "title": "Benchmark Return Pct",
+     "type": "number"
+    },
+    "days_count": {
+     "title": "Days Count",
+     "type": "integer"
+    },
+    "max_drawdown_pct": {
+     "title": "Max Drawdown Pct",
+     "type": "number"
+    },
+    "regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "sharpe_ratio": {
+     "title": "Sharpe Ratio",
+     "type": "number"
+    },
+    "strategy_return_pct": {
+     "title": "Strategy Return Pct",
+     "type": "number"
+    },
+    "win_rate_pct": {
+     "title": "Win Rate Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "regime",
+    "days_count",
+    "strategy_return_pct",
+    "benchmark_return_pct",
+    "sharpe_ratio",
+    "max_drawdown_pct",
+    "win_rate_pct"
+   ],
+   "title": "RegimePerformanceBreakdown",
+   "type": "object"
+  },
+  "RegimeProbabilities": {
+   "properties": {
+    "bear": {
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "title": "Bear",
+     "type": "number"
+    },
+    "bull": {
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "title": "Bull",
+     "type": "number"
+    },
+    "sideways": {
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "title": "Sideways",
+     "type": "number"
+    }
+   },
+   "required": [
+    "bull",
+    "bear",
+    "sideways"
+   ],
+   "title": "RegimeProbabilities",
+   "type": "object"
+  },
+  "RegimeSuitability": {
+   "properties": {
+    "badge": {
+     "title": "Badge",
+     "type": "string"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "primary_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "score": {
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "title": "Score",
+     "type": "number"
+    }
+   },
+   "required": [
+    "score",
+    "badge",
+    "primary_regime",
+    "description"
+   ],
+   "title": "RegimeSuitability",
+   "type": "object"
+  },
+  "RegisterRequest": {
+   "properties": {
+    "email": {
+     "description": "Valid email address",
+     "title": "Email",
+     "type": "string"
+    },
+    "full_name": {
+     "anyOf": [
+      {
+       "maxLength": 255,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Full display name",
+     "title": "Full Name"
+    },
+    "password": {
+     "description": "Password (6 to 72 characters)",
+     "maxLength": 72,
+     "minLength": 6,
+     "title": "Password",
+     "type": "string"
+    }
+   },
+   "required": [
+    "email",
+    "password"
+   ],
+   "title": "RegisterRequest",
+   "type": "object"
+  },
+  "ReviewItem": {
+   "properties": {
+    "actual_return_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Actual Return Pct"
+    },
+    "claimed_duration": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Claimed Duration"
+    },
+    "claimed_return_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Claimed Return Pct"
+    },
+    "created_at": {
+     "title": "Created At",
+     "type": "string"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "metadata": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Metadata"
+    },
+    "rating": {
+     "title": "Rating",
+     "type": "integer"
+    },
+    "rejection_reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Rejection Reason"
+    },
+    "return_discrepancy_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Return Discrepancy Pct"
+    },
+    "review_text": {
+     "title": "Review Text",
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/components/schemas/ReviewStatus"
+    },
+    "target_id": {
+     "title": "Target Id",
+     "type": "string"
+    },
+    "target_type": {
+     "$ref": "#/components/schemas/ReviewTargetType"
+    },
+    "title": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Title"
+    },
+    "user_name": {
+     "title": "User Name",
+     "type": "string"
+    },
+    "verification_badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Verification Badge"
+    }
+   },
+   "required": [
+    "id",
+    "target_type",
+    "target_id",
+    "user_name",
+    "rating",
+    "review_text",
+    "status",
+    "created_at"
+   ],
+   "title": "ReviewItem",
+   "type": "object"
+  },
+  "ReviewStatus": {
+   "enum": [
+    "VERIFIED",
+    "APPROVED",
+    "FLAGGED",
+    "REJECTED"
+   ],
+   "title": "ReviewStatus",
+   "type": "string"
+  },
+  "ReviewSubmissionRequest": {
+   "properties": {
+    "claimed_duration": {
+     "anyOf": [
+      {
+       "maxLength": 50,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Claimed Duration"
+    },
+    "claimed_return_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Claimed Return Pct"
+    },
+    "rating": {
+     "maximum": 5.0,
+     "minimum": 1.0,
+     "title": "Rating",
+     "type": "integer"
+    },
+    "review_text": {
+     "maxLength": 2000,
+     "minLength": 5,
+     "title": "Review Text",
+     "type": "string"
+    },
+    "target_id": {
+     "maxLength": 100,
+     "minLength": 1,
+     "title": "Target Id",
+     "type": "string"
+    },
+    "target_type": {
+     "$ref": "#/components/schemas/ReviewTargetType",
+     "default": "basket"
+    },
+    "title": {
+     "anyOf": [
+      {
+       "maxLength": 150,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Title"
+    },
+    "user_name": {
+     "maxLength": 100,
+     "minLength": 1,
+     "title": "User Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target_id",
+    "user_name",
+    "rating",
+    "review_text"
+   ],
+   "title": "ReviewSubmissionRequest",
+   "type": "object"
+  },
+  "ReviewSubmissionResponse": {
+   "properties": {
+    "audit_details": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Audit Details"
+    },
+    "audit_summary": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Audit Summary"
+    },
+    "is_approved": {
+     "title": "Is Approved",
+     "type": "boolean"
+    },
+    "rejection_reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Rejection Reason"
+    },
+    "review": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ReviewItem"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "status": {
+     "$ref": "#/components/schemas/ReviewStatus"
+    },
+    "verification_badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Verification Badge"
+    }
+   },
+   "required": [
+    "is_approved",
+    "status"
+   ],
+   "title": "ReviewSubmissionResponse",
+   "type": "object"
+  },
+  "ReviewSummary": {
+   "properties": {
+    "average_rating": {
+     "title": "Average Rating",
+     "type": "number"
+    },
+    "rating_distribution": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "title": "Rating Distribution",
+     "type": "object"
+    },
+    "total_reviews": {
+     "title": "Total Reviews",
+     "type": "integer"
+    },
+    "verified_reviews_count": {
+     "title": "Verified Reviews Count",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "average_rating",
+    "total_reviews",
+    "verified_reviews_count",
+    "rating_distribution"
+   ],
+   "title": "ReviewSummary",
+   "type": "object"
+  },
+  "ReviewTargetType": {
+   "enum": [
+    "stock",
+    "basket",
+    "portfolio",
+    "strategy",
+    "platform"
+   ],
+   "title": "ReviewTargetType",
+   "type": "string"
+  },
+  "ReviewsListResponse": {
+   "properties": {
+    "reviews": {
+     "items": {
+      "$ref": "#/components/schemas/ReviewItem"
+     },
+     "title": "Reviews",
+     "type": "array"
+    },
+    "summary": {
+     "$ref": "#/components/schemas/ReviewSummary"
+    },
+    "target_id": {
+     "title": "Target Id",
+     "type": "string"
+    },
+    "target_type": {
+     "$ref": "#/components/schemas/ReviewTargetType"
+    }
+   },
+   "required": [
+    "target_type",
+    "target_id",
+    "summary",
+    "reviews"
+   ],
+   "title": "ReviewsListResponse",
+   "type": "object"
+  },
+  "RiskPersona": {
+   "enum": [
+    "Conservative",
+    "Balanced",
+    "Aggressive",
+    "ESG-Conscious"
+   ],
+   "title": "RiskPersona",
+   "type": "string"
+  },
+  "RupeeGrowthTier": {
+   "properties": {
+    "expected_return_pct": {
+     "title": "Expected Return Pct",
+     "type": "number"
+    },
+    "projected_gain_rupees": {
+     "title": "Projected Gain Rupees",
+     "type": "number"
+    },
+    "projected_value": {
+     "title": "Projected Value",
+     "type": "number"
+    },
+    "tier": {
+     "title": "Tier",
+     "type": "string"
+    }
+   },
+   "required": [
+    "tier",
+    "expected_return_pct",
+    "projected_value",
+    "projected_gain_rupees"
+   ],
+   "title": "RupeeGrowthTier",
+   "type": "object"
+  },
+  "ShootoutBestInClass": {
+   "properties": {
+    "cagr": {
+     "default": false,
+     "title": "Cagr",
+     "type": "boolean"
+    },
+    "calmar_ratio": {
+     "default": false,
+     "title": "Calmar Ratio",
+     "type": "boolean"
+    },
+    "max_drawdown": {
+     "default": false,
+     "title": "Max Drawdown",
+     "type": "boolean"
+    },
+    "sharpe_ratio": {
+     "default": false,
+     "title": "Sharpe Ratio",
+     "type": "boolean"
+    },
+    "sortino_ratio": {
+     "default": false,
+     "title": "Sortino Ratio",
+     "type": "boolean"
+    },
+    "win_rate": {
+     "default": false,
+     "title": "Win Rate",
+     "type": "boolean"
+    }
+   },
+   "title": "ShootoutBestInClass",
+   "type": "object"
+  },
+  "ShootoutResponse": {
+   "properties": {
+    "active_regime": {
+     "title": "Active Regime",
+     "type": "string"
+    },
+    "best_in_class_summary": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Best In Class Summary"
+    },
+    "initial_capital": {
+     "title": "Initial Capital",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "normalized_curves": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Normalized Curves",
+     "type": "array"
+    },
+    "shootout_id": {
+     "title": "Shootout Id",
+     "type": "string"
+    },
+    "strategies": {
+     "items": {
+      "$ref": "#/components/schemas/ShootoutStrategyItem"
+     },
+     "title": "Strategies",
+     "type": "array"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "shootout_id",
+    "symbol",
+    "name",
+    "initial_capital",
+    "active_regime",
+    "strategies",
+    "normalized_curves"
+   ],
+   "title": "ShootoutResponse",
+   "type": "object"
+  },
+  "ShootoutStrategyItem": {
+   "properties": {
+    "best_in_class": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ShootoutBestInClass"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "cagr": {
+     "title": "Cagr",
+     "type": "number"
+    },
+    "calmar_ratio": {
+     "title": "Calmar Ratio",
+     "type": "number"
+    },
+    "color": {
+     "title": "Color",
+     "type": "string"
+    },
+    "final_equity": {
+     "title": "Final Equity",
+     "type": "number"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "max_drawdown_pct": {
+     "title": "Max Drawdown Pct",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sharpe_ratio": {
+     "title": "Sharpe Ratio",
+     "type": "number"
+    },
+    "sortino_ratio": {
+     "title": "Sortino Ratio",
+     "type": "number"
+    },
+    "strategy_type": {
+     "title": "Strategy Type",
+     "type": "string"
+    },
+    "total_return_pct": {
+     "title": "Total Return Pct",
+     "type": "number"
+    },
+    "win_rate_pct": {
+     "title": "Win Rate Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "strategy_type",
+    "color",
+    "cagr",
+    "sharpe_ratio",
+    "sortino_ratio",
+    "max_drawdown_pct",
+    "calmar_ratio",
+    "win_rate_pct",
+    "total_return_pct",
+    "final_equity"
+   ],
+   "title": "ShootoutStrategyItem",
+   "type": "object"
+  },
+  "SmartAlert": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "message": {
+     "title": "Message",
+     "type": "string"
+    },
+    "metric_value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Metric Value"
+    },
+    "portfolio_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Portfolio Id"
+    },
+    "read": {
+     "default": false,
+     "title": "Read",
+     "type": "boolean"
+    },
+    "severity": {
+     "$ref": "#/components/schemas/AlertSeverity"
+    },
+    "symbol": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Symbol"
+    },
+    "threshold_value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Threshold Value"
+    },
+    "timestamp": {
+     "title": "Timestamp",
+     "type": "string"
+    },
+    "title": {
+     "title": "Title",
+     "type": "string"
+    },
+    "trust_card_context": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Trust Card Context"
+    },
+    "type": {
+     "$ref": "#/components/schemas/SmartAlertType"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "severity",
+    "title",
+    "message",
+    "timestamp"
+   ],
+   "title": "SmartAlert",
+   "type": "object"
+  },
+  "SmartAlertType": {
+   "enum": [
+    "REGIME_TRANSITION",
+    "PORTFOLIO_DRIFT",
+    "RSI_EXTREME",
+    "DRAWDOWN_BREACH",
+    "WEEK_52_HIGH",
+    "FACTOR_ANOMALY"
+   ],
+   "title": "SmartAlertType",
+   "type": "string"
+  },
+  "SmartAlertsResponse": {
+   "properties": {
+    "alerts": {
+     "items": {
+      "$ref": "#/components/schemas/SmartAlert"
+     },
+     "title": "Alerts",
+     "type": "array"
+    },
+    "total": {
+     "title": "Total",
+     "type": "integer"
+    },
+    "unread_count": {
+     "title": "Unread Count",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "alerts",
+    "total",
+    "unread_count"
+   ],
+   "title": "SmartAlertsResponse",
+   "type": "object"
+  },
+  "StockFactorSnapshot": {
+   "properties": {
+    "alpha_annualized": {
+     "title": "Alpha Annualized",
+     "type": "number"
+    },
+    "beta": {
+     "title": "Beta",
+     "type": "number"
+    },
+    "bollinger_pct_b": {
+     "title": "Bollinger Pct B",
+     "type": "number"
+    },
+    "ema_20_50_spread": {
+     "title": "Ema 20 50 Spread",
+     "type": "number"
+    },
+    "ema_50_200_spread": {
+     "title": "Ema 50 200 Spread",
+     "type": "number"
+    },
+    "macd": {
+     "title": "Macd",
+     "type": "number"
+    },
+    "macd_hist": {
+     "title": "Macd Hist",
+     "type": "number"
+    },
+    "market_correlation": {
+     "title": "Market Correlation",
+     "type": "number"
+    },
+    "max_drawdown_1y": {
+     "title": "Max Drawdown 1Y",
+     "type": "number"
+    },
+    "momentum_12m": {
+     "title": "Momentum 12M",
+     "type": "number"
+    },
+    "momentum_1m": {
+     "title": "Momentum 1M",
+     "type": "number"
+    },
+    "momentum_3m": {
+     "title": "Momentum 3M",
+     "type": "number"
+    },
+    "momentum_6m": {
+     "title": "Momentum 6M",
+     "type": "number"
+    },
+    "realized_vol_30d": {
+     "title": "Realized Vol 30D",
+     "type": "number"
+    },
+    "realized_vol_90d": {
+     "title": "Realized Vol 90D",
+     "type": "number"
+    },
+    "rsi_14": {
+     "title": "Rsi 14",
+     "type": "number"
+    }
+   },
+   "required": [
+    "rsi_14",
+    "macd",
+    "macd_hist",
+    "bollinger_pct_b",
+    "ema_20_50_spread",
+    "ema_50_200_spread",
+    "momentum_1m",
+    "momentum_3m",
+    "momentum_6m",
+    "momentum_12m",
+    "realized_vol_30d",
+    "realized_vol_90d",
+    "max_drawdown_1y",
+    "beta",
+    "alpha_annualized",
+    "market_correlation"
+   ],
+   "title": "StockFactorSnapshot",
+   "type": "object"
+  },
+  "StockIntelligenceProfile": {
+   "properties": {
+    "as_of_date": {
+     "title": "As Of Date",
+     "type": "string"
+    },
+    "benchmark_comparison": {
+     "$ref": "#/components/schemas/BenchmarkComparison"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "day_change": {
+     "title": "Day Change",
+     "type": "number"
+    },
+    "day_change_pct": {
+     "title": "Day Change Pct",
+     "type": "number"
+    },
+    "day_high": {
+     "title": "Day High",
+     "type": "number"
+    },
+    "day_low": {
+     "title": "Day Low",
+     "type": "number"
+    },
+    "esg": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ESGScoreResponse"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "factors": {
+     "$ref": "#/components/schemas/StockFactorSnapshot"
+    },
+    "forecast": {
+     "$ref": "#/components/schemas/MultiHorizonGrowthForecast"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "peers": {
+     "items": {
+      "$ref": "#/components/schemas/StockPeerSummary"
+     },
+     "title": "Peers",
+     "type": "array"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "suitability": {
+     "$ref": "#/components/schemas/RegimeSuitability"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "volume": {
+     "title": "Volume",
+     "type": "number"
+    },
+    "week_52_high": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Week 52 High"
+    },
+    "week_52_low": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Week 52 Low"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "current_price",
+    "day_change",
+    "day_change_pct",
+    "day_high",
+    "day_low",
+    "volume",
+    "as_of_date",
+    "forecast",
+    "suitability",
+    "factors",
+    "benchmark_comparison",
+    "peers"
+   ],
+   "title": "StockIntelligenceProfile",
+   "type": "object"
+  },
+  "StockPeerSummary": {
+   "properties": {
+    "base_growth_6m": {
+     "title": "Base Growth 6M",
+     "type": "number"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "day_change_pct": {
+     "title": "Day Change Pct",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "current_price",
+    "day_change_pct",
+    "base_growth_6m"
+   ],
+   "title": "StockPeerSummary",
+   "type": "object"
+  },
+  "StockQuote": {
+   "properties": {
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "day_change": {
+     "title": "Day Change",
+     "type": "number"
+    },
+    "day_change_pct": {
+     "title": "Day Change Pct",
+     "type": "number"
+    },
+    "day_high": {
+     "title": "Day High",
+     "type": "number"
+    },
+    "day_low": {
+     "title": "Day Low",
+     "type": "number"
+    },
+    "is_synthetic": {
+     "default": false,
+     "title": "Is Synthetic",
+     "type": "boolean"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "previous_close": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Previous Close"
+    },
+    "provenance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "live",
+     "title": "Provenance"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "timestamp": {
+     "title": "Timestamp",
+     "type": "string"
+    },
+    "volume": {
+     "title": "Volume",
+     "type": "number"
+    },
+    "week_52_high": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Week 52 High"
+    },
+    "week_52_low": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Week 52 Low"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "current_price",
+    "day_change",
+    "day_change_pct",
+    "day_high",
+    "day_low",
+    "volume",
+    "timestamp"
+   ],
+   "title": "StockQuote",
+   "type": "object"
+  },
+  "StrategyComparisonRow": {
+   "properties": {
+    "cagr": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Cagr"
+    },
+    "error": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Error"
+    },
+    "final_equity": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Final Equity"
+    },
+    "max_drawdown_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Max Drawdown Pct"
+    },
+    "profit_factor": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Profit Factor"
+    },
+    "sharpe_ratio": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Sharpe Ratio"
+    },
+    "strategy": {
+     "title": "Strategy",
+     "type": "string"
+    },
+    "strategy_key": {
+     "title": "Strategy Key",
+     "type": "string"
+    },
+    "total_return_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Total Return Pct"
+    },
+    "win_rate_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Win Rate Pct"
+    }
+   },
+   "required": [
+    "strategy",
+    "strategy_key"
+   ],
+   "title": "StrategyComparisonRow",
+   "type": "object"
+  },
+  "StrategyType": {
+   "enum": [
+    "Buy & Hold",
+    "Moving Average Crossover",
+    "RSI Mean Reversion",
+    "Bollinger Band Breakout",
+    "Dual Momentum"
+   ],
+   "title": "StrategyType",
+   "type": "string"
+  },
+  "TokenRefreshResponse": {
+   "properties": {
+    "access_token": {
+     "title": "Access Token",
+     "type": "string"
+    },
+    "refresh_token": {
+     "title": "Refresh Token",
+     "type": "string"
+    },
+    "token_type": {
+     "default": "bearer",
+     "title": "Token Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "access_token",
+    "refresh_token"
+   ],
+   "title": "TokenRefreshResponse",
+   "type": "object"
+  },
+  "TrustCardPillarDrawdown": {
+   "properties": {
+    "max_drawdown_limit_pct": {
+     "title": "Max Drawdown Limit Pct",
+     "type": "number"
+    },
+    "stress_loss_rupees": {
+     "title": "Stress Loss Rupees",
+     "type": "number"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    }
+   },
+   "required": [
+    "max_drawdown_limit_pct",
+    "stress_loss_rupees",
+    "summary"
+   ],
+   "title": "TrustCardPillarDrawdown",
+   "type": "object"
+  },
+  "TrustCardPillarRegime": {
+   "properties": {
+    "confidence": {
+     "title": "Confidence",
+     "type": "number"
+    },
+    "regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    }
+   },
+   "required": [
+    "regime",
+    "confidence",
+    "summary"
+   ],
+   "title": "TrustCardPillarRegime",
+   "type": "object"
+  },
+  "TrustCardPillarReliability": {
+   "properties": {
+    "backtested_hit_rate_pct": {
+     "title": "Backtested Hit Rate Pct",
+     "type": "number"
+    },
+    "lookback_years": {
+     "title": "Lookback Years",
+     "type": "integer"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    }
+   },
+   "required": [
+    "backtested_hit_rate_pct",
+    "lookback_years",
+    "summary"
+   ],
+   "title": "TrustCardPillarReliability",
+   "type": "object"
+  },
+  "TrustCardPillarSavings": {
+   "properties": {
+    "commission_fee_pct": {
+     "title": "Commission Fee Pct",
+     "type": "number"
+    },
+    "estimated_annual_savings_rupees": {
+     "title": "Estimated Annual Savings Rupees",
+     "type": "number"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    },
+    "traditional_fee_pct": {
+     "title": "Traditional Fee Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "commission_fee_pct",
+    "traditional_fee_pct",
+    "estimated_annual_savings_rupees",
+    "summary"
+   ],
+   "title": "TrustCardPillarSavings",
+   "type": "object"
+  },
+  "TrustCardPillars": {
+   "properties": {
+    "disintermediation_savings": {
+     "$ref": "#/components/schemas/TrustCardPillarSavings"
+    },
+    "drawdown_guardrail": {
+     "$ref": "#/components/schemas/TrustCardPillarDrawdown"
+    },
+    "model_reliability": {
+     "$ref": "#/components/schemas/TrustCardPillarReliability"
+    },
+    "regime_context": {
+     "$ref": "#/components/schemas/TrustCardPillarRegime"
+    }
+   },
+   "required": [
+    "regime_context",
+    "model_reliability",
+    "drawdown_guardrail",
+    "disintermediation_savings"
+   ],
+   "title": "TrustCardPillars",
+   "type": "object"
+  },
+  "UserResponse": {
+   "properties": {
+    "created_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Created At"
+    },
+    "email": {
+     "title": "Email",
+     "type": "string"
+    },
+    "full_name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Full Name"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "is_active": {
+     "title": "Is Active",
+     "type": "boolean"
+    },
+    "is_guest": {
+     "default": false,
+     "title": "Is Guest",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "email",
+    "is_active"
+   ],
+   "title": "UserResponse",
+   "type": "object"
+  },
+  "ValidationError": {
+   "properties": {
+    "ctx": {
+     "title": "Context",
+     "type": "object"
+    },
+    "input": {
+     "title": "Input"
+    },
+    "loc": {
+     "items": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       }
+      ]
+     },
+     "title": "Location",
+     "type": "array"
+    },
+    "msg": {
+     "title": "Message",
+     "type": "string"
+    },
+    "type": {
+     "title": "Error Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "loc",
+    "msg",
+    "type"
+   ],
+   "title": "ValidationError",
+   "type": "object"
+  },
+  "VideoFacadeMetadata": {
+   "properties": {
+    "embed_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Embed Url"
+    },
+    "thumbnail_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Thumbnail Url"
+    },
+    "video_duration": {
+     "title": "Video Duration",
+     "type": "string"
+    },
+    "video_id": {
+     "title": "Video Id",
+     "type": "string"
+    },
+    "video_title": {
+     "title": "Video Title",
+     "type": "string"
+    }
+   },
+   "required": [
+    "video_id",
+    "video_title",
+    "video_duration"
+   ],
+   "title": "VideoFacadeMetadata",
+   "type": "object"
+  }
+ }
+}

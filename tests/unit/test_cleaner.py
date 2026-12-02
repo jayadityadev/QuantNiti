@@ -1,13 +1,11 @@
 import pandas as pd
 import numpy as np
 import pytest
-from datetime import datetime, timezone
-from app.core.models import OHLCVBar, StockQuote, UniverseStock
+from app.schemas.market import OHLCVBar, StockQuote
 from app.data.cleaner import (
     validate_ohlcv_dataframe,
     align_to_trading_calendar,
     calculate_returns,
-    sanitize_raw_provider_data,
 )
 
 

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend lint and fast tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build frontend bundle (served by the client-serving tests)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Python dependencies
+        run: uv sync --locked --extra ai
+
+      - name: Lint
+        run: uvx ruff check --select F401,E9,F63,F7,F82 src tests
+
+      - name: Fast tests
+        env:
+          QUANTNITI_DISABLE_DOTENV: "1"
+        run: >
+          uv run pytest -q -p no:cacheprovider
+          --ignore=tests/unit/test_start_all.py
+          tests/unit tests/integration

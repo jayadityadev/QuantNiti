@@ -1,11 +1,7 @@
 """Unit tests for ReviewService and ReviewRepository (Ticket #21)."""
 
 import pytest
-from app.core.models import (
-    ReviewStatus,
-    ReviewSubmissionRequest,
-    ReviewTargetType,
-)
+from app.schemas.reviews import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
 from app.data.reviews_repo import ReviewRepository
 from app.ml.reviews.agent import ReviewVerificationAgent
 from app.ml.reviews.service import ReviewService

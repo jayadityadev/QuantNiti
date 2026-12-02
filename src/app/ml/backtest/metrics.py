@@ -1,15 +1,11 @@
 """Quantitative Backtesting Metrics & Regime Attribution Calculator."""
 
-from typing import Dict, List, Optional
+from typing import List, Optional
 import numpy as np
 import pandas as pd
 
-from app.core.models import (
-    BacktestMetrics,
-    BacktestTrade,
-    MarketRegimeType,
-    RegimePerformanceBreakdown,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.backtest import BacktestMetrics, RegimePerformanceBreakdown
 from app.ml.backtest.engine import BacktestResultData
 
 

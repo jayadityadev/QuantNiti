@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import pytest
 
 
 STATIC_DIR = Path(__file__).resolve().parent.parent.parent / "src" / "app" / "static"

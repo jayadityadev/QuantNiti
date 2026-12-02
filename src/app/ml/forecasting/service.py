@@ -1,17 +1,13 @@
 """ExploreService facade providing 360-degree stock intelligence profiles and forecasts."""
 
-from datetime import datetime, timezone
 import time
 from typing import List, Optional, Tuple
-import pandas as pd
 
-from app.core.models import (
+from app.schemas.market import ESGScoreResponse
+from app.schemas.forecast import (
     BenchmarkComparison,
-    ESGScoreResponse,
     ExploreStockSummary,
-    HorizonForecastCone,
     MultiHorizonGrowthForecast,
-    RegimeSuitability,
     StockFactorSnapshot,
     StockIntelligenceProfile,
     StockPeerSummary,
@@ -24,9 +20,7 @@ from app.ml.regime.service import RegimeService
 from app.universe import (
     get_esg_badge,
     get_esg_score_for_symbol,
-    get_sector_for_symbol,
     get_universe_metadata,
-    get_universe_symbols,
     is_valid_symbol,
     normalize_symbol,
     _SYMBOL_MAP,
@@ -292,7 +286,5 @@ class ExploreService:
                     continue
 
             results.append(stock)
-
-        return results
 
         return results

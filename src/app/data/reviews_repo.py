@@ -1,20 +1,13 @@
 """Relational Database Repository for Reviews & Fact-Checking Audit Records (Ticket #21)."""
 
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
-import uuid
+from typing import List, Optional
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.core.models import (
-    ReviewItem,
-    ReviewStatus,
-    ReviewSummary,
-    ReviewTargetType,
-)
+from app.schemas.reviews import ReviewItem, ReviewStatus, ReviewSummary, ReviewTargetType
 from app.data.storage import Base, ReviewRecord
 
 

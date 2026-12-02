@@ -1,11 +1,8 @@
 """Integration tests for GrowService (AI Portfolio Basket Recommendation Engine)."""
 
 import pytest
-from app.core.models import (
-    BasketRecommendationResponse,
-    MarketRegimeType,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import BasketRecommendationResponse, RiskPersona
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService

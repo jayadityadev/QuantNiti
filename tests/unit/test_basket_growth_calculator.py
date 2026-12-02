@@ -1,12 +1,9 @@
 """Unit tests for Basket Growth, Drawdown & Trust Card Calculator."""
 
 import pytest
-from app.core.models import (
-    HorizonForecastCone,
-    MarketRegimeType,
-    MultiHorizonGrowthForecast,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.forecast import HorizonForecastCone, MultiHorizonGrowthForecast
+from app.schemas.basket import RiskPersona
 from app.ml.portfolio.growth_calculator import (
     build_benchmark_comparisons,
     build_trust_card_pillars,

@@ -5,7 +5,7 @@ for QuantNiti user testimonials and basket reviews.
 """
 
 from typing import Any, Optional
-from app.core.models import (
+from app.schemas.reviews import (
     ReviewStatus,
     ReviewSubmissionRequest,
     ReviewTargetType,
