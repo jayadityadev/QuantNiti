@@ -120,7 +120,7 @@ async def test_compounding_endpoint_with_portfolio_id(app_instance):
     ) as client:
         # 1. Create a portfolio first
         create_res = await client.post(
-            "/api/portfolio/create",
+            "/api/portfolios/activate",
             json={
                 "name": "Compounding Growth Portfolio",
                 "capital": 100000.0,

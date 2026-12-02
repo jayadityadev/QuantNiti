@@ -52,7 +52,7 @@ async def test_portfolio_full_lifecycle_api(app_instance):
             "horizon": "6M",
             "risk_persona": "Balanced",
         }
-        res_create = await client.post(f"{settings.api_v1_prefix}/portfolio/create", json=create_payload)
+        res_create = await client.post(f"{settings.api_v1_prefix}/portfolios/activate", json=create_payload)
         assert res_create.status_code == 200
         p_data = res_create.json()
         pid = p_data["portfolio_id"]
@@ -60,7 +60,7 @@ async def test_portfolio_full_lifecycle_api(app_instance):
         assert len(p_data["holdings"]) >= 4
 
         # 2. Get Portfolio Status
-        res_get = await client.get(f"{settings.api_v1_prefix}/portfolio/{pid}")
+        res_get = await client.get(f"{settings.api_v1_prefix}/portfolios/{pid}")
         assert res_get.status_code == 200
         assert res_get.json()["portfolio_id"] == pid
 
@@ -93,5 +93,5 @@ async def test_portfolio_not_found_errors(app_instance):
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
     ) as client:
-        res = await client.get(f"{settings.api_v1_prefix}/portfolio/nonexistent_123")
+        res = await client.get(f"{settings.api_v1_prefix}/portfolios/nonexistent_123")
         assert res.status_code == 404

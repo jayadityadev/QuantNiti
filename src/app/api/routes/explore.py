@@ -52,7 +52,6 @@ def get_growth_forecast(
     return service.get_growth_forecast(canonical)
 
 
-@router.get("/{ticker}/esg", response_model=ESGScoreResponse)
 @router.get("/esg/{ticker}", response_model=ESGScoreResponse)
 def get_ticker_esg(
     service: ExploreServiceDep,

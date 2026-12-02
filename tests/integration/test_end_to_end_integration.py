@@ -73,7 +73,7 @@ async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app):
             "horizon": "6M",
             "risk_persona": "Balanced",
         }
-        create_resp = await client.post("/api/portfolio/create", json=port_payload)
+        create_resp = await client.post("/api/portfolios/activate", json=port_payload)
         assert create_resp.status_code == 200
         port_data = create_resp.json()
         portfolio_id = port_data["portfolio_id"]
@@ -82,7 +82,7 @@ async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app):
         assert port_data["initial_capital"] == 100000.0
 
         # Step 5: Check Live Mark-to-Market Valuation & Benchmark Alpha
-        get_port_resp = await client.get(f"/api/portfolio/{portfolio_id}")
+        get_port_resp = await client.get(f"/api/portfolios/{portfolio_id}")
         assert get_port_resp.status_code == 200
         active_port = get_port_resp.json()
         assert active_port["current_value"] > 0

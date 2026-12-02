@@ -55,7 +55,7 @@ async def test_create_and_list_multiple_portfolios(app_instance):
             "risk_persona": "Balanced",
             "horizon": "12M",
         }
-        res_1 = await client.post("/api/v1/portfolios", json=payload_1)
+        res_1 = await client.post("/api/v1/portfolios/activate", json=payload_1)
         assert res_1.status_code == 200
         p1 = res_1.json()
         assert p1["name"] == "Retirement SIP"
@@ -70,7 +70,7 @@ async def test_create_and_list_multiple_portfolios(app_instance):
             "risk_persona": "Conservative",
             "horizon": "3M",
         }
-        res_2 = await client.post("/api/v1/portfolios", json=payload_2)
+        res_2 = await client.post("/api/v1/portfolios/activate", json=payload_2)
         assert res_2.status_code == 200
         p2 = res_2.json()
         assert p2["name"] == "Emergency Buffer"
@@ -100,7 +100,7 @@ async def test_portfolio_detail_mtm_metrics(app_instance):
             "risk_persona": "Aggressive",
             "horizon": "6M",
         }
-        create_res = await client.post("/api/v1/portfolios", json=payload)
+        create_res = await client.post("/api/v1/portfolios/activate", json=payload)
         assert create_res.status_code == 200
         pid = create_res.json()["portfolio_id"]
 
@@ -129,7 +129,7 @@ async def test_delete_portfolio_lifecycle(app_instance):
     """Verify DELETE /api/v1/portfolios/{id} removes the portfolio."""
     transport = ASGITransport(app=app_instance)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        create_res = await client.post("/api/v1/portfolios", json={"name": "Temp Goal", "capital": 25000.0})
+        create_res = await client.post("/api/v1/portfolios/activate", json={"name": "Temp Goal", "capital": 25000.0})
         assert create_res.status_code == 200
         pid = create_res.json()["portfolio_id"]
 

@@ -19,30 +19,11 @@ router = APIRouter(tags=["Virtual Paper Portfolio Simulator"])
 
 
 @router.post(
-    "/portfolios",
-    response_model=PortfolioState,
-    dependencies=[Depends(value_errors_as_bad_request)],
-    summary="Create named goal portfolio",
-    description="Initializes a live mark-to-market virtual portfolio with initial capital and recommended/custom holdings.",
-)
-@router.post(
-    "/portfolio/create",
+    "/portfolios/activate",
     response_model=PortfolioState,
     dependencies=[Depends(value_errors_as_bad_request)],
     summary="Activate basket into Virtual Paper Portfolio",
     description="Initializes a live mark-to-market virtual portfolio with initial capital and recommended/custom holdings.",
-)
-@router.post(
-    "/portfolios/activate",
-    response_model=PortfolioState,
-    dependencies=[Depends(value_errors_as_bad_request)],
-    summary="Activate basket into Virtual Paper Portfolio (alias)",
-)
-@router.post(
-    "/portfolio/activate",
-    response_model=PortfolioState,
-    dependencies=[Depends(value_errors_as_bad_request)],
-    summary="Activate basket into Virtual Paper Portfolio (alias)",
 )
 def create_portfolio_endpoint(
     payload: CreatePortfolioRequest,
@@ -69,11 +50,6 @@ def list_portfolios_endpoint(
     response_model=PortfolioState,
     summary="Get live mark-to-market portfolio state",
 )
-@router.get(
-    "/portfolio/{portfolio_id}",
-    response_model=PortfolioState,
-    summary="Get live mark-to-market portfolio state (alias)",
-)
 def get_portfolio_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
@@ -85,10 +61,6 @@ def get_portfolio_endpoint(
 @router.delete(
     "/portfolios/{portfolio_id}",
     summary="Delete goal portfolio",
-)
-@router.delete(
-    "/portfolio/{portfolio_id}",
-    summary="Delete goal portfolio (alias)",
 )
 def delete_portfolio_endpoint(
     portfolio_id: str,
