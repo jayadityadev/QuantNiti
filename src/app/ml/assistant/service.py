@@ -1,10 +1,9 @@
 """NitiBot RAG Portfolio Intelligence Service."""
 
-import os
 import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.core.models import (
     ChatMessageRequest,
     ChatMessageResponse,
@@ -24,25 +23,6 @@ try:
     HAS_GENAI = True
 except ImportError:
     HAS_GENAI = False
-
-
-def _load_env_file_if_present() -> None:
-    """Helper to load .env file if present and variables not in os.environ."""
-    env_paths = [Path(".env"), Path("../.env"), Path(__file__).resolve().parents[4] / ".env"]
-    for p in env_paths:
-        if p.exists():
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and not line.startswith("#") and "=" in line:
-                            k, v = line.split("=", 1)
-                            k = k.strip()
-                            v = v.strip().strip("'\"")
-                            if k and k not in os.environ:
-                                os.environ[k] = v
-            except Exception:
-                pass
 
 
 class GeminiClientAdapter:
@@ -96,8 +76,7 @@ class NitiBotService:
         regime_service: Optional[RegimeService] = None,
         grow_service: Optional[GrowService] = None,
     ) -> None:
-        _load_env_file_if_present()
-        self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY")
+        self.api_key = api_key if api_key is not None else settings.gemini_api_key
         self.model_name = model_name
         self.memory_manager = memory_manager or ConversationMemoryManager()
         self.context_builder = context_builder or RAGContextBuilder(

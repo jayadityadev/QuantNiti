@@ -1,6 +1,5 @@
 """Market Data Service layer coordinating Providers, Cleaner, and Local Cache."""
 
-import os
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -30,7 +29,7 @@ class MarketDataService:
         allow_synthetic: Optional[bool] = None,
     ):
         if provider is None:
-            if "PYTEST_CURRENT_TEST" in os.environ or settings.environment == "test":
+            if settings.environment == "test":
                 provider = MockDataProvider()
             else:
                 provider = YahooFinanceProvider()
@@ -161,7 +160,7 @@ class MarketDataService:
         is_default_cache_dir = self.cache.cache_dir.resolve() == settings.cache_dir.resolve()
 
         if is_default_cache_dir and (
-            "PYTEST_CURRENT_TEST" in os.environ or is_synthetic or is_mock_provider
+            settings.environment == "test" or is_synthetic or is_mock_provider
         ):
             return False
 

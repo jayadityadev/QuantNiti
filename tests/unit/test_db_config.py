@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.api.routes import health
-from app.core.config import load_env_file
+from app.core.config import Settings, load_env
 from app.db.session import normalize_database_url
 
 
@@ -31,7 +31,7 @@ def test_neon_url_keeps_asyncpg_params():
     assert "target_session_attrs=read-write" in normalized
 
 
-def test_load_env_file_sets_missing_keys_without_overriding(tmp_path, monkeypatch):
+def test_load_env_reads_file_without_overriding_environment(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text(
         "# comment\nQN_TEST_A=from_file\nexport QN_TEST_B='quoted=value'\nQN_TEST_C=from_file\n",
@@ -42,28 +42,43 @@ def test_load_env_file_sets_missing_keys_without_overriding(tmp_path, monkeypatc
     monkeypatch.delenv("QN_TEST_B", raising=False)
     monkeypatch.setenv("QN_TEST_C", "from_shell")
 
-    load_env_file(env)
+    values = load_env(env)
 
-    assert os.environ["QN_TEST_A"] == "from_file"
-    assert os.environ["QN_TEST_B"] == "quoted=value"
-    assert os.environ["QN_TEST_C"] == "from_shell"
-    monkeypatch.delenv("QN_TEST_A")
-    monkeypatch.delenv("QN_TEST_B")
+    assert values["QN_TEST_A"] == "from_file"
+    assert values["QN_TEST_B"] == "quoted=value"
+    assert values["QN_TEST_C"] == "from_shell"
+    assert "QN_TEST_A" not in os.environ
 
 
-def test_load_env_file_respects_disable_flag(tmp_path, monkeypatch):
+def test_load_env_respects_disable_flag(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text("QN_TEST_D=x\n", encoding="utf-8")
     monkeypatch.setenv("QUANTNITI_DISABLE_DOTENV", "1")
     monkeypatch.delenv("QN_TEST_D", raising=False)
 
-    load_env_file(env)
-
-    assert "QN_TEST_D" not in os.environ
+    assert "QN_TEST_D" not in load_env(env)
 
 
-def test_load_env_file_missing_file_is_noop(tmp_path):
-    load_env_file(tmp_path / "absent.env")
+def test_load_env_missing_file_is_noop(tmp_path):
+    assert load_env(tmp_path / "absent.env")["PATH"] == os.environ["PATH"]
+
+
+def test_settings_read_environment_and_prefer_keyword_arguments(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "key-from-env")
+    monkeypatch.setenv("JWT_ACCESS_EXPIRE_MINUTES", "15")
+    monkeypatch.setenv("SECRET_KEY", "secret-a")
+    monkeypatch.setenv("JWT_SECRET", "secret-b")
+
+    from_env = Settings()
+    assert from_env.database_url == ""
+    assert from_env.gemini_api_key == "key-from-env"
+    assert from_env.jwt_access_expire_minutes == 15
+    assert from_env.jwt_secret == "secret-a"  # SECRET_KEY outranks JWT_SECRET
+
+    explicit = Settings(gemini_api_key="explicit", jwt_secret="given", jwt_secret_file=tmp_path / "s")
+    assert explicit.gemini_api_key == "explicit"
+    assert explicit.jwt_secret == "given"
 
 
 @pytest.fixture

@@ -3,9 +3,13 @@ import os
 import shutil
 import tempfile
 
-# Keep tests off the developer's real database: app.core.config would otherwise load
-# DATABASE_URL from the repo .env at import time.
-os.environ.setdefault("QUANTNITI_DISABLE_DOTENV", "1")
+# Keep tests off the developer's real database and API keys: app.core.config would
+# otherwise load them from the repo .env or the shell at import time. ENVIRONMENT=test
+# makes MarketDataService use MockDataProvider and keeps mock data out of the real cache.
+os.environ["QUANTNITI_DISABLE_DOTENV"] = "1"
+os.environ["ENVIRONMENT"] = "test"
+os.environ.pop("DATABASE_URL", None)
+os.environ.pop("GEMINI_API_KEY", None)
 
 # The app writes ./data/quantniti.db, ./data/.jwt_secret and ./data/cache relative to the
 # working directory, and importing app.api.app already does so. Move into a throwaway
