@@ -15,3 +15,6 @@ export const v = (off: TargetAndTransition, on: TargetAndTransition, delay = 0, 
 /** A stroke that draws itself. */
 export const draw = (delay = 0, duration: number = DUR.enter): Variants =>
   v({ pathLength: 0, opacity: 0 }, { pathLength: 1, opacity: 1 }, delay, duration);
+
+/** Number roll: slow, with a long deceleration so the last digits land gently. One place to tune. */
+export const COUNT = { enter: 1.5, toggle: 0.75, ease: [0.25, 1, 0.5, 1] as const } as const;

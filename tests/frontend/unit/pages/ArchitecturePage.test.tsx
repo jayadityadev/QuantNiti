@@ -24,6 +24,7 @@ beforeAll(() => {
   (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = IntersectionObserverStub;
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub;
   Element.prototype.scrollIntoView = scrollIntoView;
+  window.scrollTo = vi.fn();
 });
 
 const setup = () =>
@@ -50,10 +51,21 @@ describe("ArchitecturePage (story)", () => {
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
+  it("hides the chapter rail over the opening and shows it once a chapter is active", async () => {
+    const user = userEvent.setup();
+    setup();
+    expect(screen.queryByRole("navigation", { name: "Story chapters" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Story chapters, compact" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /follow one recommendation/i }));
+    const nav = await screen.findByRole("navigation", { name: "Story chapters" });
+    expect(within(nav).getByRole("button", { name: /Stage 0/ })).toHaveAttribute("aria-current", "location");
+  });
+
   it("jumps to a chapter from the chapter nav and marks it current", async () => {
     const user = userEvent.setup();
     setup();
-    const nav = screen.getByRole("navigation", { name: "Story chapters" });
+    await user.click(screen.getByRole("button", { name: /follow one recommendation/i }));
+    const nav = await screen.findByRole("navigation", { name: "Story chapters" });
     const btn = within(nav).getByRole("button", { name: /Stage 3/ });
     await user.click(btn);
     expect(scrollIntoView).toHaveBeenCalled();
@@ -102,6 +114,10 @@ describe("ArchitecturePage (story)", () => {
     const receipt = screen.getByRole("heading", { name: "Your receipt" }).closest("section")!;
     expect(within(receipt).getAllByRole("listitem")).toHaveLength(5);
     expect(within(receipt).getByText("5 of 5")).toBeInTheDocument();
+    for (const f of ["54.88%", "59.02%", "63.90%", "79.39%", "81.34%", "79.27%", "70.6%", "29.4%", "46.3%", "48.0%", "5.7%", "1,235"]) {
+      expect(screen.getAllByText(f).length).toBeGreaterThan(0);
+    }
+    expect(screen.getAllByText("80% target")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Build Portfolio" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Explore Live Signals/ })).toBeInTheDocument();
   });

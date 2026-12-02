@@ -183,13 +183,13 @@ export const FoundationStoryIllustration: React.FC<{ tone?: IllustrationTone; cl
       on={on}
       reduce={reduce}
       tone={tone}
-      viewBox="0 0 600 400"
+      viewBox="0 0 600 340"
       className={className}
-      label="Eight real past price candles pass a gate at today; five dashed future candles beyond it are blocked. Below, sixty-one dots stand for the eligible stocks."
+      label="Eight real past price candles pass a gate at today; five dashed future candles beyond it are blocked."
     >
-      <path d="M20 300H580" stroke="var(--il-line)" />
+      <path d="M50 300H570" stroke="var(--il-line)" />
       {PAST.map(([t, b, wt, wb], i) => {
-        const x = 42 + i * 38;
+        const x = 60 + i * 40;
         return (
           <motion.g key={x} stroke="var(--il-accent)" variants={v({ opacity: 0, y: 10 }, { opacity: 1, y: 0 }, i * 0.06, DUR.short)}>
             <path d={`M${x} ${wt}V${wb}`} />
@@ -198,13 +198,13 @@ export const FoundationStoryIllustration: React.FC<{ tone?: IllustrationTone; cl
         );
       })}
       <motion.g variants={v({ opacity: 0 }, { opacity: 1 }, 0.5, DUR.short)}>
-        <path d="M338 56V300" stroke="var(--il-fg)" strokeWidth="2" strokeDasharray="4 7" />
-        <rect x="328" y="82" width="20" height="218" rx="3" fill="var(--il-fill)" stroke="var(--il-fg)" />
-        <circle cx="338" cy="122" r="22" fill="var(--il-accent)" stroke="none" />
-        <path d="M330 124V120a8 8 0 0 1 16 0v4M328 124h20v14h-20z" stroke="var(--il-fill)" strokeWidth="3" />
+        <path d="M370 56V300" stroke="var(--il-fg)" strokeWidth="2" strokeDasharray="4 7" />
+        <rect x="360" y="82" width="20" height="218" rx="3" fill="var(--il-fill)" stroke="var(--il-fg)" />
+        <circle cx="370" cy="122" r="22" fill="var(--il-accent)" stroke="none" />
+        <path d="M362 124V120a8 8 0 0 1 16 0v4M360 124h20v14h-20z" stroke="var(--il-fill)" strokeWidth="3" />
       </motion.g>
       {GHOST.map(([t, b, wt, wb], i) => {
-        const x = 384 + i * 38;
+        const x = 400 + i * 40;
         return (
           <motion.g
             key={x}
@@ -218,28 +218,12 @@ export const FoundationStoryIllustration: React.FC<{ tone?: IllustrationTone; cl
           </motion.g>
         );
       })}
-      <T x={190} y={52} size={24} fill="var(--il-fg)">
+      <T x={200} y={44} size={24} fill="var(--il-fg)">
         Past only
       </T>
-      <T x={478} y={52} size={24}>
+      <T x={480} y={44} size={24}>
         Future, blocked
       </T>
-      {Array.from({ length: 61 }, (_, i) => {
-        const row = i < 31 ? 0 : 1;
-        const col = row === 0 ? i : i - 31;
-        return (
-          <motion.circle
-            key={i}
-            variants={v({ opacity: 0 }, { opacity: 1 }, 0.9 + i * 0.012, 0.25)}
-            cx={(row === 0 ? 45 : 53.5) + col * 17}
-            cy={row === 0 ? 346 : 372}
-            r="5.5"
-            fill="var(--il-wash)"
-            stroke="var(--il-accent)"
-            strokeWidth="2"
-          />
-        );
-      })}
     </Frame>
   );
 };

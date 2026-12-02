@@ -2,8 +2,9 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { animate, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
-import { ArrowDown, ArrowRight, Check, ChevronDown, ShieldCheck } from "lucide-react";
-import { DUR, EASE, SPRING, STAGGER } from "../components/architecture/storyMotion";
+import { ArrowDown, ArrowRight, ChevronDown } from "lucide-react";
+import { Ablation, CrisisReplay, Scorecard } from "../components/architecture/EvidenceSections";
+import { COUNT, DUR, EASE, SPRING, STAGGER } from "../components/architecture/storyMotion";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import {
   DiversificationStoryIllustration,
@@ -126,34 +127,6 @@ const RECEIPT_LINES = [
   { step: 4, name: "Costs & Guardrails", figure: "16.4 bps", detail: "15.0 bps default, 3-tier AI shield" },
 ];
 
-const HORIZON_SCORECARD = [
-  { horizon: "1M (21d)", hitRate: 54.88, coverage: 79.39, statRankIc: 0.0421, lgbmRankIc: -0.0129 },
-  { horizon: "3M (63d)", hitRate: 59.02, coverage: 81.34, statRankIc: 0.0599, lgbmRankIc: -0.0439 },
-  { horizon: "6M (126d)", hitRate: 63.9, coverage: 79.27, statRankIc: 0.0983, lgbmRankIc: -0.0957 },
-];
-
-const CRISIS_REPLAYS = [
-  {
-    period: "2020 COVID",
-    segments: [
-      { label: "Bear", pct: 70.6, tone: "loss" as const },
-      { label: "Sideways", pct: 29.4, tone: "warning" as const },
-    ],
-  },
-  {
-    period: "2022 Rate-Hike",
-    segments: [{ label: "Bear", pct: 100.0, tone: "loss" as const }],
-  },
-  {
-    period: "2023-24 Rally",
-    segments: [
-      { label: "Bull", pct: 46.3, tone: "profit" as const },
-      { label: "Sideways", pct: 48.0, tone: "warning" as const },
-      { label: "Bear", pct: 5.7, tone: "loss" as const },
-    ],
-  },
-];
-
 const TECH_STACK = [
   "FastAPI",
   "React + TypeScript",
@@ -207,6 +180,10 @@ const TONES: Record<IllustrationTone, ToneClasses> = {
 };
 
 const INNER = "mx-auto w-full max-w-6xl px-5 sm:px-8 lg:pl-10 lg:pr-24";
+/* one spacing scale: section padding and the two gaps used between a chapter's parts */
+const SECTION_PY = "py-24 sm:py-32 lg:py-40";
+const GAP_L = "mt-16 sm:mt-24";
+const GAP_M = "mt-14 sm:mt-16";
 const BIG_NUM = "font-mono font-tabular font-semibold tracking-tight leading-none";
 
 /* ------------------------------------------------------------------ small pieces */
@@ -223,7 +200,7 @@ const GhostNumeral: React.FC<{ step: number; tone: IllustrationTone; reduce: boo
     <motion.span
       aria-hidden="true"
       style={reduce ? undefined : { y }}
-      className={`pointer-events-none absolute -top-4 right-2 sm:right-8 lg:right-16 select-none ${BIG_NUM} text-[clamp(9rem,30vw,22rem)] opacity-[0.07] ${
+      className={`pointer-events-none absolute top-4 right-3 sm:right-8 lg:right-20 select-none ${BIG_NUM} text-[clamp(6rem,16vw,12rem)] opacity-[0.045] ${
         tone === "dark" ? "text-graphite-ink" : "text-ink"
       }`}
     >
@@ -249,7 +226,7 @@ const Chapter: React.FC<{
       className={`relative overflow-hidden scroll-mt-[104px] lg:scroll-mt-[53px] ${t.band} ${t.text}`}
     >
       {ghost && <GhostNumeral step={chapter.step} tone={tone} reduce={reduce} sectionRef={ref} />}
-      <div className={`${INNER} relative py-16 sm:py-24`}>{children(t)}</div>
+      <div className={`${INNER} relative ${SECTION_PY}`}>{children(t)}</div>
     </section>
   );
 };
@@ -280,7 +257,7 @@ const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines, t }) 
     setOpen((v) => !v);
   };
   return (
-    <div className={`mt-10 border-t ${t.rule} pt-2`}>
+    <div className={`${GAP_M} border-t ${t.rule} pt-2`}>
       <button
         type="button"
         aria-expanded={open}
@@ -322,14 +299,14 @@ const Prose: React.FC<{ chapter: Chapter; t: ToneClasses; layout?: "split" | "th
   t,
   layout = "split",
 }) => (
-  <div className={`mt-12 grid gap-8 ${layout === "three" ? "lg:grid-cols-3" : "lg:grid-cols-12"}`}>
+  <div className={`${GAP_L} grid gap-10 ${layout === "three" ? "lg:grid-cols-3" : "lg:grid-cols-12 lg:gap-16"}`}>
     <div className={layout === "three" ? "" : "lg:col-span-7"}>
       <p className={`${t.accent} text-sm font-medium`}>For your money</p>
       <p className="mt-2 font-display text-2xl font-semibold leading-snug tracking-tight text-balance sm:text-3xl">
         {chapter.money}
       </p>
     </div>
-    <div className={layout === "three" ? "contents" : "grid gap-5 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1"}>
+    <div className={layout === "three" ? "contents" : "grid max-w-prose gap-6 lg:col-span-5"}>
       <p className={`text-base leading-relaxed ${t.body}`}>{chapter.does}</p>
       <p className={`text-base leading-relaxed ${t.body}`}>{chapter.protects}</p>
     </div>
@@ -338,6 +315,17 @@ const Prose: React.FC<{ chapter: Chapter; t: ToneClasses; layout?: "split" | "th
 
 const NUM_RE = /\d+(?:\.\d+)?/g;
 const numsOf = (x: string) => (x.match(NUM_RE) ?? []).map(Number);
+
+const Facts: React.FC<{ items: { v: string; l: string }[]; t: ToneClasses; className?: string }> = ({ items, t, className = "" }) => (
+  <dl className={`grid grid-cols-2 gap-x-10 gap-y-8 border-t ${t.rule} pt-8 ${items.length === 3 ? "sm:grid-cols-3" : ""} ${className}`}>
+    {items.map((f) => (
+      <div key={f.l} className="min-w-0">
+        <dd className={`${BIG_NUM} m-0 text-3xl sm:text-4xl`}>{f.v}</dd>
+        <dt className={`mt-2 max-w-[22ch] text-sm leading-snug ${t.body}`}>{f.l}</dt>
+      </div>
+    ))}
+  </dl>
+);
 
 /** A figure that rolls into place once when it enters view. The final text is always what the DOM holds at rest. */
 const CountText: React.FC<{ text: string; className?: string }> = ({ text, className = "" }) => {
@@ -362,8 +350,8 @@ const CountText: React.FC<{ text: string; className?: string }> = ({ text, class
     const from = prev.current ?? to.map(() => 0);
     const first = prev.current === null;
     const ctrl = animate(0, 1, {
-      duration: first ? DUR.long : DUR.short,
-      ease: EASE,
+      duration: first ? COUNT.enter : COUNT.toggle,
+      ease: COUNT.ease,
       onUpdate: (p) => {
         let i = 0;
         el.textContent = text.replace(NUM_RE, (m) => {
@@ -456,7 +444,7 @@ export const ArchitecturePage: React.FC = () => {
   /* which chapter crosses the middle of the viewport */
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
-    const ids = ["story-open", ...CHAPTERS.map((c) => c.id), "receipt"];
+    const ids = ["story-open", ...CHAPTERS.map((c) => c.id), "receipt", "evidence"];
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -488,92 +476,106 @@ export const ArchitecturePage: React.FC = () => {
   return (
     <div className="bg-paper text-ink">
       <div ref={storyRef} className="relative">
-        {/* Desktop chapter rail */}
+        {/* Desktop chapter rail: only present while a chapter is being read (not over the opening or after the receipt) */}
         <div className="pointer-events-none sticky top-[45vh] z-30 hidden h-0 lg:block">
-          <nav
-            aria-label="Story chapters"
-            className="pointer-events-auto absolute right-4 top-0 flex -translate-y-1/2 flex-col items-center rounded-full border border-rule-strong bg-paper p-1 dark:bg-paper-2"
-          >
-            <span aria-hidden="true" className="absolute bottom-6 top-6 w-px bg-rule-strong" />
-            {CHAPTERS.map((c, i) => {
-              const on = i === current;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-current={on ? "location" : undefined}
-                  aria-label={`Stage ${c.step}: ${c.title}`}
-                  title={c.title}
-                  onClick={() => jump(i)}
-                  className={`group relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-sm font-semibold transition-colors duration-[120ms] motion-reduce:transition-none ${focusLight} ${
-                    on ? "text-paper dark:text-accent-ink" : "bg-paper text-ink-2 hover:bg-paper-3 dark:bg-paper-2 dark:hover:bg-paper-3"
-                  }`}
+          <div className="absolute right-4 top-0 -translate-y-1/2">
+                          {current >= 0 && (
+                <motion.nav
+                  key="rail"
+                  aria-label="Story chapters"
+                  initial={reduce ? false : { opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
+                  className="pointer-events-auto relative flex flex-col items-center rounded-full border border-rule-strong bg-paper p-1 dark:bg-paper-2"
                 >
-                  {on && (
-                    <motion.span
-                      layoutId="rail-pill"
-                      transition={pillTransition}
-                      className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
-                    />
-                  )}
-                  <span className="relative">{c.step}</span>
-                  <span
-                    className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-input bg-ink px-2.5 py-1 font-body text-xs font-medium text-paper opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-accent dark:text-accent-ink"
-                  >
-                    {c.title}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+                  <span aria-hidden="true" className="absolute bottom-6 top-6 w-px bg-rule-strong" />
+                  {CHAPTERS.map((c, i) => {
+                    const on = i === current;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-current={on ? "location" : undefined}
+                        aria-label={`Stage ${c.step}: ${c.title}`}
+                        title={c.title}
+                        onClick={() => jump(i)}
+                        className={`group relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-sm font-semibold transition-colors duration-[120ms] motion-reduce:transition-none ${focusLight} ${
+                          on ? "text-paper dark:text-accent-ink" : "bg-paper text-ink-2 hover:bg-paper-3 dark:bg-paper-2 dark:hover:bg-paper-3"
+                        }`}
+                      >
+                        {on && (
+                          <motion.span
+                            layoutId="rail-pill"
+                            transition={pillTransition}
+                            className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
+                          />
+                        )}
+                        <span className="relative">{c.step}</span>
+                        <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-input bg-ink px-2.5 py-1 font-body text-xs font-medium text-paper opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-accent dark:text-accent-ink">
+                          {c.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </motion.nav>
+              )}
+                      </div>
         </div>
 
-        {/* Mobile top progress and chapter jump */}
-        <nav
-          aria-label="Story chapters, compact"
-          className="sticky top-[53px] z-30 border-b border-rule bg-paper lg:hidden dark:bg-paper-2"
-        >
-          <div className="h-[3px] w-full bg-paper-3">
-            {reduce ? (
-              <div className="h-full origin-left bg-accent" style={{ width: `${((current + 1) / CHAPTERS.length) * 100}%` }} />
-            ) : (
-              <motion.div className="h-full origin-left bg-accent" style={{ scaleX: smooth }} />
+        {/* Mobile chapter bar: same rule, overlaid so it never pushes content */}
+        <div className="sticky top-[53px] z-30 h-0 lg:hidden">
+                      {current >= 0 && (
+              <motion.nav
+                key="bar"
+                aria-label="Story chapters, compact"
+                initial={reduce ? false : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
+                className="border-b border-rule bg-paper dark:bg-paper-2"
+              >
+                <div className="h-[3px] w-full bg-paper-3">
+                  {reduce ? (
+                    <div className="h-full origin-left bg-accent" style={{ width: `${((current + 1) / CHAPTERS.length) * 100}%` }} />
+                  ) : (
+                    <motion.div className="h-full origin-left bg-accent" style={{ scaleX: smooth }} />
+                  )}
+                </div>
+                <div className="mx-auto flex max-w-xl px-2">
+                  {CHAPTERS.map((c, i) => {
+                    const on = i === current;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-current={on ? "location" : undefined}
+                        aria-label={`Stage ${c.step}: ${c.title}`}
+                        onClick={() => jump(i)}
+                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-input px-1 text-sm ${focusLight} ${
+                          on ? "flex-[3] font-medium text-ink" : "flex-1 text-ink-muted"
+                        }`}
+                      >
+                        <span
+                          className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                            on ? "text-paper dark:text-accent-ink" : "bg-paper-3"
+                          }`}
+                        >
+                          {on && (
+                            <motion.span
+                              layoutId="bar-pill"
+                              transition={pillTransition}
+                              className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
+                            />
+                          )}
+                          <span className="relative">{c.step}</span>
+                        </span>
+                        {on && <span className="truncate">{c.shortLabel}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.nav>
             )}
-          </div>
-          <div className="mx-auto flex max-w-xl px-2">
-            {CHAPTERS.map((c, i) => {
-              const on = i === current;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-current={on ? "location" : undefined}
-                  aria-label={`Stage ${c.step}: ${c.title}`}
-                  onClick={() => jump(i)}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-input px-1 text-sm ${focusLight} ${
-                    on ? "flex-[3] font-medium text-ink" : "flex-1 text-ink-muted"
-                  }`}
-                >
-                  <span
-                    className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
-                      on ? "text-paper dark:text-accent-ink" : "bg-paper-3"
-                    }`}
-                  >
-                    {on && (
-                      <motion.span
-                        layoutId="bar-pill"
-                        transition={pillTransition}
-                        className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
-                      />
-                    )}
-                    <span className="relative">{c.step}</span>
-                  </span>
-                  {on && <span className="truncate">{c.shortLabel}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+                  </div>
 
         {/* ---------------------------------------------------------- opening */}
         <section
@@ -584,7 +586,7 @@ export const ArchitecturePage: React.FC = () => {
           <div className={`${INNER} py-10 sm:py-20`}>
             <h1
               id="story-title"
-              className="min-w-0 max-w-5xl break-words font-display font-semibold leading-[0.96] tracking-[-0.035em] text-balance text-[clamp(2.6rem,8.4vw,6.75rem)]"
+              className="min-w-0 max-w-5xl break-words font-display font-semibold leading-[0.96] tracking-[-0.035em] text-balance text-[clamp(2.6rem,7.2vw,6.25rem)]"
             >
               {[
                 <>How QuantNiti turns</>,
@@ -630,25 +632,22 @@ export const ArchitecturePage: React.FC = () => {
           {(t) => (
             <>
               <ChapterHead chapter={CHAPTERS[0]} t={t} />
-              <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <Stat count value="61" label="stocks in the eligible universe" t={t} size="text-[clamp(7rem,26vw,13rem)]" />
+              <div className={`${GAP_L} grid items-center gap-12 lg:grid-cols-12 lg:gap-16`}>
+                <div className="lg:col-span-4">
+                  <Stat count value="61" label="stocks in the eligible universe" t={t} size="text-[clamp(5.5rem,17vw,9.5rem)]" />
                 </div>
-                <div className="lg:col-span-7">
-                  <FoundationStoryIllustration tone="light" className="mx-auto max-w-[640px]" />
+                <div className="lg:col-span-8">
+                  <FoundationStoryIllustration tone="light" className="mx-auto max-w-[620px]" />
                 </div>
               </div>
-              <dl className={`mt-12 grid grid-cols-1 border-y ${t.rule} sm:grid-cols-2 sm:divide-x ${"sm:divide-rule-strong"}`}>
-                {[
+              <Facts
+                className={GAP_L}
+                t={t}
+                items={[
                   { v: "₹10 Cr", l: "minimum average daily traded value" },
                   { v: "0.15%", l: "maximum bid-ask spread" },
-                ].map((f, i) => (
-                  <div key={f.l} className={`flex items-baseline gap-4 py-5 sm:block sm:py-6 ${i === 1 ? "border-t sm:border-t-0 sm:pl-8 " + t.rule : ""}`}>
-                    <dd className={`${BIG_NUM} m-0 text-4xl sm:text-5xl`}>{f.v}</dd>
-                    <dt className={`text-sm ${t.body} sm:mt-2`}>{f.l}</dt>
-                  </div>
-                ))}
-              </dl>
+                ]}
+              />
               <Prose chapter={CHAPTERS[0]} t={t} />
               <Engineers lines={CHAPTERS[0].hood} t={t} />
             </>
@@ -660,15 +659,15 @@ export const ArchitecturePage: React.FC = () => {
           {(t) => (
             <>
               <ChapterHead chapter={CHAPTERS[1]} t={t} center />
-              <div className="mx-auto mt-10 max-w-2xl">
+              <div className={`mx-auto ${GAP_L} max-w-xl`}>
                 <WeatherStoryIllustration tone="dark" active={regime} />
               </div>
-              <div className="mx-auto mt-10 max-w-3xl text-center">
+              <div className={`mx-auto ${GAP_M} max-w-3xl text-center`}>
                 <p className={`text-sm ${t.muted}`}>Pick a phase to see how long it typically lasts</p>
                 <Segmented
                   label="Market regime"
                   t={t}
-                  className="mt-3 justify-center"
+                  className="mt-4 justify-center"
                   options={REGIMES.map((r) => ({
                     key: r.key,
                     pressed: regime === r.key,
@@ -681,10 +680,10 @@ export const ArchitecturePage: React.FC = () => {
                     ),
                   }))}
                 />
-                <p aria-live="polite" className={`${BIG_NUM} mt-6 text-[clamp(5rem,20vw,11rem)]`}>
+                <p aria-live="polite" className={`${BIG_NUM} mt-10 text-[clamp(4rem,14vw,8.5rem)]`}>
                   <CountText text={`${REGIME_DAYS[regime].toFixed(1)}d`} />
                 </p>
-                <p className={`mt-2 text-base ${t.body}`}>{REGIMES.find((r) => r.key === regime)?.blurb}</p>
+                <p className={`mt-3 text-base ${t.body}`}>{REGIMES.find((r) => r.key === regime)?.blurb}</p>
               </div>
               <Prose chapter={CHAPTERS[1]} t={t} />
               <Engineers lines={CHAPTERS[1].hood} t={t} />
@@ -697,27 +696,31 @@ export const ArchitecturePage: React.FC = () => {
           {(t) => (
             <>
               <ChapterHead chapter={CHAPTERS[2]} t={t} />
-              <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
+              <div className={`${GAP_L} grid items-center gap-12 lg:grid-cols-12 lg:gap-16`}>
                 <div className="order-2 pr-12 sm:pr-0 lg:order-1 lg:col-span-7">
-                  <RangeStoryIllustration tone="light" showRange={showRange} className="mx-auto max-w-[640px]" />
+                  <RangeStoryIllustration tone="light" showRange={showRange} className="mx-auto max-w-[620px]" />
                   <Segmented
                     label="Forecast view"
                     t={t}
-                    className="mt-4 justify-center"
+                    className="mt-6 justify-center"
                     options={[
                       { key: "one", pressed: !showRange, onClick: () => setShowRange(false), node: "One guess" },
                       { key: "range", pressed: showRange, onClick: () => setShowRange(true), node: "A range" },
                     ]}
                   />
                 </div>
-                <div className="order-1 space-y-8 lg:order-2 lg:col-span-5">
+                <div className="order-1 lg:order-2 lg:col-span-5">
                   <Stat count value="79% to 81%" label="real-price coverage out of sample" t={t} size="text-[clamp(2.5rem,10.5vw,5rem)] lg:text-[clamp(2.25rem,3.7vw,4rem)]" />
-                  <div className={`grid grid-cols-2 gap-6 border-t lg:grid-cols-1 xl:grid-cols-2 ${t.rule} pt-6`}>
-                    <Stat value="16" label="signals feed the model" t={t} size="text-5xl" />
-                    <Stat value="1M, 3M, 6M" label="horizons checked" t={t} size="text-2xl sm:text-3xl" />
-                  </div>
                 </div>
               </div>
+              <Facts
+                className={GAP_L}
+                t={t}
+                items={[
+                  { v: "16", l: "signals feed the model" },
+                  { v: "1M, 3M, 6M", l: "horizons checked" },
+                ]}
+              />
               <Prose chapter={CHAPTERS[2]} t={t} />
               <Engineers lines={CHAPTERS[2].hood} t={t} />
             </>
@@ -728,28 +731,25 @@ export const ArchitecturePage: React.FC = () => {
         <Chapter chapter={CHAPTERS[3]} tone="dark" reduce={reduce} ghost={false}>
           {(t) => (
             <>
-              <div className="grid items-end gap-6 lg:grid-cols-12">
+              <div className="grid items-end gap-10 lg:grid-cols-12">
                 <div className="lg:col-span-7">
                   <ChapterHead chapter={CHAPTERS[3]} t={t} />
                 </div>
                 <div className="lg:col-span-5">
-                  <Stat count value="22%" label="cap on any single stock" t={t} size="text-[clamp(6rem,22vw,11rem)]" />
+                  <Stat count value="22%" label="cap on any single stock" t={t} size="text-[clamp(5rem,16vw,9rem)]" />
                 </div>
               </div>
-              <div className="mt-10">
-                <DiversificationStoryIllustration tone="dark" className="mx-auto max-w-[720px]" />
+              <div className={GAP_L}>
+                <DiversificationStoryIllustration tone="dark" className="mx-auto max-w-[680px]" />
               </div>
-              <dl className={`mt-10 grid grid-cols-2 border-y ${t.rule} divide-x divide-graphite-muted/40`}>
-                {[
+              <Facts
+                className={GAP_L}
+                t={t}
+                items={[
                   { v: "1.764", l: "diversification ratio" },
                   { v: "0.61%", l: "cash drag at ₹1L" },
-                ].map((f, i) => (
-                  <div key={f.l} className={`py-6 ${i === 1 ? "pl-5 sm:pl-8" : "pr-5"}`}>
-                    <dd className={`${BIG_NUM} m-0 text-[clamp(2.25rem,8vw,4.5rem)]`}>{f.v}</dd>
-                    <dt className={`mt-2 text-sm ${t.body}`}>{f.l}</dt>
-                  </div>
-                ))}
-              </dl>
+                ]}
+              />
               <Prose chapter={CHAPTERS[3]} t={t} layout="three" />
               <Engineers lines={CHAPTERS[3].hood} t={t} />
             </>
@@ -761,28 +761,20 @@ export const ArchitecturePage: React.FC = () => {
           {(t) => (
             <>
               <ChapterHead chapter={CHAPTERS[4]} t={t} />
-              <div className="mt-10">
-                <GuardrailsStoryIllustration tone="light" className="mx-auto max-w-[760px]" />
+              <div className={GAP_L}>
+                <GuardrailsStoryIllustration tone="light" className="mx-auto max-w-[680px]" />
               </div>
-              <dl className={`mt-10 grid grid-cols-1 border-y ${t.rule} lg:grid-cols-3 lg:divide-x lg:divide-rule-strong`}>
-                {[
-                  { v: "16.4 bps", l: "delivery cost on ₹9L (0.164%)" },
+              <div className={`${GAP_L} max-w-xl`}>
+                <Stat count value="16.4 bps" label="delivery cost on ₹9L (0.164%)" t={t} size="text-[clamp(3rem,9vw,5.5rem)]" />
+              </div>
+              <Facts
+                className={GAP_M}
+                t={t}
+                items={[
                   { v: "15.0 bps", l: "default cost (0.15%)" },
                   { v: "3 tiers", l: "AI shield checks" },
-                ].map((f, i) => (
-                  <div
-                    key={f.l}
-                    className={`flex items-baseline justify-between gap-4 py-5 lg:block lg:py-8 ${
-                      i > 0 ? `border-t lg:border-t-0 lg:pl-6 ${t.rule}` : "lg:pr-6"
-                    }`}
-                  >
-                    <dd className={`${BIG_NUM} m-0 text-[clamp(1.75rem,7vw,2.75rem)] lg:text-[clamp(1.75rem,3.4vw,3.5rem)] break-words`}>
-                      {i === 0 ? <CountText text={f.v} /> : f.v}
-                    </dd>
-                    <dt className={`text-right text-sm ${t.body} lg:mt-2 lg:text-left`}>{f.l}</dt>
-                  </div>
-                ))}
-              </dl>
+                ]}
+              />
               <Prose chapter={CHAPTERS[4]} t={t} />
               <Engineers lines={CHAPTERS[4].hood} t={t} />
             </>
@@ -795,8 +787,8 @@ export const ArchitecturePage: React.FC = () => {
           aria-labelledby="receipt-title"
           className={`relative overflow-hidden ${dark.band} ${dark.text}`}
         >
-          <div className={`${INNER} py-16 sm:py-24`}>
-            <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className={`${INNER} ${SECTION_PY}`}>
+            <div className="grid items-start gap-14 lg:grid-cols-12 lg:gap-16">
             <div className="lg:sticky lg:top-24 lg:col-span-5">
               <p className={`text-base font-medium ${dark.accent}`}>The end of the story</p>
               <h2
@@ -892,9 +884,9 @@ export const ArchitecturePage: React.FC = () => {
         </section>
 
         {/* ---------------------------------------------------------- evidence */}
-        <section aria-labelledby="evidence-title" className={`${light.band} ${light.text}`}>
-          <div className={`${INNER} space-y-20 py-16 sm:space-y-24 sm:py-24`}>
-            <div>
+        <section id="evidence" aria-labelledby="evidence-title" className={`${light.band} ${light.text}`}>
+          <div className={`${INNER} ${SECTION_PY}`}>
+            <div className="max-w-2xl">
               <p className={`text-base font-medium ${light.accent}`}>Behind the receipt</p>
               <h2
                 id="evidence-title"
@@ -903,130 +895,21 @@ export const ArchitecturePage: React.FC = () => {
                 The evidence
               </h2>
             </div>
-
-            {/* scorecard */}
-            <div className="space-y-8">
-              <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
-                <div className="lg:col-span-7">
-                  <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-                    Hit rate and 80% range coverage
-                  </h3>
-                  <p className={`mt-2 text-base ${light.body}`}>
-                    Calibrated across <span className="font-mono font-tabular text-ink">820</span> out-of-sample
-                    observations. Hit rate is how often the direction call was right; coverage is how often the real
-                    price stayed inside the 80% range.
-                  </p>
-                </div>
-                <p className="flex items-start gap-2 text-sm text-profit lg:col-span-5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>No future data is ever leaked into any historical prediction.</span>
-                </p>
-              </div>
-              <div className={`grid border-t-2 border-ink md:grid-cols-3 md:divide-x md:divide-rule-strong`}>
-                {HORIZON_SCORECARD.map((row, i) => (
-                  <div key={row.horizon} className={`space-y-5 py-6 md:py-8 ${i > 0 ? "border-t border-rule-strong md:border-t-0 md:pl-6" : "md:pr-6"} ${i === 1 ? "md:px-6" : ""}`}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono font-tabular text-base font-semibold">{row.horizon}</span>
-                      <span className="text-xs text-ink-muted">820 checks</span>
-                    </div>
-                    <div>
-                      <p className={`${BIG_NUM} text-4xl sm:text-5xl`}>{row.hitRate.toFixed(2)}%</p>
-                      <p className="mt-1 text-sm text-ink-2">Directional hit rate</p>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-3 dark:bg-paper">
-                        <div className="h-full rounded-full bg-accent" style={{ width: `${row.hitRate}%` }} />
-                      </div>
-                    </div>
-                    <div>
-                      <p className={`${BIG_NUM} text-4xl text-profit sm:text-5xl`}>{row.coverage.toFixed(2)}%</p>
-                      <p className="mt-1 text-sm text-ink-2">80% range coverage</p>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-3 dark:bg-paper">
-                        <div className="h-full rounded-full bg-profit" style={{ width: `${row.coverage}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid gap-16 xl:grid-cols-2 xl:gap-12">
-              {/* crisis */}
-              <div className="space-y-6">
-                <div className="border-t-2 border-ink pt-4">
-                  <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Crisis replay</h3>
-                  <p className={`mt-2 text-base ${light.body}`}>
-                    How the market-weather stage labelled major NSE market cycles after the fact.
-                  </p>
-                </div>
-                <div className="space-y-6">
-                  {CRISIS_REPLAYS.map((crisis) => (
-                    <div key={crisis.period} className="space-y-2">
-                      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-                        <span className="text-base font-semibold">{crisis.period}</span>
-                        <span className="break-words font-mono font-tabular text-xs text-ink-2">
-                          {crisis.segments.map((s) => `${s.pct.toFixed(1)}% ${s.label}`).join(" / ")}
-                        </span>
-                      </div>
-                      <div className="flex h-4 gap-0.5 overflow-hidden rounded-full bg-paper-3 dark:bg-paper">
-                        {crisis.segments.map((seg) => (
-                          <div
-                            key={seg.label}
-                            style={{ width: `${seg.pct}%` }}
-                            className={seg.tone === "profit" ? "h-full bg-profit" : seg.tone === "loss" ? "h-full bg-loss" : "h-full bg-warning"}
-                            title={`${seg.label}: ${seg.pct}%`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* ablation */}
-              <div className="space-y-6">
-                <div className="border-t-2 border-ink pt-4">
-                  <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">LightGBM ablation</h3>
-                  <p className={`mt-2 text-base ${light.body}`}>
-                    Rank IC (how well a ranking matches later returns) across{" "}
-                    <span className="font-mono font-tabular text-ink">61</span> NSE stocks and{" "}
-                    <span className="font-mono font-tabular text-ink">1,235</span> dates. Higher is better.
-                  </p>
-                </div>
-                <div className="space-y-6">
-                  {HORIZON_SCORECARD.map((row) => (
-                    <div key={row.horizon} className="space-y-2">
-                      <div className="flex flex-wrap justify-between gap-x-3 font-mono font-tabular text-xs">
-                        <span className="font-semibold">{row.horizon}</span>
-                        <span className="text-loss">LightGBM {row.lgbmRankIc.toFixed(4)}</span>
-                        <span className="text-profit">Stat ML +{row.statRankIc.toFixed(4)}</span>
-                      </div>
-                      <div className="grid h-3 grid-cols-2 gap-0.5">
-                        <div className="flex justify-end overflow-hidden rounded-l-full bg-paper-3 dark:bg-paper">
-                          <div className="h-full rounded-l-full bg-loss" style={{ width: `${Math.min(100, Math.abs(row.lgbmRankIc) * 900)}%` }} />
-                        </div>
-                        <div className="flex justify-start overflow-hidden rounded-r-full bg-paper-3 dark:bg-paper">
-                          <div className="h-full rounded-r-full bg-profit" style={{ width: `${Math.min(100, row.statRankIc * 900)}%` }} />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* tech stack + calls to action */}
-            <div className="space-y-10">
-              <div className="border-t-2 border-ink pt-4">
+            <div className="mt-20 space-y-24 sm:mt-28 sm:space-y-36">
+              <Scorecard />
+              <CrisisReplay />
+              <Ablation />
+              <div className="border-t border-rule-strong pt-12 sm:pt-16">
                 <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Built with</h3>
-                <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
+                <ul className="m-0 mt-6 flex list-none flex-wrap gap-x-8 gap-y-3 p-0">
                   {TECH_STACK.map((tech) => (
-                    <li key={tech} className="inline-flex items-center gap-1.5 text-base text-ink-2">
-                      <Check className="h-4 w-4 text-accent" strokeWidth={3} aria-hidden="true" />
+                    <li key={tech} className="text-base text-ink-2">
                       {tech}
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className={`flex flex-col gap-6 rounded-card bg-graphite p-6 text-graphite-ink sm:p-10 lg:flex-row lg:items-center lg:justify-between`}>
+              <div className="flex flex-col gap-8 rounded-card bg-graphite p-8 text-graphite-ink sm:p-12 lg:flex-row lg:items-center lg:justify-between">
                 <p className="max-w-md font-display text-2xl font-semibold leading-tight tracking-tight text-balance sm:text-3xl">
                   Now see it work on your own money.
                 </p>
