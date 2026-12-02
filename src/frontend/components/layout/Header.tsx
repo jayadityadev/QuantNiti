@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu } from "lucide-react";
+import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu, LogIn, LogOut } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppStore } from "../../store/useAppStore";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
+import { AuthModal } from "../auth/AuthModal";
 
 interface HeaderProps {
   onCompareClick?: () => void;
@@ -20,7 +21,8 @@ export function Header({
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const { activeRegime, openModal } = useAppStore();
+  const { activeRegime, openModal, user, isAuthenticated, logout } = useAppStore();
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -226,12 +228,34 @@ export function Header({
                     <Maximize2 className="w-4 h-4 text-accent shrink-0" />
                     <span>Toggle viewport</span>
                   </button>
+
+                  <button
+                    data-testid="auth-menu-btn"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      if (isAuthenticated) logout();
+                      else setIsAuthOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap border-t border-rule"
+                  >
+                    {isAuthenticated ? (
+                      <LogOut className="w-4 h-4 text-accent shrink-0" />
+                    ) : (
+                      <LogIn className="w-4 h-4 text-accent shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {isAuthenticated ? `Sign out ${user?.email ?? ""}` : "Sign in or create account"}
+                    </span>
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
         </div>
       </div>
+      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </header>
   );
 }

@@ -15,6 +15,7 @@ import { GlassCard } from "../ui/GlassCard";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { GhostButton } from "../ui/GhostButton";
 import { ProgressBar } from "../ui/ProgressBar";
+import { AuthModal } from "../auth/AuthModal";
 import { QUIZ_QUESTIONS, calculatePersonaResult } from "./personaScoring";
 import { QuizAnswers, PersonaResult } from "./types";
 
@@ -29,6 +30,7 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [questionIndex, setQuestionIndex] = useState<number>(0);
   const [answers, setAnswers] = useState<QuizAnswers>({});
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   const currentQuestion = QUIZ_QUESTIONS[questionIndex];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
@@ -170,6 +172,14 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
                 >
                   Get started
                 </PrimaryButton>
+                {/* Returning users sign in here; success marks them onboarded */}
+                <button
+                  type="button"
+                  onClick={() => setIsAuthOpen(true)}
+                  className="mt-3 font-body text-xs text-ink-muted hover:text-ink underline rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Already have an account? Sign in
+                </button>
               </div>
             </motion.div>
           )}
@@ -334,6 +344,7 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
           Your risk persona is advisory and can be updated anytime in the Grow tab.
         </p>
       </div>
+      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </div>
   );
 };

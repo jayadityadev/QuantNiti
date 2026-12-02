@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { AuthSession, loadAuthSession, saveAuthSession } from "../services/authSession";
 
 export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
@@ -28,6 +29,7 @@ export interface AppStoreState {
   isOnboarded: boolean;
   user: any | null;
   token: string | null;
+  refreshToken: string | null;
   isAuthenticated: boolean;
   activeModal: string | null;
   modalPayload: any;
@@ -43,6 +45,7 @@ export interface AppStoreState {
   setIsOnboarded: (onboarded: boolean) => void;
   setUser: (user: any | null) => void;
   setToken: (token: string | null) => void;
+  setSession: (session: AuthSession | null) => void;
   logout: () => void;
   setActiveRegime: (regime: any) => void;
   setCurrentBasket: (basket: any) => void;
@@ -142,6 +145,8 @@ function loadRiskPersona(): RiskPersona {
   return "Balanced";
 }
 
+const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
+
 export const useAppStore = create<AppStoreState>((set) => ({
   activeTab: "home",
   theme: "light",
@@ -149,9 +154,10 @@ export const useAppStore = create<AppStoreState>((set) => ({
   horizon: "6M",
   riskPersona: loadRiskPersona(),
   isOnboarded: loadIsOnboarded(),
-  user: null,
-  token: null,
-  isAuthenticated: false,
+  user: initialSession?.user ?? null,
+  token: initialSession?.accessToken ?? null,
+  refreshToken: initialSession?.refreshToken ?? null,
+  isAuthenticated: !!initialSession,
   activeRegime: null,
   currentBasket: null,
   activePortfolioId: loadActivePortfolioId(),
@@ -190,7 +196,19 @@ export const useAppStore = create<AppStoreState>((set) => ({
   },
   setUser: (user) => set({ user, isAuthenticated: !!user }),
   setToken: (token) => set({ token, isAuthenticated: !!token }),
-  logout: () => set({ user: null, token: null, isAuthenticated: false }),
+  setSession: (session) => {
+    saveAuthSession(session);
+    set({
+      user: session?.user ?? null,
+      token: session?.accessToken ?? null,
+      refreshToken: session?.refreshToken ?? null,
+      isAuthenticated: !!session,
+    });
+  },
+  logout: () => {
+    saveAuthSession(null);
+    set({ user: null, token: null, refreshToken: null, isAuthenticated: false });
+  },
   setActiveRegime: (activeRegime) => set({ activeRegime }),
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
   setActivePortfolioId: (activePortfolioId) => {

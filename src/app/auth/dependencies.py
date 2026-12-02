@@ -66,6 +66,20 @@ async def get_current_user(
     return user
 
 
+async def get_user_or_guest(
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> Optional[User]:
+    """Guest fallback for write routes: None without a token, 401 for a bad one.
+
+    A client that sends an expired token must learn it is signed out; treating it
+    as a guest would report its write as saved while discarding it.
+    """
+    if not token:
+        return None
+    return await get_current_user(token=token, db=db)
+
+
 async def get_optional_user(
     token: Optional[str] = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),

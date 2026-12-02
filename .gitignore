@@ -10,6 +10,7 @@ htmlcov/
 
 # Local cache data
 data/cache/
+data/.jwt_secret*
 *.parquet
 *.db
 *.sqlite3

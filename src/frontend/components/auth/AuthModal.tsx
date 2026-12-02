@@ -3,12 +3,7 @@ import { createPortal } from "react-dom";
 import { Lock, Mail, User, ArrowRight, ShieldCheck, X, Loader2 } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
 import { apiUrl } from "../../config";
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  full_name?: string;
-}
+import { describeAuthError, readAuthResponse } from "../../services/authSession";
 
 export interface AuthLoginPayload {
   email: string;
@@ -21,16 +16,6 @@ export interface AuthRegisterPayload {
   full_name?: string;
 }
 
-export interface AuthSuccessPayload {
-  access_token: string;
-  token_type?: string;
-  user: AuthUser;
-}
-
-export interface AuthErrorPayload {
-  detail?: string;
-}
-
 export interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -38,7 +23,7 @@ export interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
-  const { setUser, setToken, setIsOnboarded } = useAppStore();
+  const { setSession, setIsOnboarded } = useAppStore();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,28 +51,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         body: JSON.stringify(payload),
       });
 
-      const data = (await response.json()) as Partial<AuthSuccessPayload> & AuthErrorPayload;
-
-      if (!response.ok || !data.access_token || !data.user) {
-        throw new Error(
-          typeof data.detail === "string" && data.detail.length > 0
-            ? data.detail
-            : "Authentication failed"
-        );
-      }
-
-      // Store JWT credentials and authenticated user in memory
-      setToken(data.access_token);
-      setUser(data.user);
+      // Persists the JWT pair and user so a reload keeps the user signed in
+      setSession(await readAuthResponse(response));
       setIsOnboarded(true);
       onClose();
       onSuccess?.();
     } catch (err: unknown) {
-      setErrorMessage(
-        err instanceof Error && err.message
-          ? err.message
-          : "An unexpected error occurred. Please try again."
-      );
+      setErrorMessage(describeAuthError(err));
     } finally {
       setIsLoading(false);
     }

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth.dependencies import get_current_user, get_optional_user
+from app.auth.dependencies import get_current_user, get_optional_user, get_user_or_guest
 from app.db.models import (
     BasketHolding,
     PaperTradeOrder,
@@ -272,7 +272,7 @@ async def create_basket(
 @router.post("/workspace/trades", status_code=status.HTTP_201_CREATED)
 async def place_paper_trade(
     payload: PaperTradeRequest,
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_user_or_guest),
     db: AsyncSession = Depends(get_db),
 ):
     """Execute a simulated paper trade order within the active workspace."""
@@ -324,7 +324,7 @@ async def place_paper_trade(
 async def update_basket_holdings(
     basket_id: str,
     payload: UpdateHoldingsRequest,
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_user_or_guest),
     db: AsyncSession = Depends(get_db),
 ):
     """Replace and update holdings for a specific portfolio basket."""
@@ -378,7 +378,7 @@ async def update_basket_holdings(
 @router.put("/workspace/risk-calibration")
 async def update_risk_calibration(
     payload: RiskCalibrationRequest,
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(get_user_or_guest),
     db: AsyncSession = Depends(get_db),
 ):
     """Update risk calibration settings for user's workspace."""
