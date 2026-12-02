@@ -8,6 +8,10 @@ from pydantic import BaseModel, model_validator
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# The fallback JWT secret this repo once shipped. It is public, so tokens signed with it can be
+# forged by anyone: refuse it as the configured secret in every environment.
+PUBLISHED_JWT_SECRET = "quantniti-super-secure-jwt-key-2026-dev"
+
 
 def load_env(path: Path = REPO_ROOT / ".env") -> Dict[str, str]:
     """Return the process environment layered over the values in the .env file.
@@ -101,6 +105,11 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def ensure_jwt_secret(self) -> "Settings":
+        if self.jwt_secret == PUBLISHED_JWT_SECRET:
+            raise RuntimeError(
+                "SECRET_KEY/JWT_SECRET is set to the default secret published in this repository. "
+                "Set a private value, or unset it to have one generated."
+            )
         if not self.jwt_secret:
             self.jwt_secret = self._load_or_create_jwt_secret(self.jwt_secret_file)
         return self
