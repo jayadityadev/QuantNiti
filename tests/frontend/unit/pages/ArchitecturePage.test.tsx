@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ArchitecturePage } from "../../../../src/frontend/pages/ArchitecturePage";
@@ -90,7 +90,7 @@ describe("ArchitecturePage (story)", () => {
     expect(screen.getByText(/_load_real_stale_cache/)).not.toBeVisible();
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/_load_real_stale_cache/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/_load_real_stale_cache/)).toBeVisible());
   });
 
   it("keeps the key figures and the receipt", () => {

@@ -1,8 +1,9 @@
 /* Hallmark · Cobalt tokens only · Variant B "The receipt": one editorial scroll that follows a recommendation from raw prices to your portfolio and ends in an itemised receipt */
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { animate, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ArrowDown, ArrowRight, Check, ChevronDown, ShieldCheck } from "lucide-react";
+import { DUR, EASE, SPRING, STAGGER } from "../components/architecture/storyMotion";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import {
   DiversificationStoryIllustration,
@@ -175,6 +176,7 @@ interface ToneClasses {
   focus: string;
   chip: string;
   chipOn: string;
+  pill: string;
 }
 
 const TONES: Record<IllustrationTone, ToneClasses> = {
@@ -187,7 +189,8 @@ const TONES: Record<IllustrationTone, ToneClasses> = {
     rule: "border-rule-strong",
     focus: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
     chip: "border-rule-strong text-ink hover:bg-paper-2 dark:hover:bg-paper-2",
-    chipOn: "border-ink bg-ink text-paper dark:border-accent dark:bg-accent dark:text-accent-ink",
+    chipOn: "border-transparent text-paper dark:text-accent-ink",
+    pill: "bg-ink dark:bg-accent",
   },
   dark: {
     band: "bg-graphite",
@@ -198,7 +201,8 @@ const TONES: Record<IllustrationTone, ToneClasses> = {
     rule: "border-graphite-muted/40",
     focus: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-secondary",
     chip: "border-graphite-muted/50 text-graphite-ink hover:bg-graphite-2",
-    chipOn: "border-graphite-ink bg-graphite-ink text-graphite",
+    chipOn: "border-transparent text-graphite",
+    pill: "bg-graphite-ink",
   },
 };
 
@@ -206,26 +210,6 @@ const INNER = "mx-auto w-full max-w-6xl px-5 sm:px-8 lg:pl-10 lg:pr-24";
 const BIG_NUM = "font-mono font-tabular font-semibold tracking-tight leading-none";
 
 /* ------------------------------------------------------------------ small pieces */
-
-const Reveal: React.FC<{ children: React.ReactNode; className?: string; delay?: number; reduce: boolean }> = ({
-  children,
-  className,
-  delay = 0,
-  reduce,
-}) =>
-  reduce ? (
-    <div className={className}>{children}</div>
-  ) : (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.45, delay, ease: [0.16, 1, 0.3, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
 
 const GhostNumeral: React.FC<{ step: number; tone: IllustrationTone; reduce: boolean; sectionRef: React.RefObject<HTMLElement> }> = ({
   step,
@@ -270,13 +254,12 @@ const Chapter: React.FC<{
   );
 };
 
-const ChapterHead: React.FC<{ chapter: Chapter; t: ToneClasses; reduce: boolean; center?: boolean }> = ({
+const ChapterHead: React.FC<{ chapter: Chapter; t: ToneClasses; center?: boolean }> = ({
   chapter,
   t,
-  reduce,
   center,
 }) => (
-  <Reveal reduce={reduce} className={center ? "text-center" : ""}>
+  <div className={center ? "text-center" : ""}>
     <p className={`text-base font-medium ${t.accent}`}>Stage {chapter.step}</p>
     <h2
       id={`${chapter.id}-title`}
@@ -284,45 +267,62 @@ const ChapterHead: React.FC<{ chapter: Chapter; t: ToneClasses; reduce: boolean;
     >
       {chapter.title}
     </h2>
-  </Reveal>
+  </div>
 );
 
 const Engineers: React.FC<{ lines: string[]; t: ToneClasses }> = ({ lines, t }) => {
+  const reduce = useReducedMotion() ?? false;
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
   const id = useId().replace(/:/g, "");
+  const toggle = () => {
+    if (!open) setShown(true);
+    setOpen((v) => !v);
+  };
   return (
     <div className={`mt-10 border-t ${t.rule} pt-2`}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         className={`-ml-2 inline-flex min-h-[44px] items-center gap-2 rounded-input px-2 text-sm font-medium ${t.muted} ${t.focus}`}
       >
         <ChevronDown
-          className={`h-4 w-4 transition-transform duration-[120ms] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 transition-transform duration-[150ms] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
         For the engineers
       </button>
-      <ul id={id} hidden={!open} className="m-0 mt-1 list-none space-y-1.5 p-0">
-        {lines.map((h) => (
-          <li key={h} className={`font-mono text-xs leading-relaxed ${t.body} [overflow-wrap:anywhere]`}>
-            {h}
-          </li>
-        ))}
-      </ul>
+      <motion.div
+        id={id}
+        hidden={!shown}
+        initial={false}
+        animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
+        transition={reduce ? { duration: 0 } : { duration: DUR.short, ease: EASE }}
+        onAnimationComplete={() => {
+          if (!open) setShown(false);
+        }}
+        className="overflow-hidden"
+      >
+        <ul className="m-0 mt-1 list-none space-y-1.5 p-0">
+          {lines.map((h) => (
+            <li key={h} className={`font-mono text-xs leading-relaxed ${t.body} [overflow-wrap:anywhere]`}>
+              {h}
+            </li>
+          ))}
+        </ul>
+      </motion.div>
     </div>
   );
 };
 
-const Prose: React.FC<{ chapter: Chapter; t: ToneClasses; reduce: boolean; layout?: "split" | "three" }> = ({
+const Prose: React.FC<{ chapter: Chapter; t: ToneClasses; layout?: "split" | "three" }> = ({
   chapter,
   t,
-  reduce,
   layout = "split",
 }) => (
-  <Reveal reduce={reduce} className={`mt-12 grid gap-8 ${layout === "three" ? "lg:grid-cols-3" : "lg:grid-cols-12"}`}>
+  <div className={`mt-12 grid gap-8 ${layout === "three" ? "lg:grid-cols-3" : "lg:grid-cols-12"}`}>
     <div className={layout === "three" ? "" : "lg:col-span-7"}>
       <p className={`${t.accent} text-sm font-medium`}>For your money</p>
       <p className="mt-2 font-display text-2xl font-semibold leading-snug tracking-tight text-balance sm:text-3xl">
@@ -333,18 +333,76 @@ const Prose: React.FC<{ chapter: Chapter; t: ToneClasses; reduce: boolean; layou
       <p className={`text-base leading-relaxed ${t.body}`}>{chapter.does}</p>
       <p className={`text-base leading-relaxed ${t.body}`}>{chapter.protects}</p>
     </div>
-  </Reveal>
+  </div>
 );
 
-const Stat: React.FC<{ value: string; label: string; t: ToneClasses; size?: string; className?: string }> = ({
+const NUM_RE = /\d+(?:\.\d+)?/g;
+const numsOf = (x: string) => (x.match(NUM_RE) ?? []).map(Number);
+
+/** A figure that rolls into place once when it enters view. The final text is always what the DOM holds at rest. */
+const CountText: React.FC<{ text: string; className?: string }> = ({ text, className = "" }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  const reduce = useReducedMotion() ?? false;
+  const inView = useInView(ref, { once: true, amount: 0.6 });
+  const prev = useRef<number[] | null>(null);
+
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.textContent = text;
+  }, [text]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const to = numsOf(text);
+    if (reduce || !inView) {
+      el.textContent = text;
+      if (inView) prev.current = to;
+      return;
+    }
+    const from = prev.current ?? to.map(() => 0);
+    const first = prev.current === null;
+    const ctrl = animate(0, 1, {
+      duration: first ? DUR.long : DUR.short,
+      ease: EASE,
+      onUpdate: (p) => {
+        let i = 0;
+        el.textContent = text.replace(NUM_RE, (m) => {
+          const d = (m.split(".")[1] ?? "").length;
+          const val = from[i] + (to[i] - from[i]) * p;
+          i += 1;
+          return val.toFixed(d);
+        });
+      },
+      onComplete: () => {
+        el.textContent = text;
+      },
+    });
+    prev.current = to;
+    return () => {
+      ctrl.stop();
+      el.textContent = text;
+    };
+  }, [text, inView, reduce]);
+
+  return (
+    <span
+      ref={ref}
+      className={`inline-block font-tabular ${className}`}
+      style={{ minWidth: `${text.length}ch` }}
+    />
+  );
+};
+
+const Stat: React.FC<{ value: string; label: string; t: ToneClasses; size?: string; className?: string; count?: boolean }> = ({
   value,
   label,
   t,
   size = "text-[clamp(2.25rem,7vw,4.5rem)]",
   className = "",
+  count = false,
 }) => (
   <div className={`min-w-0 ${className}`}>
-    <p className={`${BIG_NUM} ${size} break-words`}>{value}</p>
+    <p className={`${BIG_NUM} ${size} break-words`}>{count ? <CountText text={value} /> : value}</p>
     <p className={`mt-2 text-sm leading-snug ${t.body}`}>{label}</p>
   </div>
 );
@@ -354,23 +412,33 @@ const Segmented: React.FC<{
   t: ToneClasses;
   options: { key: string; node: React.ReactNode; pressed: boolean; onClick: () => void }[];
   className?: string;
-}> = ({ label, t, options, className = "" }) => (
-  <div role="group" aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
-    {options.map((o) => (
-      <button
-        key={o.key}
-        type="button"
-        aria-pressed={o.pressed}
-        onClick={o.onClick}
-        className={`min-h-[44px] rounded-full border px-4 text-sm font-medium transition-colors duration-[120ms] motion-reduce:transition-none ${t.focus} ${
-          o.pressed ? t.chipOn : t.chip
-        }`}
-      >
-        {o.node}
-      </button>
-    ))}
-  </div>
-);
+}> = ({ label, t, options, className = "" }) => {
+  const reduce = useReducedMotion() ?? false;
+  return (
+    <div role="group" aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          aria-pressed={o.pressed}
+          onClick={o.onClick}
+          className={`relative min-h-[44px] rounded-full border px-4 text-sm font-medium transition-[transform,color,background-color] duration-[150ms] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${t.focus} ${
+            o.pressed ? t.chipOn : t.chip
+          }`}
+        >
+          {o.pressed && (
+            <motion.span
+              layoutId={`pill-${label}`}
+              transition={reduce ? { duration: 0 } : SPRING}
+              className={`absolute inset-0 rounded-full ${t.pill}`}
+            />
+          )}
+          <span className="relative">{o.node}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
 
 /* ------------------------------------------------------------------ page */
 
@@ -415,6 +483,7 @@ export const ArchitecturePage: React.FC = () => {
   const light = TONES.light;
   const dark = TONES.dark;
   const focusLight = light.focus;
+  const pillTransition = reduce ? { duration: 0 } : SPRING;
 
   return (
     <div className="bg-paper text-ink">
@@ -437,10 +506,17 @@ export const ArchitecturePage: React.FC = () => {
                   title={c.title}
                   onClick={() => jump(i)}
                   className={`group relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-sm font-semibold transition-colors duration-[120ms] motion-reduce:transition-none ${focusLight} ${
-                    on ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink" : "bg-paper text-ink-2 hover:bg-paper-3 dark:bg-paper-2"
+                    on ? "text-paper dark:text-accent-ink" : "bg-paper text-ink-2 hover:bg-paper-3 dark:bg-paper-2 dark:hover:bg-paper-3"
                   }`}
                 >
-                  {c.step}
+                  {on && (
+                    <motion.span
+                      layoutId="rail-pill"
+                      transition={pillTransition}
+                      className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
+                    />
+                  )}
+                  <span className="relative">{c.step}</span>
                   <span
                     className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-input bg-ink px-2.5 py-1 font-body text-xs font-medium text-paper opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-accent dark:text-accent-ink"
                   >
@@ -474,16 +550,23 @@ export const ArchitecturePage: React.FC = () => {
                   aria-current={on ? "location" : undefined}
                   aria-label={`Stage ${c.step}: ${c.title}`}
                   onClick={() => jump(i)}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-input px-1 text-sm transition-[flex-grow] duration-[220ms] motion-reduce:transition-none ${focusLight} ${
+                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-input px-1 text-sm ${focusLight} ${
                     on ? "flex-[3] font-medium text-ink" : "flex-1 text-ink-muted"
                   }`}
                 >
                   <span
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
-                      on ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink" : "bg-paper-3"
+                    className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                      on ? "text-paper dark:text-accent-ink" : "bg-paper-3"
                     }`}
                   >
-                    {c.step}
+                    {on && (
+                      <motion.span
+                        layoutId="bar-pill"
+                        transition={pillTransition}
+                        className="absolute inset-0 rounded-full bg-ink dark:bg-accent"
+                      />
+                    )}
+                    <span className="relative">{c.step}</span>
                   </span>
                   {on && <span className="truncate">{c.shortLabel}</span>}
                 </button>
@@ -496,17 +579,33 @@ export const ArchitecturePage: React.FC = () => {
         <section
           id="story-open"
           aria-labelledby="story-title"
-          className={`relative flex min-h-[calc(100svh-190px)] items-center overflow-hidden md:min-h-[calc(100svh-56px)] ${dark.band} ${dark.text}`}
+          className={`relative flex items-center overflow-hidden md:min-h-[calc(100svh-56px)] ${dark.band} ${dark.text}`}
         >
-          <div className={`${INNER} py-14 sm:py-20`}>
+          <div className={`${INNER} py-10 sm:py-20`}>
             <h1
               id="story-title"
               className="min-w-0 max-w-5xl break-words font-display font-semibold leading-[0.96] tracking-[-0.035em] text-balance text-[clamp(2.6rem,8.4vw,6.75rem)]"
             >
-              How QuantNiti turns <span className="text-graphite-muted">market noise</span> into{" "}
-              <span className="text-accent-secondary">calibrated decisions</span>
+              {[
+                <>How QuantNiti turns</>,
+                <>
+                  <span className="text-graphite-muted">market noise</span> into
+                </>,
+                <span className="text-accent-secondary">calibrated decisions</span>,
+              ].map((line, i) => (
+                <span key={i} className="block overflow-hidden pb-[0.1em] -mb-[0.1em]">
+                  <motion.span
+                    className="block"
+                    initial={reduce ? false : { y: "105%" }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: DUR.enter, delay: i * 0.07, ease: EASE }}
+                  >
+                    {line}
+                  </motion.span>
+                </span>
+              ))}
             </h1>
-            <Reveal reduce={reduce} delay={0.1} className="mt-8 grid items-end gap-8 lg:grid-cols-12">
+            <div className="mt-6 grid items-end gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-12">
               <p className="max-w-xl text-lg leading-relaxed text-graphite-ink/80 lg:col-span-6">
                 Every recommendation passes through a safe data foundation and four checks before it reaches your
                 money. Scroll to follow one from raw prices to your portfolio, then read the receipt.
@@ -514,11 +613,11 @@ export const ArchitecturePage: React.FC = () => {
               <div className="lg:col-span-6">
                 <StoryHeroIllustration tone="dark" />
               </div>
-            </Reveal>
+            </div>
             <button
               type="button"
               onClick={() => jump(0)}
-              className={`mt-8 inline-flex min-h-[48px] items-center gap-2 rounded-input bg-accent-secondary px-5 text-base font-medium text-graphite ${dark.focus}`}
+              className={`mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-input bg-accent-secondary px-5 text-base font-medium text-graphite transition-transform duration-[150ms] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 sm:mt-8 ${dark.focus}`}
             >
               Follow one recommendation
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -530,15 +629,15 @@ export const ArchitecturePage: React.FC = () => {
         <Chapter chapter={CHAPTERS[0]} tone="light" reduce={reduce}>
           {(t) => (
             <>
-              <ChapterHead chapter={CHAPTERS[0]} t={t} reduce={reduce} />
-              <Reveal reduce={reduce} className="mt-10 grid items-center gap-10 lg:grid-cols-12">
+              <ChapterHead chapter={CHAPTERS[0]} t={t} />
+              <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
                 <div className="lg:col-span-5">
-                  <Stat value="61" label="stocks in the eligible universe" t={t} size="text-[clamp(7rem,26vw,13rem)]" />
+                  <Stat count value="61" label="stocks in the eligible universe" t={t} size="text-[clamp(7rem,26vw,13rem)]" />
                 </div>
                 <div className="lg:col-span-7">
                   <FoundationStoryIllustration tone="light" className="mx-auto max-w-[640px]" />
                 </div>
-              </Reveal>
+              </div>
               <dl className={`mt-12 grid grid-cols-1 border-y ${t.rule} sm:grid-cols-2 sm:divide-x ${"sm:divide-rule-strong"}`}>
                 {[
                   { v: "₹10 Cr", l: "minimum average daily traded value" },
@@ -550,7 +649,7 @@ export const ArchitecturePage: React.FC = () => {
                   </div>
                 ))}
               </dl>
-              <Prose chapter={CHAPTERS[0]} t={t} reduce={reduce} />
+              <Prose chapter={CHAPTERS[0]} t={t} />
               <Engineers lines={CHAPTERS[0].hood} t={t} />
             </>
           )}
@@ -560,10 +659,10 @@ export const ArchitecturePage: React.FC = () => {
         <Chapter chapter={CHAPTERS[1]} tone="dark" reduce={reduce}>
           {(t) => (
             <>
-              <ChapterHead chapter={CHAPTERS[1]} t={t} reduce={reduce} center />
-              <Reveal reduce={reduce} className="mx-auto mt-10 max-w-2xl">
+              <ChapterHead chapter={CHAPTERS[1]} t={t} center />
+              <div className="mx-auto mt-10 max-w-2xl">
                 <WeatherStoryIllustration tone="dark" active={regime} />
-              </Reveal>
+              </div>
               <div className="mx-auto mt-10 max-w-3xl text-center">
                 <p className={`text-sm ${t.muted}`}>Pick a phase to see how long it typically lasts</p>
                 <Segmented
@@ -583,11 +682,11 @@ export const ArchitecturePage: React.FC = () => {
                   }))}
                 />
                 <p aria-live="polite" className={`${BIG_NUM} mt-6 text-[clamp(5rem,20vw,11rem)]`}>
-                  {REGIME_DAYS[regime].toFixed(1)}d
+                  <CountText text={`${REGIME_DAYS[regime].toFixed(1)}d`} />
                 </p>
                 <p className={`mt-2 text-base ${t.body}`}>{REGIMES.find((r) => r.key === regime)?.blurb}</p>
               </div>
-              <Prose chapter={CHAPTERS[1]} t={t} reduce={reduce} />
+              <Prose chapter={CHAPTERS[1]} t={t} />
               <Engineers lines={CHAPTERS[1].hood} t={t} />
             </>
           )}
@@ -597,9 +696,9 @@ export const ArchitecturePage: React.FC = () => {
         <Chapter chapter={CHAPTERS[2]} tone="light" reduce={reduce}>
           {(t) => (
             <>
-              <ChapterHead chapter={CHAPTERS[2]} t={t} reduce={reduce} />
+              <ChapterHead chapter={CHAPTERS[2]} t={t} />
               <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
-                <Reveal reduce={reduce} className="order-2 lg:order-1 lg:col-span-7">
+                <div className="order-2 pr-12 sm:pr-0 lg:order-1 lg:col-span-7">
                   <RangeStoryIllustration tone="light" showRange={showRange} className="mx-auto max-w-[640px]" />
                   <Segmented
                     label="Forecast view"
@@ -610,16 +709,16 @@ export const ArchitecturePage: React.FC = () => {
                       { key: "range", pressed: showRange, onClick: () => setShowRange(true), node: "A range" },
                     ]}
                   />
-                </Reveal>
-                <Reveal reduce={reduce} delay={0.08} className="order-1 space-y-8 lg:order-2 lg:col-span-5">
-                  <Stat value="79% to 81%" label="real-price coverage out of sample" t={t} size="text-[clamp(2.5rem,10.5vw,5rem)] lg:text-[clamp(2.25rem,3.7vw,4rem)]" />
+                </div>
+                <div className="order-1 space-y-8 lg:order-2 lg:col-span-5">
+                  <Stat count value="79% to 81%" label="real-price coverage out of sample" t={t} size="text-[clamp(2.5rem,10.5vw,5rem)] lg:text-[clamp(2.25rem,3.7vw,4rem)]" />
                   <div className={`grid grid-cols-2 gap-6 border-t lg:grid-cols-1 xl:grid-cols-2 ${t.rule} pt-6`}>
                     <Stat value="16" label="signals feed the model" t={t} size="text-5xl" />
                     <Stat value="1M, 3M, 6M" label="horizons checked" t={t} size="text-2xl sm:text-3xl" />
                   </div>
-                </Reveal>
+                </div>
               </div>
-              <Prose chapter={CHAPTERS[2]} t={t} reduce={reduce} />
+              <Prose chapter={CHAPTERS[2]} t={t} />
               <Engineers lines={CHAPTERS[2].hood} t={t} />
             </>
           )}
@@ -631,15 +730,15 @@ export const ArchitecturePage: React.FC = () => {
             <>
               <div className="grid items-end gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                  <ChapterHead chapter={CHAPTERS[3]} t={t} reduce={reduce} />
+                  <ChapterHead chapter={CHAPTERS[3]} t={t} />
                 </div>
-                <Reveal reduce={reduce} className="lg:col-span-5">
-                  <Stat value="22%" label="cap on any single stock" t={t} size="text-[clamp(6rem,22vw,11rem)]" />
-                </Reveal>
+                <div className="lg:col-span-5">
+                  <Stat count value="22%" label="cap on any single stock" t={t} size="text-[clamp(6rem,22vw,11rem)]" />
+                </div>
               </div>
-              <Reveal reduce={reduce} className="mt-10">
+              <div className="mt-10">
                 <DiversificationStoryIllustration tone="dark" className="mx-auto max-w-[720px]" />
-              </Reveal>
+              </div>
               <dl className={`mt-10 grid grid-cols-2 border-y ${t.rule} divide-x divide-graphite-muted/40`}>
                 {[
                   { v: "1.764", l: "diversification ratio" },
@@ -651,7 +750,7 @@ export const ArchitecturePage: React.FC = () => {
                   </div>
                 ))}
               </dl>
-              <Prose chapter={CHAPTERS[3]} t={t} reduce={reduce} layout="three" />
+              <Prose chapter={CHAPTERS[3]} t={t} layout="three" />
               <Engineers lines={CHAPTERS[3].hood} t={t} />
             </>
           )}
@@ -661,10 +760,10 @@ export const ArchitecturePage: React.FC = () => {
         <Chapter chapter={CHAPTERS[4]} tone="light" reduce={reduce}>
           {(t) => (
             <>
-              <ChapterHead chapter={CHAPTERS[4]} t={t} reduce={reduce} />
-              <Reveal reduce={reduce} className="mt-10">
+              <ChapterHead chapter={CHAPTERS[4]} t={t} />
+              <div className="mt-10">
                 <GuardrailsStoryIllustration tone="light" className="mx-auto max-w-[760px]" />
-              </Reveal>
+              </div>
               <dl className={`mt-10 grid grid-cols-1 border-y ${t.rule} lg:grid-cols-3 lg:divide-x lg:divide-rule-strong`}>
                 {[
                   { v: "16.4 bps", l: "delivery cost on ₹9L (0.164%)" },
@@ -677,12 +776,14 @@ export const ArchitecturePage: React.FC = () => {
                       i > 0 ? `border-t lg:border-t-0 lg:pl-6 ${t.rule}` : "lg:pr-6"
                     }`}
                   >
-                    <dd className={`${BIG_NUM} m-0 text-[clamp(1.75rem,7vw,2.75rem)] lg:text-[clamp(1.75rem,3.4vw,3.5rem)] break-words`}>{f.v}</dd>
+                    <dd className={`${BIG_NUM} m-0 text-[clamp(1.75rem,7vw,2.75rem)] lg:text-[clamp(1.75rem,3.4vw,3.5rem)] break-words`}>
+                      {i === 0 ? <CountText text={f.v} /> : f.v}
+                    </dd>
                     <dt className={`text-right text-sm ${t.body} lg:mt-2 lg:text-left`}>{f.l}</dt>
                   </div>
                 ))}
               </dl>
-              <Prose chapter={CHAPTERS[4]} t={t} reduce={reduce} />
+              <Prose chapter={CHAPTERS[4]} t={t} />
               <Engineers lines={CHAPTERS[4].hood} t={t} />
             </>
           )}
@@ -709,7 +810,7 @@ export const ArchitecturePage: React.FC = () => {
               </p>
             </div>
 
-            <Reveal reduce={reduce} className="mx-auto w-full max-w-xl lg:col-span-7">
+            <div className="mx-auto w-full max-w-xl lg:col-span-7">
               <div className="relative text-ink [--ticket:var(--color-paper)] dark:[--ticket:var(--color-paper-3)]">
                 <div
                   aria-hidden="true"
@@ -722,24 +823,53 @@ export const ArchitecturePage: React.FC = () => {
                     <span className="text-ink-muted">Recommendation check</span>
                   </div>
                   <div className="my-4 border-t-2 border-dashed border-rule-strong" />
-                  <ol className="m-0 list-none space-y-5 p-0">
+                  <motion.ol
+                    className="m-0 list-none space-y-5 p-0"
+                    initial={reduce ? false : "off"}
+                    whileInView="on"
+                    viewport={{ once: true, amount: 0.25 }}
+                    variants={{ off: {}, on: { transition: { staggerChildren: STAGGER + 0.02, delayChildren: 0.1 } } }}
+                  >
                     {RECEIPT_LINES.map((l) => (
-                      <li key={l.step} className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 text-sm">
+                      <motion.li
+                        key={l.step}
+                        variants={{
+                          off: { opacity: 0, y: 8 },
+                          on: { opacity: 1, y: 0, transition: { duration: DUR.short, ease: EASE } },
+                        }}
+                        className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 text-sm"
+                      >
                         <span className="font-semibold text-ink-muted">{l.step}</span>
                         <span className="min-w-0 font-semibold">{l.name}</span>
                         <span className="inline-flex items-center gap-1.5 font-semibold">
                           {l.figure}
-                          <Check className="h-4 w-4 text-profit" strokeWidth={3} aria-label="Passed" />
+                          <svg viewBox="0 0 24 24" className="h-4 w-4 text-profit" role="img" aria-label="Passed" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                            <motion.path
+                              d="M5 12.5l4.5 4.5L19 7"
+                              variants={{
+                                off: { pathLength: 0 },
+                                on: { pathLength: 1, transition: { duration: DUR.short, delay: 0.15, ease: EASE } },
+                              }}
+                            />
+                          </svg>
                         </span>
                         <span />
                         <span className="col-span-2 mt-1 text-xs leading-relaxed text-ink-2">{l.detail}</span>
-                      </li>
+                      </motion.li>
                     ))}
-                  </ol>
+                  </motion.ol>
                   <div className="my-5 border-t-2 border-dashed border-rule-strong" />
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm font-semibold">Checks passed</span>
-                    <span className="text-2xl font-semibold">5 of 5</span>
+                    <motion.span
+                      className="text-2xl font-semibold"
+                      initial={reduce ? false : { opacity: 0, y: 6 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.25 }}
+                      transition={{ duration: DUR.short, delay: 0.1 + 5 * (STAGGER + 0.02) + 0.2, ease: EASE }}
+                    >
+                      5 of 5
+                    </motion.span>
                   </div>
                   <p className="mt-3 text-xs leading-relaxed text-ink-2">
                     All figures are after costs: 16.4 bps (0.164%) on a ₹9L trade, including STT and GST.
@@ -756,7 +886,7 @@ export const ArchitecturePage: React.FC = () => {
                   style={{ background: "radial-gradient(circle at 8px 100%, transparent 5px, var(--ticket) 5.5px) 0 0 / 16px 100% repeat-x" }}
                 />
               </div>
-            </Reveal>
+            </div>
             </div>
           </div>
         </section>
@@ -764,7 +894,7 @@ export const ArchitecturePage: React.FC = () => {
         {/* ---------------------------------------------------------- evidence */}
         <section aria-labelledby="evidence-title" className={`${light.band} ${light.text}`}>
           <div className={`${INNER} space-y-20 py-16 sm:space-y-24 sm:py-24`}>
-            <Reveal reduce={reduce}>
+            <div>
               <p className={`text-base font-medium ${light.accent}`}>Behind the receipt</p>
               <h2
                 id="evidence-title"
@@ -772,10 +902,10 @@ export const ArchitecturePage: React.FC = () => {
               >
                 The evidence
               </h2>
-            </Reveal>
+            </div>
 
             {/* scorecard */}
-            <Reveal reduce={reduce} className="space-y-8">
+            <div className="space-y-8">
               <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
                 <div className="lg:col-span-7">
                   <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -816,11 +946,11 @@ export const ArchitecturePage: React.FC = () => {
                   </div>
                 ))}
               </div>
-            </Reveal>
+            </div>
 
             <div className="grid gap-16 xl:grid-cols-2 xl:gap-12">
               {/* crisis */}
-              <Reveal reduce={reduce} className="space-y-6">
+              <div className="space-y-6">
                 <div className="border-t-2 border-ink pt-4">
                   <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Crisis replay</h3>
                   <p className={`mt-2 text-base ${light.body}`}>
@@ -849,10 +979,10 @@ export const ArchitecturePage: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              </Reveal>
+              </div>
 
               {/* ablation */}
-              <Reveal reduce={reduce} delay={0.06} className="space-y-6">
+              <div className="space-y-6">
                 <div className="border-t-2 border-ink pt-4">
                   <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">LightGBM ablation</h3>
                   <p className={`mt-2 text-base ${light.body}`}>
@@ -880,11 +1010,11 @@ export const ArchitecturePage: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              </Reveal>
+              </div>
             </div>
 
             {/* tech stack + calls to action */}
-            <Reveal reduce={reduce} className="space-y-10">
+            <div className="space-y-10">
               <div className="border-t-2 border-ink pt-4">
                 <h3 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Built with</h3>
                 <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
@@ -904,7 +1034,7 @@ export const ArchitecturePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate("/grow")}
-                    className={`min-h-[48px] rounded-input border border-graphite-muted/60 px-5 text-base font-medium text-graphite-ink hover:bg-graphite-2 ${dark.focus}`}
+                    className={`min-h-[48px] rounded-input border border-graphite-muted/60 px-5 text-base font-medium text-graphite-ink transition-[transform,background-color] duration-[150ms] hover:bg-graphite-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${dark.focus}`}
                   >
                     Build Portfolio
                   </button>
@@ -916,7 +1046,7 @@ export const ArchitecturePage: React.FC = () => {
                   </PrimaryButton>
                 </div>
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
       </div>
