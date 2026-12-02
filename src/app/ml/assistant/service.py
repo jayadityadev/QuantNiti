@@ -1,5 +1,6 @@
 """NitiBot RAG Portfolio Intelligence Service."""
 
+import threading
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -79,6 +80,10 @@ class NitiBotService:
         self.api_key = api_key if api_key is not None else settings.gemini_api_key
         self.model_name = model_name
         self.memory_manager = memory_manager or ConversationMemoryManager()
+        # Chat requests run in the threadpool. A turn holds its session's lock (striped by
+        # session id, so the set stays bounded), or two concurrent questions in one session
+        # interleave in its history and each reply answers the other question.
+        self._session_locks = [threading.Lock() for _ in range(64)]
         self.context_builder = context_builder or RAGContextBuilder(
             regime_service=regime_service,
             grow_service=grow_service,
@@ -122,7 +127,11 @@ class NitiBotService:
             )
 
         session_id = request.session_id or str(uuid.uuid4())
+        with self._session_locks[hash(session_id) % len(self._session_locks)]:
+            return self._answer(request, session_id)
 
+    def _answer(self, request: ChatMessageRequest, session_id: str) -> ChatMessageResponse:
+        """One chat turn; the caller holds the session's lock."""
         # 1. Retrieve RAG grounding data
         rag_payload: RAGContextPayload = self.context_builder.build_context(
             user_context=request.context
