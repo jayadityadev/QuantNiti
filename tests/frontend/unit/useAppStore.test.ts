@@ -15,9 +15,7 @@ describe("useAppStore Seam", () => {
       portfolios: [],
       allExploreStocks: [],
       nitibotSessionId: "session_test",
-      literacyCards: [],
       learnedConcepts: new Set<string>(),
-      selectedLiteracyCategory: "all",
       isOnboarded: false,
     });
   });
@@ -35,9 +33,7 @@ describe("useAppStore Seam", () => {
     expect(state.portfolios).toEqual([]);
     expect(state.allExploreStocks).toEqual([]);
     expect(state.nitibotSessionId).toMatch(/^session_/);
-    expect(state.literacyCards).toEqual([]);
     expect(state.learnedConcepts).toBeInstanceOf(Set);
-    expect(state.selectedLiteracyCategory).toBe("all");
   });
 
   it("updates activeTab, capital, horizon, riskPersona via action setters", () => {

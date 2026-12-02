@@ -192,7 +192,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
     });
 
     it("renders Market Pulse, Regime Radar, and switches Adaptive Card based on portfolio state", async () => {
-      useAppStore.setState({ activePortfolio: null });
+      useAppStore.setState({ portfolios: [], activePortfolioId: null });
       const { unmount } = render(<App />);
 
       expect(await screen.findByTestId("market-pulse-card")).toBeInTheDocument();
@@ -204,19 +204,21 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       unmount();
 
       useAppStore.setState({
-        activePortfolio: {
-          id: "port_active_1",
-          name: "Virtual Paper Basket",
-          current_value: 54500,
-          invested_capital: 50000,
-          total_pnl: 4500,
-          total_pnl_pct: 9.0,
-          holdings: [
-            { symbol: "RELIANCE.NS", shares: 10, weight: 0.5 },
-            { symbol: "TCS.NS", shares: 5, weight: 0.5 },
-          ],
-          benchmark_comparison: { alpha_vs_nifty: 4.2 },
-        },
+        portfolios: [
+          {
+            portfolio_id: "port_active_1",
+            name: "Virtual Paper Basket",
+            current_value: 54500,
+            invested_capital: 50000,
+            total_pnl: 4500,
+            total_pnl_pct: 9.0,
+            pnl_1d: 250,
+            pnl_1d_pct: 0.5,
+            holdings: [],
+            benchmark_comparison: { alpha_vs_nifty: 4.2 },
+          },
+        ],
+        activePortfolioId: "port_active_1",
       });
 
       render(<App />);

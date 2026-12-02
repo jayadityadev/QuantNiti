@@ -2,44 +2,23 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, Compass, TrendingUp, PieChart, ArrowUpRight } from "lucide-react";
 import { GlassCard, PrimaryButton, GhostButton, AnimatedNumber } from "../ui";
-import { useAppStore } from "../../store/useAppStore";
-
-export interface PortfolioBenchmarkComparison {
-  alpha_vs_nifty?: number;
-}
-
-export interface PortfolioSnapshot {
-  id?: string;
-  portfolio_id?: string;
-  name?: string;
-  current_value: number;
-  invested_capital?: number;
-  total_pnl?: number;
-  total_pnl_pct?: number;
-  day_pnl?: number;
-  pnl_1d?: number;
-  benchmark_comparison?: PortfolioBenchmarkComparison;
-}
+import { useAppStore, selectActivePortfolio } from "../../store/useAppStore";
 
 export interface AdaptiveHomeCardProps {
   className?: string;
 }
 
 export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = "" }) => {
-  const activePortfolio = useAppStore((state) => state.activePortfolio) as PortfolioSnapshot | null;
+  const activePortfolio = useAppStore(selectActivePortfolio);
 
   if (activePortfolio) {
     // Returning user with active portfolio -> PortfolioSnapshot
-    const totalPnl = activePortfolio.total_pnl ?? 0;
+    const totalPnl = activePortfolio.total_pnl;
     const isOverallPositive = totalPnl >= 0;
-    const dayPnl = activePortfolio.day_pnl ?? activePortfolio.pnl_1d ?? 420.5;
+    const dayPnl = activePortfolio.pnl_1d;
     const isDayPositive = dayPnl >= 0;
-    const dayPnlPct =
-      activePortfolio.current_value > 0
-        ? (dayPnl / activePortfolio.current_value) * 100
-        : 0.8;
-    const alpha = activePortfolio.benchmark_comparison?.alpha_vs_nifty ?? 2.8;
-    const isAlphaPositive = alpha >= 0;
+    const alpha = activePortfolio.benchmark_comparison?.alpha_vs_nifty;
+    const isAlphaPositive = (alpha ?? 0) >= 0;
 
     return (
       <GlassCard
@@ -56,7 +35,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
                 Portfolio Snapshot
               </h3>
               <span className="font-body text-xs text-ink-muted block truncate">
-                {activePortfolio.name || "Virtual Paper Portfolio"}
+                {activePortfolio.name}
               </span>
             </div>
           </div>
@@ -78,7 +57,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
           <span className="text-2xl font-bold font-mono font-tabular tracking-tight text-ink">
             ₹
             <AnimatedNumber
-              value={activePortfolio.current_value || 0}
+              value={activePortfolio.current_value}
               formatter={(v) => Math.round(v).toLocaleString("en-IN")}
             />
           </span>
@@ -102,7 +81,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
               }`}
             >
               {isDayPositive ? "+" : ""}
-              {dayPnlPct.toFixed(1)}%
+              {activePortfolio.pnl_1d_pct.toFixed(1)}%
             </span>
           </div>
 
@@ -123,22 +102,28 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
               }`}
             >
               {isOverallPositive ? "+" : ""}
-              {(activePortfolio.total_pnl_pct ?? 0).toFixed(1)}%
+              {activePortfolio.total_pnl_pct.toFixed(1)}%
             </span>
           </div>
 
           {/* Alpha vs NIFTY */}
           <div className="flex flex-col gap-0.5">
             <span className="font-body text-xs font-medium text-ink-muted">Alpha vs NIFTY</span>
-            <span
-              className={`text-xs font-semibold font-mono font-tabular flex items-center gap-0.5 ${
-                isAlphaPositive ? "text-profit" : "text-loss"
-              }`}
-            >
-              {isAlphaPositive ? "+" : ""}
-              {alpha.toFixed(1)}%
-            </span>
-            <span className="font-body text-xs text-ink-muted">Excess Return</span>
+            {alpha === undefined ? (
+              <span className="text-xs font-body text-ink-muted">Not available</span>
+            ) : (
+              <>
+                <span
+                  className={`text-xs font-semibold font-mono font-tabular flex items-center gap-0.5 ${
+                    isAlphaPositive ? "text-profit" : "text-loss"
+                  }`}
+                >
+                  {isAlphaPositive ? "+" : ""}
+                  {alpha.toFixed(1)}%
+                </span>
+                <span className="font-body text-xs text-ink-muted">Excess Return</span>
+              </>
+            )}
           </div>
         </div>
       </GlassCard>

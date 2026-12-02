@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
+import type { PortfolioState } from "../api/types";
 
 export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
@@ -16,9 +17,7 @@ export interface AppStoreState {
   portfolios: any[];
   allExploreStocks: any[];
   nitibotSessionId: string;
-  literacyCards: any[];
   learnedConcepts: Set<string>;
-  selectedLiteracyCategory: string;
   activeAsyncKeys: Set<string>;
   isOnboarded: boolean;
   user: any | null;
@@ -43,8 +42,6 @@ export interface AppStoreState {
   setActivePortfolio: (portfolio: any) => void;
   setPortfolios: (portfolios: any[]) => void;
   setAllExploreStocks: (stocks: any[]) => void;
-  setLiteracyCards: (cards: any[]) => void;
-  setSelectedLiteracyCategory: (category: string) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
@@ -142,6 +139,10 @@ function loadRiskPersona(): RiskPersona {
   return "Balanced";
 }
 
+/** The portfolio the user has selected, or null when there is none. */
+export const selectActivePortfolio = (state: AppStoreState): PortfolioState | null =>
+  state.portfolios.find((p) => p.portfolio_id === state.activePortfolioId) ?? null;
+
 const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 
 export const useAppStore = create<AppStoreState>((set) => ({
@@ -160,9 +161,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
   portfolios: loadPortfolios(),
   allExploreStocks: [],
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
-  literacyCards: [],
   learnedConcepts: loadLearnedConcepts(),
-  selectedLiteracyCategory: "all",
   activeAsyncKeys: new Set(),
   activeModal: null,
   modalPayload: null,
@@ -209,6 +208,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
     set({ activePortfolioId });
   },
   setActivePortfolio: (activePortfolio) => set({ activePortfolio }),
+  setAllExploreStocks: (allExploreStocks) => set({ allExploreStocks }),
   setPortfolios: (portfolios) => {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
@@ -230,9 +230,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
       return { portfolios, activePortfolioId: nextActiveId };
     });
   },
-  setAllExploreStocks: (allExploreStocks) => set({ allExploreStocks }),
-  setLiteracyCards: (literacyCards) => set({ literacyCards }),
-  setSelectedLiteracyCategory: (selectedLiteracyCategory) => set({ selectedLiteracyCategory }),
 
   addActiveAsyncKey: (key: string) => {
     set((state) => {

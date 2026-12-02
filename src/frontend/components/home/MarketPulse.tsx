@@ -1,96 +1,56 @@
 import React, { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { GlassCard, AnimatedNumber } from "../ui";
+import { GlassCard, AnimatedNumber, AsyncState } from "../ui";
 import { marketStream, MarketTick } from "../../services/marketStream";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { apiUrl } from "../../config";
+import { getQuote } from "../../api/endpoints";
+import { useApi } from "../../hooks/useApi";
 import { useMarketClock } from "../../hooks/useMarketClock";
-
-export interface NiftyQuotePayload {
-  symbol?: string;
-  current_price?: number;
-  day_change?: number;
-  day_change_pct?: number;
-}
 
 export interface MarketPulseProps {
   className?: string;
 }
 
+interface NiftyReading {
+  price: number;
+  change: number;
+  changePct: number;
+  updatedAt: string;
+}
+
+const NIFTY_SYMBOLS = new Set(["^NSEI", "NIFTY", "NIFTY 50", "NIFTY50"]);
+
+const clockTime = () => new Date().toLocaleTimeString("en-IN", { hour12: false });
+
 export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
-  const [niftyPrice, setNiftyPrice] = useState(23010.0);
-  const [niftyChange, setNiftyChange] = useState(73.25);
-  const [niftyChangePct, setNiftyChangePct] = useState(0.32);
-  const [lastUpdated, setLastUpdated] = useState<string>("Live");
   const isMarketOpen = useMarketClock().isMarketHours;
-  const { request } = useAbortableRequest();
+  const { data: quote, loading, error, refetch } = useApi((signal) => getQuote("^NSEI", signal), []);
+  const [reading, setReading] = useState<NiftyReading | null>(null);
+
+  // The quote snapshot is the first reading; live ticks replace it
+  useEffect(() => {
+    if (quote) {
+      setReading({
+        price: quote.current_price,
+        change: quote.day_change,
+        changePct: quote.day_change_pct,
+        updatedAt: clockTime(),
+      });
+    }
+  }, [quote]);
 
   useEffect(() => {
-    // Initial fetch for NIFTY 50 live quote snapshot
-    const fetchSnapshot = async () => {
-      try {
-        const data = await request<NiftyQuotePayload>(
-          "market-pulse-init",
-          apiUrl("/api/market/quote/^NSEI")
-        );
-        if (data && typeof data.current_price === "number") {
-          setNiftyPrice(data.current_price);
-          setNiftyChange(data.day_change ?? 0);
-          setNiftyChangePct(data.day_change_pct ?? 0);
-          setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour12: false }));
-        }
-      } catch {
-        // Fallback to alternative quote path or retain state
-        try {
-          const fallbackData = await request<NiftyQuotePayload>(
-            "market-pulse-fallback",
-            apiUrl("/api/v1/market/quote/^NSEI")
-          );
-          if (fallbackData && typeof fallbackData.current_price === "number") {
-            setNiftyPrice(fallbackData.current_price);
-            setNiftyChange(fallbackData.day_change ?? 0);
-            setNiftyChangePct(fallbackData.day_change_pct ?? 0);
-          }
-        } catch {
-          // Keep resilient fallback
-        }
-      }
-    };
-    fetchSnapshot();
-
-    // Connect to SSE stream
     const unsubscribe = marketStream.subscribe((tick: MarketTick) => {
-      if (
-        tick.symbol === "^NSEI" ||
-        tick.symbol === "NIFTY" ||
-        tick.symbol === "NIFTY 50" ||
-        tick.symbol === "NIFTY50"
-      ) {
-        setNiftyPrice(tick.price);
-        if (typeof tick.change === "number") {
-          setNiftyChange(tick.change);
-          setNiftyChangePct(
-            typeof tick.change_pct === "number"
-              ? tick.change_pct
-              : (tick.change / (tick.price - tick.change || 1)) * 100
-          );
-        } else if (typeof tick.priceDelta === "number") {
-          setNiftyChange(tick.priceDelta);
-          const pct = (tick.priceDelta / (tick.price - tick.priceDelta || 1)) * 100;
-          setNiftyChangePct(pct);
-        }
-        setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour12: false }));
-      }
+      if (!NIFTY_SYMBOLS.has(tick.symbol)) return;
+      const change = typeof tick.change === "number" ? tick.change : tick.priceDelta;
+      const changePct =
+        typeof tick.change_pct === "number" ? tick.change_pct : (change / (tick.price - change || 1)) * 100;
+      setReading({ price: tick.price, change, changePct, updatedAt: clockTime() });
     });
-
     marketStream.connect();
+    return unsubscribe;
+  }, []);
 
-    return () => {
-      unsubscribe();
-    };
-  }, [request]);
-
-  const isPositive = niftyChange >= 0;
+  const isPositive = (reading?.change ?? 0) >= 0;
 
   return (
     <GlassCard
@@ -107,8 +67,13 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
               NIFTY 50
             </h3>
             <span className="font-body text-xs text-ink-muted block truncate">
-              National Stock Exchange ·{" "}
-              <span className="font-mono font-tabular">{lastUpdated}</span>
+              National Stock Exchange
+              {reading && (
+                <>
+                  {" "}
+                  · <span className="font-mono font-tabular">{reading.updatedAt}</span>
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -126,39 +91,43 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
         )}
       </div>
 
-      <div className="flex items-baseline justify-between gap-3 pt-1">
-        <div className="text-2xl font-bold tracking-tight text-ink font-mono font-tabular">
-          ₹
-          <AnimatedNumber
-            value={niftyPrice}
-            formatter={(v) =>
-              v.toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })
-            }
-          />
-        </div>
+      <AsyncState loading={loading} error={error} onRetry={refetch} compact>
+        {reading && (
+          <div className="flex items-baseline justify-between gap-3 pt-1">
+            <div className="text-2xl font-bold tracking-tight text-ink font-mono font-tabular">
+              ₹
+              <AnimatedNumber
+                value={reading.price}
+                formatter={(v) =>
+                  v.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                }
+              />
+            </div>
 
-        <div
-          className={`inline-flex items-center gap-1 font-semibold text-xs px-2.5 py-1 rounded-input font-mono font-tabular border whitespace-nowrap ${
-            isPositive
-              ? "bg-profit-dim text-profit border-profit/25"
-              : "bg-loss-dim text-loss border-loss/25"
-          }`}
-        >
-          {isPositive ? (
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span>
-            {isPositive ? "+" : ""}
-            {niftyChange.toFixed(2)} ({isPositive ? "+" : ""}
-            {niftyChangePct.toFixed(2)}%)
-          </span>
-        </div>
-      </div>
+            <div
+              className={`inline-flex items-center gap-1 font-semibold text-xs px-2.5 py-1 rounded-input font-mono font-tabular border whitespace-nowrap ${
+                isPositive
+                  ? "bg-profit-dim text-profit border-profit/25"
+                  : "bg-loss-dim text-loss border-loss/25"
+              }`}
+            >
+              {isPositive ? (
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>
+                {isPositive ? "+" : ""}
+                {reading.change.toFixed(2)} ({isPositive ? "+" : ""}
+                {reading.changePct.toFixed(2)}%)
+              </span>
+            </div>
+          </div>
+        )}
+      </AsyncState>
     </GlassCard>
   );
 };

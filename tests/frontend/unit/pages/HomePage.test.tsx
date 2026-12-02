@@ -1,39 +1,28 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HashRouter } from "react-router-dom";
 import { HomePage } from "../../../../src/frontend/pages/HomePage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { mockApi, mockApiOffline } from "../../support/mockApi";
-import { REGIME } from "../../support/fixtures";
+import { HOME_ROUTES, REGIME } from "../../support/fixtures";
 import { withRegime } from "../../support/withRegime";
 
-describe("HomePage Component Seam (Ticket 06)", () => {
+describe("HomePage", () => {
   beforeEach(() => {
-    mockApi({ "GET /api/regime/current": REGIME });
-    useAppStore.setState({
-      activePortfolio: null,
-      allExploreStocks: [
-        { symbol: "RELIANCE", name: "Reliance Industries", sector: "Energy & Oil", current_price: 2980.5, growth_6m_base_pct: 18.2, day_change_pct: 1.2 },
-        { symbol: "TCS", name: "Tata Consultancy Services", sector: "Information Technology", current_price: 4120.0, growth_6m_base_pct: 14.5, day_change_pct: -0.4 },
-        { symbol: "HDFCBANK", name: "HDFC Bank", sector: "Financial Services", current_price: 1680.0, growth_6m_base_pct: 12.1, day_change_pct: 0.8 },
-      ],
-      literacyCards: [
-        { key: "regime-investing", title: "Market Regimes 101", summary: "Learn how market regimes protect capital.", category: "Strategy", read_time_min: 3 },
-        { key: "sharpe-ratio", title: "Understanding Sharpe", summary: "Risk-adjusted returns made simple.", category: "Metrics", read_time_min: 2 },
-      ],
-    });
+    localStorage.clear();
+    mockApi(HOME_ROUTES);
+    useAppStore.setState({ activePortfolio: null, portfolios: [], activePortfolioId: null, learnedConcepts: new Set() });
   });
 
-  const renderHomePage = () => {
-    return render(
-      <HashRouter>{withRegime(<HomePage />)}</HashRouter>
-    );
-  };
+  const renderHomePage = () => render(<HashRouter>{withRegime(<HomePage />)}</HashRouter>);
+  const card = (heading: RegExp) => screen.getByText(heading).closest("div.relative") as HTMLElement;
 
-  it("renders Market Pulse with live NIFTY 50 data", () => {
+  it("renders Market Pulse with the NIFTY 50 quote the API sent", async () => {
     renderHomePage();
-    expect(screen.getByText(/NIFTY 50/i)).toBeInTheDocument();
     expect(screen.getByTestId("market-pulse-card")).toBeInTheDocument();
+    expect(await screen.findByText("24,567.80")).toBeInTheDocument();
+    expect(screen.getByText(/-41\.20 \(-0\.17%\)/)).toBeInTheDocument();
   });
 
   it("renders Regime Radar with the probabilities and description the API sent", async () => {
@@ -46,29 +35,32 @@ describe("HomePage Component Seam (Ticket 06)", () => {
     expect(screen.getByText("0.61")).toBeInTheDocument();
   });
 
-  it("shows the offline state, not a made-up regime, when the API is down", async () => {
+  it("shows the offline state, not made-up data, in every live card when the API is down", async () => {
     mockApiOffline();
     renderHomePage();
-    const radar = screen.getByText(/Market regime radar/i).closest("div.relative") as HTMLElement;
-    await waitFor(() => expect(within(radar).getByText(/Can't reach the QuantNiti server/i)).toBeInTheDocument());
-    expect(within(radar).queryByText(/\d+%/)).not.toBeInTheDocument();
-    expect(within(radar).queryByText(/Hurst/i)).not.toBeInTheDocument();
-    expect(within(radar).getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("Can't reach the QuantNiti server")).toHaveLength(4));
+
+    // NIFTY level, regime, picks and lessons are all absent instead of invented
+    expect(screen.queryByText(/23,010/)).not.toBeInTheDocument();
+    expect(within(card(/Market regime radar/i)).queryByText(/\d+%/)).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("market-pulse-card")).queryByText(/₹/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hurst/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("RELIANCE")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Market Regimes 101/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /try again/i })).toHaveLength(4);
   });
 
   it("retries the regime request when Try again is pressed", async () => {
+    const user = userEvent.setup();
     mockApiOffline();
     renderHomePage();
-    const radar = screen.getByText(/Market regime radar/i).closest("div.relative") as HTMLElement;
-    const retry = await within(radar).findByRole("button", { name: /try again/i });
-    mockApi({ "GET /api/regime/current": REGIME });
-    retry.click();
+    const retry = await within(card(/Market regime radar/i)).findByRole("button", { name: /try again/i });
+    mockApi(HOME_ROUTES);
+    await user.click(retry);
     expect(await screen.findByText("68%")).toBeInTheDocument();
   });
 
-  it("shows OnboardingCard when no portfolio exists, and PortfolioSnapshot when portfolio exists", () => {
-    // 1. No portfolio -> OnboardingCard
-    useAppStore.setState({ activePortfolio: null });
+  it("shows OnboardingCard when no portfolio exists, and the portfolio snapshot when one is active", () => {
     const { unmount } = renderHomePage();
 
     expect(screen.getByText(/Start Your Investment Journey/i)).toBeInTheDocument();
@@ -78,42 +70,77 @@ describe("HomePage Component Seam (Ticket 06)", () => {
 
     unmount();
 
-    // 2. Portfolio exists -> PortfolioSnapshot
     useAppStore.setState({
-      activePortfolio: {
-        id: "port_1",
-        name: "Virtual Paper Basket",
-        current_value: 54200,
-        invested_capital: 50000,
-        total_pnl: 4200,
-        total_pnl_pct: 8.4,
-        holdings: [
-          { symbol: "RELIANCE", shares: 10, weight: 0.5 },
-          { symbol: "TCS", shares: 5, weight: 0.5 },
-        ],
-        benchmark_comparison: { alpha_vs_nifty: 3.2 },
-      },
+      portfolios: [
+        {
+          portfolio_id: "port_1",
+          name: "Virtual Paper Basket",
+          current_value: 54200,
+          invested_capital: 50000,
+          total_pnl: 4200,
+          total_pnl_pct: 8.4,
+          pnl_1d: 310,
+          pnl_1d_pct: 0.6,
+          holdings: [],
+          benchmark_comparison: { alpha_vs_nifty: 3.2 },
+        },
+      ],
+      activePortfolioId: "port_1",
     });
 
     renderHomePage();
-    expect(screen.getByTestId("portfolio-snapshot-card")).toBeInTheDocument();
-    expect(screen.getByText(/Overall P&L/i)).toBeInTheDocument();
+    const snapshot = screen.getByTestId("portfolio-snapshot-card");
+    expect(within(snapshot).getByText("Virtual Paper Basket")).toBeInTheDocument();
+    expect(within(snapshot).getByText(/Overall P&L/i)).toBeInTheDocument();
+    expect(within(snapshot).getByText("+₹310")).toBeInTheDocument();
+    expect(within(snapshot).getByText("+3.2%")).toBeInTheDocument();
     expect(screen.queryByText(/Start Your Investment Journey/i)).not.toBeInTheDocument();
   });
 
-  it("renders Top Recommendations with regime scored stocks and link to Explore", () => {
+  it("says alpha is not available instead of inventing one when the portfolio has no benchmark", () => {
+    useAppStore.setState({
+      portfolios: [
+        {
+          portfolio_id: "port_1",
+          name: "Basket",
+          current_value: 50000,
+          total_pnl: 0,
+          total_pnl_pct: 0,
+          pnl_1d: 0,
+          pnl_1d_pct: 0,
+          holdings: [],
+        },
+      ],
+      activePortfolioId: "port_1",
+    });
     renderHomePage();
-    expect(screen.getByText(/Top Regime Picks/i)).toBeInTheDocument();
-    expect(screen.getAllByText("RELIANCE").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("TCS").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("link", { name: /view all 50/i })).toBeInTheDocument();
+    const snapshot = screen.getByTestId("portfolio-snapshot-card");
+    expect(within(snapshot).getByText("Not available")).toBeInTheDocument();
+    expect(within(snapshot).queryByText(/420/)).not.toBeInTheDocument();
+    expect(within(snapshot).queryByText(/2\.8/)).not.toBeInTheDocument();
   });
 
-  it("renders Learning Hub with progress and interactive concept cards", () => {
+  it("renders Top Recommendations sorted by 6M growth with a link to Explore", async () => {
+    renderHomePage();
+    expect(screen.getByText(/Top Regime Picks/i)).toBeInTheDocument();
+    const picks = card(/Top Regime Picks/i);
+    expect(await within(picks).findByText("RELIANCE")).toBeInTheDocument();
+    expect(within(picks).getAllByText("TCS").length).toBeGreaterThanOrEqual(1);
+    expect(within(picks).getByText("+18.2%")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /view all universe stocks/i })).toBeInTheDocument();
+  });
+
+  it("renders Learning Hub with the lessons the API sent, and counts learned ones", async () => {
+    const user = userEvent.setup();
     renderHomePage();
     expect(screen.getByText(/Financial Learning Hub/i)).toBeInTheDocument();
-    expect(screen.getByText(/Market Regimes 101/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Market Regimes 101/i)).toBeInTheDocument();
     expect(screen.getByText(/Understanding Sharpe/i)).toBeInTheDocument();
+    expect(screen.getByText("0/2")).toBeInTheDocument();
+
+    await user.click(screen.getByText(/Market Regimes 101/i));
+    await user.click(screen.getByRole("button", { name: /mark as learned/i }));
+    expect(screen.getByText("1/2")).toBeInTheDocument();
   });
 
   it("renders Compounding Visualizer with interactive sliders and calculated output", () => {
