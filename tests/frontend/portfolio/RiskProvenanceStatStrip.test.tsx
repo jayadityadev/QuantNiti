@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   RiskProvenanceStatStrip,
   RiskProvenanceMetrics,
@@ -8,6 +8,10 @@ import { DEMO_HOLDINGS } from "../../../src/frontend/components/portfolio/demoPo
 import { HoldingsTable } from "../../../src/frontend/components/portfolio/HoldingsTable";
 
 describe("RiskProvenanceStatStrip", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders demo mode metrics with Belltalon high-density stats", () => {
     const demoMetrics: Partial<RiskProvenanceMetrics> = {
       syncStatus: "Synced 15:30 IST",
@@ -73,6 +77,8 @@ describe("RiskProvenanceStatStrip", () => {
   });
 
   it("displays 5-state market clock provenance when metrics not explicitly overridden", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T08:00:00Z")); // Saturday: market closed
     render(<RiskProvenanceStatStrip isDemo={false} holdings={DEMO_HOLDINGS} />);
     expect(screen.getByText(/NSE:/i)).toBeInTheDocument();
   });

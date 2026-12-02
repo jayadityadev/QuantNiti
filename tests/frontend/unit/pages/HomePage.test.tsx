@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
 import { HashRouter } from "react-router-dom";
 import { HomePage } from "../../../../src/frontend/pages/HomePage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";

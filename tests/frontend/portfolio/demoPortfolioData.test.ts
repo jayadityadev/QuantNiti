@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   getDemoPortfolio,
   getDemoCompoundingTrajectory,
-  DEMO_HOLDINGS,
 } from "../../../src/frontend/components/portfolio/demoPortfolioData";
 
 describe("demoPortfolioData", () => {
@@ -38,10 +37,6 @@ describe("demoPortfolioData", () => {
     );
     expect(calculatedHoldingsVal + portfolio.cash).toBeCloseTo(portfolio.current_value, 0);
 
-    const calculatedInvested = portfolio.holdings.reduce(
-      (sum, h) => sum + h.invested_amount,
-      0
-    );
     expect(portfolio.total_pnl).toBeCloseTo(
       portfolio.current_value - portfolio.initial_capital,
       0

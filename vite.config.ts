@@ -1,4 +1,5 @@
-import { defineConfig, Plugin } from "vite";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import fs from "fs";
@@ -269,4 +270,4 @@ export default defineConfig({
     include: ["tests/frontend/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["node_modules", ".tmp", ".agents", "dist", "build"],
   },
-} as any);
+});
