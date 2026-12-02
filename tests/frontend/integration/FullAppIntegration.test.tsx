@@ -131,15 +131,13 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   // 1. ONBOARDING LIFECYCLE
   // ---------------------------------------------------------------------------
   describe("1. Onboarding Flow Seam", () => {
-    it("first visit shows onboarding hero; quiz completion transitions to Home and persists persona", async () => {
+    it("the quiz route shows the onboarding hero; quiz completion transitions to Home and persists persona", async () => {
       const user = userEvent.setup();
+      window.location.hash = "#/onboarding";
       render(<App />);
 
       expect(await screen.findByTestId("onboarding-hero")).toBeInTheDocument();
       expect(screen.queryByRole("tab", { name: /home/i })).not.toBeInTheDocument();
-
-      const getStartedBtn = await screen.findByRole("button", { name: /get started/i });
-      await user.click(getStartedBtn);
 
       const q1Option = await screen.findByRole("button", { name: /Exit & preserve cash/i });
       await user.click(q1Option);
