@@ -2,10 +2,8 @@
 
 from unittest.mock import MagicMock
 
-from app.core.models import (
-    CurrentRegimeResponse,
-    MarketRegimeType,
-    RegimeProbabilities,
+from app.schemas.regime import CurrentRegimeResponse, MarketRegimeType, RegimeProbabilities
+from app.schemas.basket import (
     BasketRecommendationResponse,
     BasketGrowthProjections,
     RupeeGrowthTier,
@@ -16,10 +14,8 @@ from app.core.models import (
     TrustCardPillarSavings,
     BasketAllocationItem,
     RiskPersona,
-    BacktestResponse,
-    BacktestMetrics,
-    StrategyType,
 )
+from app.schemas.backtest import BacktestResponse, BacktestMetrics, StrategyType
 from app.ml.assistant.context_builder import RAGContextBuilder
 
 

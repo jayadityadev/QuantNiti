@@ -12,7 +12,7 @@ from typing import Dict, List, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from app.core.models import MarketRegimeType, RegimeProbabilities
+from app.schemas.regime import MarketRegimeType, RegimeProbabilities
 from app.ml.regime.features import calculate_hurst_exponent
 
 

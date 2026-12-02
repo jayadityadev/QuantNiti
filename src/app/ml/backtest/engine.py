@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 from app.core.friction import OrderFrictionItem, calculate_indian_statutory_friction
-from app.core.models import BacktestTrade, StrategyType
+from app.schemas.backtest import BacktestTrade, StrategyType
 
 
 @dataclass

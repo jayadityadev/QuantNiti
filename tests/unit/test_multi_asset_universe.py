@@ -7,7 +7,8 @@ historical OHLCV data existence, multi-horizon factor extraction, and HRP alloca
 import numpy as np
 import pytest
 
-from app.core.models import AssetClass, RiskPersona
+from app.schemas.market import AssetClass
+from app.schemas.basket import RiskPersona
 from app.data.service import MarketDataService
 from app.ml.forecasting.factors import extract_stock_factors
 from app.ml.portfolio.hrp import HRPOptimizer, compute_shrunk_covariance

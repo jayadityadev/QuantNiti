@@ -2,10 +2,7 @@
 
 import pytest
 
-from app.core.models import (
-    ChatMessageRequest,
-    ChatMessageResponse,
-)
+from app.schemas.assistant import ChatMessageRequest, ChatMessageResponse
 from app.ml.assistant.context_builder import RAGContextBuilder
 from app.ml.assistant.memory import ConversationMemoryManager
 from app.ml.assistant.service import NitiBotService

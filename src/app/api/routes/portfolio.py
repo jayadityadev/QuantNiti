@@ -4,14 +4,13 @@ from typing import List
 from fastapi import APIRouter, Depends
 
 from app.api.deps import PortfolioServiceDep, value_errors_as_bad_request
-from app.core.models import (
+from app.schemas.portfolio import (
     BrokerOrderSheet,
-    CompoundingRequest,
-    CompoundingResponse,
     CreatePortfolioRequest,
     PortfolioState,
     RebalanceAlert,
 )
+from app.schemas.compounding import CompoundingRequest, CompoundingResponse
 from app.ml.portfolio.compounding_engine import generate_compounding_projection
 from app.ml.simulation.service import PortfolioNotFoundError
 

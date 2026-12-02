@@ -3,10 +3,7 @@
 from unittest.mock import MagicMock
 import pytest
 
-from app.core.models import (
-    ChatMessageRequest,
-    ChatMessageResponse,
-)
+from app.schemas.assistant import ChatMessageRequest, ChatMessageResponse
 from app.ml.assistant.service import NitiBotService
 
 

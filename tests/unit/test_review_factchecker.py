@@ -1,7 +1,7 @@
 """Unit tests for Review Verification Tier 2 NLP Claim Extraction & Ground-Truth Fact-Checking (Ticket #21)."""
 
 import pytest
-from app.core.models import ReviewStatus, ReviewTargetType
+from app.schemas.reviews import ReviewStatus, ReviewTargetType
 from app.ml.reviews.tier2_factchecker import (
     extract_duration_claim,
     extract_return_claim,

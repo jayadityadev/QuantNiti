@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.models import RiskPersona
+from app.schemas.basket import RiskPersona
 from app.ml.portfolio.hrp import HRPOptimizer, compute_hrp_weights, compute_shrunk_covariance
 
 

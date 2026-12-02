@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.models import LiteracyCard
+from app.schemas.literacy import LiteracyCard
 
 
 LITERACY_CARDS_PATH = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "literacy_cards.json"

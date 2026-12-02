@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 import pandas as pd
 
-from app.core.models import (
+from app.schemas.regime import (
     CurrentRegimeResponse,
     MarkovTransitionStats,
     MarketRegimeType,

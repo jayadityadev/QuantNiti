@@ -8,7 +8,7 @@ from app.ml.portfolio.compounding_engine import (
     compute_gbm_quantile_cones,
     generate_compounding_projection,
 )
-from app.core.models import CompoundingRequest
+from app.schemas.compounding import CompoundingRequest
 
 
 def test_monthly_sip_formula_mathematical_accuracy_12_pct():

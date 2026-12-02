@@ -1,13 +1,9 @@
 """Unit tests for Regime-Shift Rebalance Diff Engine and Broker Order Sheet."""
 
 import pytest
-from app.core.models import (
-    BrokerOrderSheet,
-    MarketRegimeType,
-    PortfolioState,
-    RebalanceAlert,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import BrokerOrderSheet, PortfolioState, RebalanceAlert
 from app.ml.simulation.portfolio import create_portfolio_from_allocations
 from app.ml.simulation.rebalance import (
     compute_rebalance_diff,

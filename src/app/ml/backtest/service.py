@@ -4,12 +4,8 @@ from typing import Any, Dict, List, Optional, Union
 import uuid
 import pandas as pd
 
-from app.core.models import (
-    BacktestDataPoint,
-    BacktestResponse,
-    MarketRegimeType,
-    StrategyType,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.backtest import BacktestDataPoint, BacktestResponse, StrategyType
 from app.data.service import MarketDataService
 from app.ml.backtest.engine import BacktestEngine
 from app.ml.backtest.metrics import (

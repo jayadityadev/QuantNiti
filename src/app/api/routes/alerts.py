@@ -11,7 +11,7 @@ from app.api.deps import (
     PortfolioServiceDep,
     RegimeServiceDep,
 )
-from app.core.models import (
+from app.schemas.alerts import (
     AlertSeverity,
     EvaluateAlertsResponse,
     PushSubscriptionRequest,

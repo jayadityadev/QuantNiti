@@ -7,7 +7,7 @@ quantile uncertainty cones, and the psychological Compounding Tipping Point.
 import math
 from typing import Dict, List
 
-from app.core.models import (
+from app.schemas.compounding import (
     CompoundingMonthlyPoint,
     CompoundingRequest,
     CompoundingResponse,

@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from app.core.config import settings
-from app.core.models import AssetClass
+from app.schemas.market import AssetClass
 from app.data.liquidity import (
     DEFAULT_MAX_BID_ASK_SPREAD_PCT,
     DEFAULT_MIN_ADTV_RUPEES,

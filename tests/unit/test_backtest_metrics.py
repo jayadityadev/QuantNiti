@@ -4,11 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.models import (
-    BacktestMetrics,
-    BacktestTrade,
-    MarketRegimeType,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.backtest import BacktestMetrics, BacktestTrade
 from app.ml.backtest.engine import BacktestResultData
 from app.ml.backtest.metrics import (
     calculate_backtest_metrics,

@@ -1,7 +1,7 @@
 """Unit tests for ReviewVerificationAgent full 3-tier pipeline (Ticket #21)."""
 
 import pytest
-from app.core.models import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
+from app.schemas.reviews import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
 from app.ml.reviews.agent import ReviewVerificationAgent
 
 

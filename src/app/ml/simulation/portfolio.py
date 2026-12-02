@@ -4,13 +4,9 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import uuid
 
-from app.core.models import (
-    BenchmarkComparisonLive,
-    MarketRegimeType,
-    PortfolioHolding,
-    PortfolioState,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import BenchmarkComparisonLive, PortfolioHolding, PortfolioState
 from app.ml.portfolio.allocation import DiscreteAllocationEngine
 
 

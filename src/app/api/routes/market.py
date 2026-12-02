@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from app.api.deps import MarketServiceDep
-from app.core.models import (
+from app.schemas.market import (
     MarketHistoryResponse,
     OHLCVBar,
     ReturnsMatrixResponse,

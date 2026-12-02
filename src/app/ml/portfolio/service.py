@@ -5,14 +5,10 @@ from typing import Dict, List, Optional
 import uuid
 import pandas as pd
 
-from app.core.models import (
-    AssetClass,
-    BasketAllocationItem,
-    BasketRecommendationResponse,
-    MarketRegimeType,
-    MultiHorizonGrowthForecast,
-    RiskPersona,
-)
+from app.schemas.market import AssetClass
+from app.schemas.regime import MarketRegimeType
+from app.schemas.forecast import MultiHorizonGrowthForecast
+from app.schemas.basket import BasketAllocationItem, BasketRecommendationResponse, RiskPersona
 from app.data.service import MarketDataService
 from app.ml.forecasting.factors import extract_stock_factors
 from app.ml.forecasting.service import ExploreService

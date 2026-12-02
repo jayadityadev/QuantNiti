@@ -4,8 +4,8 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Path, Query
 
 from app.api.deps import ExploreServiceDep
-from app.core.models import (
-    ESGScoreResponse,
+from app.schemas.market import ESGScoreResponse
+from app.schemas.forecast import (
     ExploreStockSummary,
     MultiHorizonGrowthForecast,
     StockIntelligenceProfile,

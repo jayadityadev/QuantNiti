@@ -5,7 +5,8 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.core.config import settings
-from app.core.models import BacktestCompareResponse, ExploreStockSummary, ShootoutResponse
+from app.schemas.forecast import ExploreStockSummary
+from app.schemas.backtest import BacktestCompareResponse, ShootoutResponse
 from app.data.service import MarketDataService
 from app.ml.backtest.service import BacktestService
 from app.ml.regime.service import RegimeService

@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.core.friction import OrderFrictionItem, calculate_indian_statutory_friction
-from app.core.models import (
+from app.schemas.regime import MarketRegimeType
+from app.schemas.portfolio import (
     BrokerOrderItem,
     BrokerOrderSheet,
-    MarketRegimeType,
     PortfolioHolding,
     PortfolioState,
     RebalanceAlert,

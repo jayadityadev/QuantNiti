@@ -1,5 +1,9 @@
 import pytest
-from app.core.models import ExploreStockSummary, MultiHorizonGrowthForecast, StockIntelligenceProfile
+from app.schemas.forecast import (
+    ExploreStockSummary,
+    MultiHorizonGrowthForecast,
+    StockIntelligenceProfile,
+)
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService

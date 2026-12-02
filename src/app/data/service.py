@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from app.core.config import settings
-from app.core.models import StockQuote, UniverseStock, SyncResult
+from app.schemas.market import StockQuote, UniverseStock, SyncResult
 from app.data.cache import ParquetMarketCache
 from app.data.cleaner import align_to_trading_calendar, calculate_returns
 from app.data.provider import MarketDataProvider, MockDataProvider, YahooFinanceProvider

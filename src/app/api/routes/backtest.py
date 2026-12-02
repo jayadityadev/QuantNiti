@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import BacktestServiceDep, value_errors_as_bad_request
-from app.core.models import (
+from app.schemas.backtest import (
     BacktestCompareResponse,
     BacktestRequest,
     BacktestResponse,

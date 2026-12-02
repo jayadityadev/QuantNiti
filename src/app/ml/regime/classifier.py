@@ -6,7 +6,7 @@ import pandas as pd
 from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 
-from app.core.models import MarketRegimeType
+from app.schemas.regime import MarketRegimeType
 
 
 REGIME_METADATA: Dict[MarketRegimeType, Dict[str, str]] = {

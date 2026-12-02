@@ -3,9 +3,9 @@
 import time
 from typing import List, Optional, Tuple
 
-from app.core.models import (
+from app.schemas.market import ESGScoreResponse
+from app.schemas.forecast import (
     BenchmarkComparison,
-    ESGScoreResponse,
     ExploreStockSummary,
     MultiHorizonGrowthForecast,
     StockFactorSnapshot,

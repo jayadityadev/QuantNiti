@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.api.deps import RegimeServiceDep
-from app.core.models import CurrentRegimeResponse, RegimeHistoryResponse, RegimeTrainResponse
+from app.schemas.regime import CurrentRegimeResponse, RegimeHistoryResponse, RegimeTrainResponse
 
 router = APIRouter(prefix="/regime", tags=["Market Regime"])
 

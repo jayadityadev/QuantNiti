@@ -7,7 +7,7 @@ and enforces objective truth verification with Explainable Badging.
 
 import re
 from typing import Optional
-from app.core.models import ReviewStatus, ReviewTargetType, ReviewVerificationResult
+from app.schemas.reviews import ReviewStatus, ReviewTargetType, ReviewVerificationResult
 
 
 # 1. Return percentage extraction regex

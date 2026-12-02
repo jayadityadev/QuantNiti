@@ -3,10 +3,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import GrowServiceDep, value_errors_as_bad_request
-from app.core.models import (
-    BasketRecommendationRequest,
-    BasketRecommendationResponse,
-)
+from app.schemas.basket import BasketRecommendationRequest, BasketRecommendationResponse
 
 router = APIRouter(tags=["Grow & Portfolio Baskets"])
 

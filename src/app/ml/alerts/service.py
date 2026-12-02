@@ -4,12 +4,8 @@ from datetime import datetime, timezone
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core.models import (
-    MarketRegimeType,
-    PushSubscriptionRequest,
-    SmartAlert,
-    SmartAlertType,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.alerts import PushSubscriptionRequest, SmartAlert, SmartAlertType
 from app.data.service import MarketDataService
 from app.ml.alerts.evaluator import (
     evaluate_52w_high_breakout,
@@ -65,7 +61,7 @@ class AlertService:
 
     def _seed_initial_alerts(self) -> None:
         """Seed representative real-time quantitative alerts for live demonstration."""
-        from app.core.models import AlertSeverity, SmartAlert, SmartAlertType
+        from app.schemas.alerts import AlertSeverity, SmartAlert, SmartAlertType
 
         seeds = [
             SmartAlert(

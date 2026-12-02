@@ -3,11 +3,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import NitiBotServiceDep
-from app.core.models import (
-    ChatMessageRequest,
-    ChatMessageResponse,
-    ChatStatusResponse,
-)
+from app.schemas.assistant import ChatMessageRequest, ChatMessageResponse, ChatStatusResponse
 
 router = APIRouter(tags=["NitiBot RAG Assistant"])
 

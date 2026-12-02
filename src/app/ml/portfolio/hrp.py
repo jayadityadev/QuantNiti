@@ -14,7 +14,7 @@ from scipy.cluster.hierarchy import linkage, to_tree
 from scipy.spatial.distance import squareform
 from sklearn.covariance import LedoitWolf
 
-from app.core.models import RiskPersona
+from app.schemas.basket import RiskPersona
 from app.universe import get_esg_score_for_symbol
 
 

@@ -9,14 +9,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from app.core.models import (
-    AlertSeverity,
-    MarketRegimeType,
-    PortfolioState,
-    RiskPersona,
-    SmartAlert,
-    SmartAlertType,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import PortfolioState
+from app.schemas.alerts import AlertSeverity, SmartAlert, SmartAlertType
 
 
 def evaluate_regime_transition(

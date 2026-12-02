@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from app.core.models import CompoundingRequest
+from app.schemas.compounding import CompoundingRequest
 from app.ml.portfolio.compounding_engine import generate_compounding_projection
 
 plt.rcParams.update({

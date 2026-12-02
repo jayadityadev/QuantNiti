@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Path
 
 from app.api.deps import ReviewServiceDep
-from app.core.models import (
+from app.schemas.reviews import (
     ReviewsListResponse,
     ReviewSubmissionRequest,
     ReviewSubmissionResponse,

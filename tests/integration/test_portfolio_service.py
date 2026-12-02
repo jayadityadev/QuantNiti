@@ -2,12 +2,12 @@
 
 import pytest
 
-from app.core.models import (
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import (
     BrokerOrderSheet,
     CreatePortfolioRequest,
     PortfolioState,
     RebalanceAlert,
-    RiskPersona,
 )
 from app.data.service import MarketDataService
 from app.ml.forecasting.service import ExploreService

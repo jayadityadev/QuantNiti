@@ -1,11 +1,9 @@
 """Unit tests for Portfolio Simulator and Mark-to-Market Engine."""
 
 import pytest
-from app.core.models import (
-    MarketRegimeType,
-    PortfolioState,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import PortfolioState
 from app.ml.simulation.portfolio import (
     create_portfolio_from_allocations,
     update_portfolio_mark_to_market,

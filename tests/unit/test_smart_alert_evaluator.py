@@ -3,14 +3,10 @@
 import tempfile
 from pathlib import Path
 
-from app.core.models import (
-    AlertSeverity,
-    MarketRegimeType,
-    PortfolioHolding,
-    PortfolioState,
-    RiskPersona,
-    SmartAlertType,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import PortfolioHolding, PortfolioState
+from app.schemas.alerts import AlertSeverity, SmartAlertType
 from app.ml.alerts.evaluator import (
     evaluate_regime_transition,
     evaluate_portfolio_drift,

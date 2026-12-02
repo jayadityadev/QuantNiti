@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Union
 
-from app.core.models import AssetClass
+from app.schemas.market import AssetClass
 
 # Live Ground-Truth Indian Macroeconomic Baselines
 DEFAULT_NIFTY50_BASELINE: float = 25800.00

@@ -4,7 +4,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
-from app.core.models import (
+from app.schemas.assistant import (
     ChatMessageRequest,
     ChatMessageResponse,
     ChatStatusResponse,

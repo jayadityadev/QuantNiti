@@ -1,13 +1,9 @@
 """Unit tests for SQLite Relational Multi-Portfolio Storage (Ticket #19)."""
 
 import pytest
-from app.core.models import (
-    BenchmarkComparisonLive,
-    MarketRegimeType,
-    PortfolioHolding,
-    PortfolioState,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import BenchmarkComparisonLive, PortfolioHolding, PortfolioState
 from app.data.storage import (
     PortfolioRepository,
 )

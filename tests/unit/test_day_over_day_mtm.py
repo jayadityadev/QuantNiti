@@ -1,12 +1,9 @@
 """Unit tests for Day-over-Day Mark-to-Market (MTM) calculations (Ticket #19)."""
 
 import pytest
-from app.core.models import (
-    MarketRegimeType,
-    PortfolioHolding,
-    PortfolioState,
-    RiskPersona,
-)
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import PortfolioHolding, PortfolioState
 from app.ml.simulation.portfolio import (
     calculate_day_over_day_mtm,
 )

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.models import LiteracyCard, LiteracyListResponse
+from app.schemas.literacy import LiteracyCard, LiteracyListResponse
 
 router = APIRouter(prefix="/literacy", tags=["Financial Literacy"])
 

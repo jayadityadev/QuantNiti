@@ -2,11 +2,11 @@
 
 from typing import Dict, List, Optional
 
-from app.core.models import (
+from app.schemas.regime import MarketRegimeType
+from app.schemas.forecast import MultiHorizonGrowthForecast
+from app.schemas.basket import (
     BasketGrowthProjections,
     BenchmarkComparisonItem,
-    MarketRegimeType,
-    MultiHorizonGrowthForecast,
     RiskPersona,
     RupeeGrowthTier,
     TrustCardPillarDrawdown,

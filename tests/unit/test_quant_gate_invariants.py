@@ -10,7 +10,9 @@ import numpy as np
 import pandas as pd
 
 from app.core.friction import calculate_indian_statutory_friction
-from app.core.models import MarketRegimeType, PortfolioState, RiskPersona
+from app.schemas.regime import MarketRegimeType
+from app.schemas.basket import RiskPersona
+from app.schemas.portfolio import PortfolioState
 from app.data.cleaner import align_to_trading_calendar
 from app.data.liquidity import LiquidityFilterEngine
 from app.ml.alerts.evaluator import evaluate_drawdown_breach
@@ -185,7 +187,8 @@ def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
 
 
 def test_reviews_alerts_context_and_rebalance_hardening():
-    from app.core.models import BacktestRequest, ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
+    from app.schemas.backtest import BacktestRequest
+    from app.schemas.reviews import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
     from app.ml.alerts.service import AlertService
     from app.ml.portfolio.allocation import DiscreteAllocationEngine
     from app.ml.reviews.agent import ReviewVerificationAgent
