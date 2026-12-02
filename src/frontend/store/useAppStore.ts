@@ -15,7 +15,6 @@ export interface AppStoreState {
   activePortfolioId: string | null;
   activePortfolio: any;
   portfolios: any[];
-  allExploreStocks: any[];
   nitibotSessionId: string;
   learnedConcepts: Set<string>;
   activeAsyncKeys: Set<string>;
@@ -41,7 +40,6 @@ export interface AppStoreState {
   setActivePortfolioId: (id: string | null) => void;
   setActivePortfolio: (portfolio: any) => void;
   setPortfolios: (portfolios: any[]) => void;
-  setAllExploreStocks: (stocks: any[]) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
@@ -159,7 +157,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   activePortfolioId: loadActivePortfolioId(),
   activePortfolio: null,
   portfolios: loadPortfolios(),
-  allExploreStocks: [],
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
   learnedConcepts: loadLearnedConcepts(),
   activeAsyncKeys: new Set(),
@@ -208,7 +205,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     set({ activePortfolioId });
   },
   setActivePortfolio: (activePortfolio) => set({ activePortfolio }),
-  setAllExploreStocks: (allExploreStocks) => set({ allExploreStocks }),
   setPortfolios: (portfolios) => {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));

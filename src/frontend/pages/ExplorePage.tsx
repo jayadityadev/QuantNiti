@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Search, X, Compass, Layers } from "lucide-react";
-import { StockCard, ExploreStockItem } from "../components/explore/StockCard";
+import { StockCard } from "../components/explore/StockCard";
 import { StockProfileModal } from "../components/explore/StockProfileModal";
-import { useAppStore } from "../store/useAppStore";
-
 import { ProToolsBacktester } from "../components/explore/ProToolsBacktester";
-import { abortRegistry } from "../services/abortRegistry";
 import { ChipButton } from "../components/ui/ChipButton";
-import { apiUrl } from "../config";
+import { AsyncState } from "../components/ui";
+import { getExploreStocks } from "../api/endpoints";
+import { useApi } from "../hooks/useApi";
+import type { ExploreStockSummary } from "../api/types";
 
 const SECTORS = [
   "All",
@@ -23,234 +23,17 @@ const SECTORS = [
   "Commodities",
 ];
 
-const DEFAULT_STOCKS: ExploreStockItem[] = [
-  {
-    symbol: "GOLDBEES",
-    name: "Nippon India ETF Gold BeES",
-    sector: "Commodities",
-    current_price: 115.2,
-    day_change: 0.85,
-    day_change_pct: 0.74,
-    growth_6m_base_pct: 12.8,
-    growth_6m_optimistic_pct: 18.5,
-    growth_6m_pessimistic_pct: 5.2,
-    regime_suitability_score: 92.0,
-    regime_badge: "Strong Buy",
-    volume: 8500000,
-    asset_class: "COMMODITY_ETF",
-    esg_composite: 80.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "SILVERBEES",
-    name: "Nippon India ETF Silver BeES",
-    sector: "Commodities",
-    current_price: 173.3,
-    day_change: 2.1,
-    day_change_pct: 1.23,
-    growth_6m_base_pct: 15.2,
-    growth_6m_optimistic_pct: 24.0,
-    growth_6m_pessimistic_pct: 2.0,
-    regime_suitability_score: 85.0,
-    regime_badge: "Strong Buy",
-    volume: 5400000,
-    asset_class: "COMMODITY_ETF",
-    esg_composite: 78.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "RELIANCE.NS",
-    name: "Reliance Industries",
-    sector: "Energy",
-    current_price: 2980.5,
-    day_change: 35.2,
-    day_change_pct: 1.19,
-    growth_6m_base_pct: 14.5,
-    growth_6m_optimistic_pct: 22.0,
-    growth_6m_pessimistic_pct: 4.2,
-    regime_suitability_score: 88.5,
-    regime_badge: "Strong Buy",
-    volume: 12500000,
-    asset_class: "EQUITY",
-    esg_composite: 74.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "TCS.NS",
-    name: "Tata Consultancy Services",
-    sector: "Technology",
-    current_price: 4120.0,
-    day_change: -18.5,
-    day_change_pct: -0.45,
-    growth_6m_base_pct: 11.2,
-    growth_6m_optimistic_pct: 18.4,
-    growth_6m_pessimistic_pct: 2.1,
-    regime_suitability_score: 72.0,
-    regime_badge: "Hold",
-    volume: 3800000,
-    asset_class: "EQUITY",
-    esg_composite: 82.5,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "HDFCBANK.NS",
-    name: "HDFC Bank",
-    sector: "Banking",
-    current_price: 1640.25,
-    day_change: 8.75,
-    day_change_pct: 0.54,
-    growth_6m_base_pct: 13.8,
-    growth_6m_optimistic_pct: 20.5,
-    growth_6m_pessimistic_pct: 3.5,
-    regime_suitability_score: 82.0,
-    regime_badge: "Strong Buy",
-    volume: 18200000,
-    asset_class: "EQUITY",
-    esg_composite: 78.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "INFY.NS",
-    name: "Infosys Ltd",
-    sector: "Technology",
-    current_price: 1845.5,
-    day_change: 14.2,
-    day_change_pct: 0.78,
-    growth_6m_base_pct: 12.4,
-    growth_6m_optimistic_pct: 19.8,
-    growth_6m_pessimistic_pct: 3.0,
-    regime_suitability_score: 78.0,
-    regime_badge: "Strong Buy",
-    volume: 8200000,
-    asset_class: "EQUITY",
-    esg_composite: 85.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "ICICIBANK.NS",
-    name: "ICICI Bank",
-    sector: "Banking",
-    current_price: 1210.8,
-    day_change: 11.4,
-    day_change_pct: 0.95,
-    growth_6m_base_pct: 15.1,
-    growth_6m_optimistic_pct: 23.5,
-    growth_6m_pessimistic_pct: 5.2,
-    regime_suitability_score: 85.0,
-    regime_badge: "Strong Buy",
-    volume: 14500000,
-    asset_class: "EQUITY",
-    esg_composite: 76.5,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "TATAMOTORS.NS",
-    name: "Tata Motors",
-    sector: "Auto",
-    current_price: 980.0,
-    day_change: -12.0,
-    day_change_pct: -1.21,
-    growth_6m_base_pct: 6.5,
-    growth_6m_optimistic_pct: 12.0,
-    growth_6m_pessimistic_pct: -2.0,
-    regime_suitability_score: 55.0,
-    regime_badge: "Caution",
-    volume: 9500000,
-    asset_class: "EQUITY",
-    esg_composite: 68.0,
-    esg_badge: "Average",
-  },
-  {
-    symbol: "SUNPHARMA.NS",
-    name: "Sun Pharmaceutical",
-    sector: "Healthcare",
-    current_price: 1720.0,
-    day_change: 18.0,
-    day_change_pct: 1.06,
-    growth_6m_base_pct: 10.8,
-    growth_6m_optimistic_pct: 16.5,
-    growth_6m_pessimistic_pct: 3.2,
-    regime_suitability_score: 75.0,
-    regime_badge: "Hold",
-    volume: 4200000,
-    asset_class: "EQUITY",
-    esg_composite: 71.0,
-    esg_badge: "Leader",
-  },
-  {
-    symbol: "ITC.NS",
-    name: "ITC Ltd",
-    sector: "FMCG",
-    current_price: 505.2,
-    day_change: 2.1,
-    day_change_pct: 0.42,
-    growth_6m_base_pct: 9.4,
-    growth_6m_optimistic_pct: 14.8,
-    growth_6m_pessimistic_pct: 2.5,
-    regime_suitability_score: 70.0,
-    regime_badge: "Hold",
-    volume: 11200000,
-    asset_class: "EQUITY",
-    esg_composite: 83.0,
-    esg_badge: "Leader",
-  },
-];
-
-function isExploreStockItem(value: unknown): value is ExploreStockItem {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as { symbol?: unknown; name?: unknown };
-  return typeof candidate.symbol === "string" && typeof candidate.name === "string";
-}
-
 export const ExplorePage: React.FC = () => {
-  const { allExploreStocks, setAllExploreStocks } = useAppStore();
+  const { data, loading, error, refetch } = useApi(getExploreStocks, []);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedSector, setSelectedSector] = useState<string>("All");
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [activeModalSymbol, setActiveModalSymbol] = useState<string | null>(null);
 
-  // Fetch stocks on mount with async cancellation seam
-  useEffect(() => {
-    const signal = abortRegistry.register("explore-stocks");
-
-    fetch(apiUrl("/api/explore/stocks"), { signal })
-      .then((res) => {
-        if (!res.ok) throw new Error("Explore stocks API failed");
-        return res.json() as Promise<unknown>;
-      })
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const valid = data.filter(isExploreStockItem);
-          if (valid.length > 0) {
-            setAllExploreStocks(valid);
-          } else if (allExploreStocks.length === 0) {
-            setAllExploreStocks(DEFAULT_STOCKS);
-          }
-        } else if (allExploreStocks.length === 0) {
-          setAllExploreStocks(DEFAULT_STOCKS);
-        }
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") return;
-        if (allExploreStocks.length === 0) {
-          setAllExploreStocks(DEFAULT_STOCKS);
-        }
-      });
-
-    return () => {
-      abortRegistry.abort("explore-stocks");
-    };
-  }, [setAllExploreStocks]);
-
-  const stockList: ExploreStockItem[] =
-    allExploreStocks.length > 0
-      ? (allExploreStocks as ExploreStockItem[])
-      : DEFAULT_STOCKS;
-
   // In-memory search and sector filtering
   const filteredStocks = useMemo(() => {
-    return stockList.filter((stock) => {
+    return (data ?? []).filter((stock) => {
       const matchesSearch =
         searchQuery.trim() === "" ||
         stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -291,9 +74,9 @@ export const ExplorePage: React.FC = () => {
 
       return matchesSearch && matchesSector;
     });
-  }, [stockList, searchQuery, selectedSector]);
+  }, [data, searchQuery, selectedSector]);
 
-  const handleSelectStock = (stock: ExploreStockItem) => {
+  const handleSelectStock = (stock: ExploreStockSummary) => {
     setActiveModalSymbol(stock.symbol);
     setIsModalOpen(true);
   };
@@ -329,14 +112,16 @@ export const ExplorePage: React.FC = () => {
             Explore universe
           </h2>
         </div>
-        <div className="text-right pb-2">
-          <span className="text-xs font-medium text-ink-muted">
-            <span className="font-mono num font-semibold text-ink">
-              {filteredStocks.length}
-            </span>{" "}
-            Assets
-          </span>
-        </div>
+        {data && (
+          <div className="text-right pb-2">
+            <span className="text-xs font-medium text-ink-muted">
+              <span className="font-mono num font-semibold text-ink">
+                {filteredStocks.length}
+              </span>{" "}
+              Assets
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Search & Sector Filter Controls */}
@@ -378,32 +163,41 @@ export const ExplorePage: React.FC = () => {
       </div>
 
       {/* Stock Cards Grid */}
-      {filteredStocks.length > 0 ? (
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="show"
-          className="grid grid-cols-1 md:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))] gap-5"
-        >
-          {filteredStocks.map((stock) => (
-            <StockCard
-              key={stock.symbol}
-              stock={stock}
-              onSelect={handleSelectStock}
-            />
-          ))}
-        </motion.div>
-      ) : (
-        <div className="p-8 text-center rounded-card bg-paper-2 border border-rule">
-          <Layers className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
-          <h3 className="font-display font-semibold text-sm text-ink">
-            No matching assets found
-          </h3>
-          <p className="text-xs text-ink-muted mt-1">
-            Try adjusting your search query or switching sector filters.
-          </p>
-        </div>
-      )}
+      <AsyncState
+        loading={loading}
+        error={error}
+        onRetry={refetch}
+        isEmpty={data?.length === 0}
+        emptyTitle="No assets available"
+        emptyMessage="The server returned an empty universe."
+      >
+        {filteredStocks.length > 0 ? (
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-1 md:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))] gap-5"
+          >
+            {filteredStocks.map((stock) => (
+              <StockCard
+                key={stock.symbol}
+                stock={stock}
+                onSelect={handleSelectStock}
+              />
+            ))}
+          </motion.div>
+        ) : (
+          <div className="p-8 text-center rounded-card bg-paper-2 border border-rule">
+            <Layers className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+            <h3 className="font-display font-semibold text-sm text-ink">
+              No matching assets found
+            </h3>
+            <p className="text-xs text-ink-muted mt-1">
+              Try adjusting your search query or switching sector filters.
+            </p>
+          </div>
+        )}
+      </AsyncState>
 
       {/* Pro Tools: Strategy Backtester Toggle */}
       <ProToolsBacktester />

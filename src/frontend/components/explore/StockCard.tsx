@@ -2,28 +2,11 @@ import React from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Sparkles, AlertCircle, MinusCircle } from "lucide-react";
 import { AnimatedNumber } from "../ui/AnimatedNumber";
-
-export interface ExploreStockItem {
-  symbol: string;
-  name: string;
-  sector: string;
-  current_price: number;
-  day_change: number;
-  day_change_pct: number;
-  growth_6m_base_pct: number;
-  growth_6m_optimistic_pct: number;
-  growth_6m_pessimistic_pct: number;
-  regime_suitability_score: number;
-  regime_badge: string;
-  volume?: number;
-  asset_class?: string;
-  esg_composite?: number;
-  esg_badge?: string;
-}
+import type { ExploreStockSummary } from "../../api/types";
 
 export interface StockCardProps {
-  stock: ExploreStockItem;
-  onSelect: (stock: ExploreStockItem) => void;
+  stock: ExploreStockSummary;
+  onSelect: (stock: ExploreStockSummary) => void;
 }
 
 interface RegimeBadgeStyle {
@@ -63,16 +46,16 @@ function getRegimeBadgeStyle(regimeBadge: string): RegimeBadgeStyle {
 }
 
 export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
-  const dayChangePct = stock?.day_change_pct ?? 0;
+  const dayChangePct = stock.day_change_pct;
   const isPositive = dayChangePct >= 0;
 
-  const badgeConfig = getRegimeBadgeStyle(stock?.regime_badge || "");
+  const badgeConfig = getRegimeBadgeStyle(stock.regime_badge);
   const BadgeIcon = badgeConfig.icon;
 
   // Calculate 6M forecast bar percentage bounds
-  const pessimisticPct = stock?.growth_6m_pessimistic_pct ?? 0;
-  const optimisticPct = stock?.growth_6m_optimistic_pct ?? 20;
-  const basePct = stock?.growth_6m_base_pct ?? 10;
+  const pessimisticPct = stock.growth_6m_pessimistic_pct;
+  const optimisticPct = stock.growth_6m_optimistic_pct;
+  const basePct = stock.growth_6m_base_pct;
 
   const minRange = Math.min(0, pessimisticPct);
   const maxRange = Math.max(30, optimisticPct);

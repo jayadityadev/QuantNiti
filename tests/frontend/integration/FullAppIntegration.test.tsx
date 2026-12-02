@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import App from "../../../src/frontend/App";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { abortRegistry } from "../../../src/frontend/services/abortRegistry";
+import { mockApi } from "../support/mockApi";
+import { EXPLORE_STOCKS, REGIME } from "../support/fixtures";
 import * as pwaService from "../../../src/frontend/services/pwaService";
 
 // Mock framer-motion for reliable, zero-latency integration testing
@@ -239,6 +241,10 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
 
     it("navigates to Explore tab, renders stock cards, filters by search, and toggles Pro Tools backtester", async () => {
       const user = userEvent.setup();
+      mockApi({
+        "GET /api/regime/current": REGIME,
+        "GET /api/explore/stocks": EXPLORE_STOCKS.map((stock) => ({ ...stock, symbol: `${stock.symbol}.NS` })),
+      });
       render(<App />);
 
       const exploreTab = await screen.findByRole("tab", { name: /explore/i });

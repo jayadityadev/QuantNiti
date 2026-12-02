@@ -1,46 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { Layers, Trophy, Check, RefreshCw } from "lucide-react";
-import { apiUrl } from "../../config";
+import { getShootout } from "../../api/endpoints";
+import { useApi } from "../../hooks/useApi";
+import { AsyncState } from "../ui/AsyncState";
 
-export interface ShootoutBestInClass {
-  cagr?: boolean;
-  sharpe_ratio?: boolean;
-  sortino_ratio?: boolean;
-  max_drawdown?: boolean;
-  calmar_ratio?: boolean;
-  win_rate?: boolean;
-}
-
-export interface ShootoutStrategy {
-  id: string;
-  name: string;
-  strategy_type: string;
-  color: string;
-  cagr: number;
-  sharpe_ratio: number;
-  sortino_ratio: number;
-  max_drawdown_pct: number;
-  calmar_ratio: number;
-  win_rate_pct: number;
-  total_return_pct: number;
-  final_equity: number;
-  best_in_class?: ShootoutBestInClass;
-}
-
-export interface ShootoutCurvePoint {
+interface ShootoutCurvePoint {
   date: string;
   [strategyId: string]: number | string | undefined;
-}
-
-export interface ShootoutResponse {
-  shootout_id: string;
-  symbol: string;
-  name: string;
-  initial_capital: number;
-  active_regime: string;
-  strategies: ShootoutStrategy[];
-  normalized_curves: ShootoutCurvePoint[];
-  best_in_class_summary?: Record<string, string>;
 }
 
 interface StrategyShootoutProps {
@@ -48,18 +14,14 @@ interface StrategyShootoutProps {
   className?: string;
 }
 
-function isShootoutResponse(value: unknown): value is ShootoutResponse {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as { strategies?: unknown; normalized_curves?: unknown };
-  return Array.isArray(candidate.strategies) && Array.isArray(candidate.normalized_curves);
-}
-
 export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
   symbol = "RELIANCE",
   className = "",
 }) => {
-  const [data, setData] = useState<ShootoutResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const { data, loading: isLoading, error, refetch: fetchShootout } = useApi(
+    (signal) => getShootout(symbol, signal),
+    [symbol]
+  );
   const [activeStrategies, setActiveStrategies] = useState<Record<string, boolean>>({
     run_a: true,
     run_b: true,
@@ -67,38 +29,6 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     run_d: true,
   });
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-
-  const fetchShootout = useCallback(() => {
-    const controller = new AbortController();
-    setIsLoading(true);
-
-    fetch(apiUrl(`/api/backtest/shootout?symbol=${encodeURIComponent(symbol)}`), {
-      signal: controller.signal,
-    })
-      .then((res): Promise<unknown> => (res.ok ? res.json() : Promise.resolve(null)))
-      .then((json) => {
-        if (isShootoutResponse(json)) {
-          setData(json);
-        }
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name !== "AbortError") {
-          console.warn("Failed to fetch strategy shootout:", err);
-        }
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [symbol]);
-
-  useEffect(() => {
-    const abort = fetchShootout();
-    return () => {
-      if (abort) abort();
-    };
-  }, [fetchShootout]);
 
   const toggleStrategy = useCallback((id: string) => {
     setActiveStrategies((prev) => {
@@ -113,7 +43,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
     });
   }, []);
 
-  const curves = data?.normalized_curves ?? [];
+  const curves = (data?.normalized_curves ?? []) as ShootoutCurvePoint[];
   const visibleRuns = useMemo(
     () => (data?.strategies ?? []).filter((s) => activeStrategies[s.id]),
     [data?.strategies, activeStrategies]
@@ -188,20 +118,20 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
 
   const hoveredPoint = hoverIndex !== null && curves[hoverIndex] ? curves[hoverIndex] : null;
 
-  if (isLoading) {
+  if (error || isLoading || !data || data.strategies.length === 0) {
     return (
-      <div className={`p-5 rounded-card bg-paper-2 space-y-4 ${className}`}>
-        <div className="flex items-center justify-between">
-          <div className="h-5 w-48 bg-paper-3 rounded motion-safe:animate-pulse" />
-          <div className="h-4 w-20 bg-paper-3 rounded motion-safe:animate-pulse" />
-        </div>
-        <div className="h-48 bg-paper-3/80 rounded-input motion-safe:animate-pulse" />
+      <div className={`rounded-card bg-paper-2 ${className}`}>
+        <AsyncState
+          loading={isLoading}
+          error={error}
+          onRetry={fetchShootout}
+          isEmpty={!error && !isLoading}
+          emptyTitle="No shootout available"
+          emptyMessage="The server returned no strategies for this symbol."
+          compact
+        />
       </div>
     );
-  }
-
-  if (!data || !data.strategies || data.strategies.length === 0) {
-    return null;
   }
 
   return (
@@ -390,7 +320,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
             <tbody className="divide-y divide-rule">
               {data.strategies.map((strat) => {
                 const isSelected = activeStrategies[strat.id];
-                const bic = strat.best_in_class || {};
+                const bic = strat.best_in_class;
                 return (
                   <tr
                     key={`row-${strat.id}`}
@@ -409,13 +339,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.cagr
+                          bic?.cagr
                             ? "bg-profit-dim text-profit font-semibold"
                             : "text-ink"
                         }`}
                       >
                         {strat.cagr > 0 ? `+${strat.cagr.toFixed(1)}%` : `${strat.cagr.toFixed(1)}%`}
-                        {bic.cagr && <Check className="w-3 h-3 text-profit shrink-0" />}
+                        {bic?.cagr && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
 
@@ -423,13 +353,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.sharpe_ratio
+                          bic?.sharpe_ratio
                             ? "bg-accent-dim text-accent font-semibold"
                             : "text-ink"
                         }`}
                       >
                         {strat.sharpe_ratio.toFixed(2)}
-                        {bic.sharpe_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
+                        {bic?.sharpe_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
@@ -437,13 +367,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.sortino_ratio
+                          bic?.sortino_ratio
                             ? "bg-accent-dim text-accent font-semibold"
                             : "text-ink"
                         }`}
                       >
                         {strat.sortino_ratio.toFixed(2)}
-                        {bic.sortino_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
+                        {bic?.sortino_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
@@ -451,13 +381,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.max_drawdown
+                          bic?.max_drawdown
                             ? "bg-profit-dim text-profit font-semibold"
                             : "text-loss"
                         }`}
                       >
                         {strat.max_drawdown_pct.toFixed(1)}%
-                        {bic.max_drawdown && <Check className="w-3 h-3 text-profit shrink-0" />}
+                        {bic?.max_drawdown && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
 
@@ -465,13 +395,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.calmar_ratio
+                          bic?.calmar_ratio
                             ? "bg-accent-dim text-accent font-semibold"
                             : "text-ink"
                         }`}
                       >
                         {strat.calmar_ratio.toFixed(2)}
-                        {bic.calmar_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
+                        {bic?.calmar_ratio && <Check className="w-3 h-3 text-accent shrink-0" />}
                       </span>
                     </td>
 
@@ -479,13 +409,13 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                     <td className="py-2.5 px-3 text-right">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-tabular num ${
-                          bic.win_rate
+                          bic?.win_rate
                             ? "bg-profit-dim text-profit font-semibold"
                             : "text-ink"
                         }`}
                       >
                         {strat.win_rate_pct.toFixed(0)}%
-                        {bic.win_rate && <Check className="w-3 h-3 text-profit shrink-0" />}
+                        {bic?.win_rate && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
                   </tr>
