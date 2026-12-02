@@ -299,6 +299,24 @@ export const LearnPage: React.FC = () => {
               Explore Assets
             </PrimaryButton>
           </GlassCard>
+
+          <GlassCard className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
+              <h3 className="font-display text-sm font-semibold text-ink">
+                Engine &amp; Architecture
+              </h3>
+              <p className="text-xs text-ink-muted">
+                Inspect our 4-stage ML pipeline, out-of-sample hit rates, and LightGBM ablation.
+              </p>
+            </div>
+            <PrimaryButton
+              onClick={() => navigate("/architecture")}
+              icon={<ArrowRight className="w-4 h-4" />}
+              className="shrink-0"
+            >
+              View Methodology
+            </PrimaryButton>
+          </GlassCard>
         </div>
       </div>
     </div>

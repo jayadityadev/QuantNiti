@@ -12,6 +12,7 @@ import { GrowPage } from "../grow/GrowPage";
 import { HomePage } from "../../pages/HomePage";
 import { LearnPage } from "../../pages/LearnPage";
 import { ExplorePage } from "../../pages/ExplorePage";
+import { ArchitecturePage } from "../../pages/ArchitecturePage";
 import { PortfolioPage } from "../portfolio/PortfolioPage";
 import { ModalRoot } from "../modals/ModalRoot";
 import { IOSInstallBanner } from "../pwa/IOSInstallBanner";
@@ -22,13 +23,14 @@ export function AppShell() {
   const shouldReduceMotion = useReducedMotion();
   const { activeTab, setActiveTab, clearActiveAsyncKeys, isOnboarded } = useAppStore();
   const isLandingRoute = location.pathname.toLowerCase() === "/landing";
+  const isArchitectureRoute = location.pathname.toLowerCase() === "/architecture";
 
   useEffect(() => {
     abortRegistry.abortAll("tab-switch");
     clearActiveAsyncKeys?.();
 
     const rawPath = location.pathname.replace(/^\//, "").toLowerCase();
-    const validTabs: NavTab[] = ["home", "learn", "explore", "grow", "portfolio"];
+    const validTabs: NavTab[] = ["home", "learn", "explore", "grow", "portfolio", "architecture"];
     if (validTabs.includes(rawPath as NavTab)) {
       setActiveTab(rawPath as NavTab);
     }
@@ -48,7 +50,7 @@ export function AppShell() {
     <div className="min-h-screen bg-paper text-ink flex w-full transition-colors duration-150">
       {/* Full-screen Onboarding Overlay */}
       <AnimatePresence>
-        {!isOnboarded && (
+        {!isOnboarded && !isLandingRoute && !isArchitectureRoute && (
           <motion.div
             key="onboarding-overlay"
             initial={{ opacity: 1 }}
@@ -69,12 +71,12 @@ export function AppShell() {
         {isOnboarded && !isLandingRoute && <Header />}
 
         <main
-          className={`flex-1 overflow-y-auto ${
+          className={`flex-1 ${
             isLandingRoute ? "" : "content-bottom-safe pb-28 md:pb-8"
           } relative w-full ${
-            !isOnboarded ? "invisible pointer-events-none" : ""
+            !isOnboarded && !isArchitectureRoute ? "invisible pointer-events-none" : ""
           }`}
-          aria-hidden={!isOnboarded}
+          aria-hidden={!isOnboarded && !isArchitectureRoute}
         >
           <div className={`w-full ${isLandingRoute ? "" : "max-w-[var(--container)] mx-auto"} min-h-full`}>
             <AnimatePresence mode="wait">
@@ -95,6 +97,7 @@ export function AppShell() {
                     <Route path="/explore" element={<ExplorePage />} />
                     <Route path="/grow" element={<GrowPage />} />
                     <Route path="/portfolio" element={<PortfolioPage />} />
+                    <Route path="/architecture" element={<ArchitecturePage />} />
                     <Route path="*" element={<Navigate to="/home" replace />} />
                   </Routes>
                 </ErrorBoundary>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppStore } from "../../store/useAppStore";
 import { useMarketClock } from "../../hooks/useMarketClock";
@@ -19,6 +19,7 @@ export function Header({
   onViewportToggle,
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
   const { activeRegime, openModal } = useAppStore();
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -198,6 +199,19 @@ export function Header({
                   >
                     <Download className="w-4 h-4 text-accent shrink-0" />
                     <span>Install PWA</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      navigate("/architecture");
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
+                  >
+                    <Cpu className="w-4 h-4 text-accent shrink-0" />
+                    <span>Engine &amp; Architecture</span>
                   </button>
 
                   <button

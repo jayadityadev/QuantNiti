@@ -4,7 +4,7 @@
  * Auto-generated with Vite production asset bundle
  */
 
-const CACHE_VERSION = "quantniti-v1796146435325";
+const CACHE_VERSION = "quantniti-v1796222204545";
 const PRECACHE_ASSETS = [
   "/",
   "/app",
@@ -18,12 +18,12 @@ const PRECACHE_ASSETS = [
   "/static/icons/icon-maskable-192.png",
   "/static/icons/icon-maskable-512.png",
   "/static/icons/icon.svg",
-  "/static/dist/assets/PortfolioReportCard-DysDpvwD.js",
-  "/static/dist/assets/index-BdC5pLTQ.css",
-  "/static/dist/assets/index-DzR3cBgo.js",
-  "/static/dist/assets/vendor-charts-C62m1JMc.js",
-  "/static/dist/assets/vendor-icons-Dv0KJsry.js",
-  "/static/dist/assets/vendor-motion-CBWDV27T.js",
+  "/static/dist/assets/PortfolioReportCard-Cd5usza4.js",
+  "/static/dist/assets/index-BT9G5mCx.css",
+  "/static/dist/assets/index-dkp4bG1t.js",
+  "/static/dist/assets/vendor-charts-3rLD2i86.js",
+  "/static/dist/assets/vendor-icons-cyYSm35Y.js",
+  "/static/dist/assets/vendor-motion-B9fqykc7.js",
   "/static/dist/assets/vendor-react-BQLFz5Vd.js"
 ];
 

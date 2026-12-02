@@ -2,6 +2,7 @@
 // critique: Quantitative fintech advertisement grounded strictly in live exchange telemetry and empirical factor models without invented metrics or nested cards.
 
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Radar, TrendingUp, ArrowRight, Layers } from "lucide-react";
 import { AuthModal } from "../auth/AuthModal";
 import { useAppStore } from "../../store/useAppStore";
@@ -119,6 +120,12 @@ export const LandingPage: React.FC = () => {
                 >
                   Explore as guest
                 </button>
+                <Link
+                  to="/architecture"
+                  className="py-3 px-4 min-h-[44px] rounded-input text-sm font-display font-medium text-accent hover:bg-accent-dim active:opacity-80 whitespace-nowrap inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+                >
+                  Engine &amp; Architecture
+                </Link>
               </div>
 
               <div className="pt-2 font-body text-xs text-ink-muted flex flex-wrap items-center gap-3">

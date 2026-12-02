@@ -11,6 +11,7 @@ import {
   Moon,
   Shield,
   Activity,
+  Cpu,
 } from "lucide-react";
 import { useAppStore, NavTab } from "../../store/useAppStore";
 import { useTheme } from "../../context/ThemeContext";
@@ -62,6 +63,13 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
     path: "/learn",
     icon: GraduationCap,
     description: "Strategy shootout and literacy",
+  },
+  {
+    id: "architecture",
+    label: "Engine & Architecture",
+    path: "/architecture",
+    icon: Cpu,
+    description: "ML pipeline & validation",
   },
 ];
 

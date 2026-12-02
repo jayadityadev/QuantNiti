@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import {
   ShieldCheck,
   BarChart3,
@@ -234,13 +235,22 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
           </div>
 
           {/* Pillar 2 */}
-          <div className="p-3.5 rounded-card bg-[var(--bg-card)] border border-rule space-y-1">
+          <div className="p-3.5 rounded-card bg-[var(--bg-card)] border border-rule space-y-1.5">
             <span className="font-display text-xs font-medium text-accent">
               Pillar 2: Directional hit rate
             </span>
             <p className="font-display text-xs font-bold text-ink">{pillar2Value}</p>
             <p className="font-body text-xs text-ink-muted leading-relaxed">
               Based on historical outperformance across identical market regimes.
+            </p>
+            <p className="font-body text-[11px] text-ink-2 leading-relaxed pt-1 border-t border-rule italic">
+              &ldquo;In real equity forecasting, 55%–64% out-of-sample hit rate is realistic; &gt;75% usually indicates look-ahead leakage.&rdquo;{" "}
+              <Link
+                to="/architecture"
+                className="not-italic font-display font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+              >
+                Read methodology
+              </Link>
             </p>
           </div>
 
