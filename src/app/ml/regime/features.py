@@ -156,8 +156,8 @@ def extract_regime_features(
         )
 
     if vix_df is not None and not vix_df.empty:
-        # Align VIX to index dates
-        aligned_vix = vix_df["close"].reindex(index_df.index).ffill().bfill()
+        # Align VIX to index dates (forward-fill only; never backfill future VIX)
+        aligned_vix = vix_df["close"].reindex(index_df.index).ffill()
         features["vix_level"] = aligned_vix
         features["vix_change_20d"] = aligned_vix.diff(periods=window).fillna(0.0)
     else:

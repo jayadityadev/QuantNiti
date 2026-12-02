@@ -144,86 +144,22 @@ class MarketRegimeClassifier:
         bear_idx = regime_to_cluster[MarketRegimeType.HIGH_VOLATILITY_BEAR]
         side_idx = regime_to_cluster[MarketRegimeType.SIDEWAYS_CONSOLIDATION]
 
-        # Extract economic indicators for each row
-        ret_col = "log_return_20d" if "log_return_20d" in formatted_df.columns else formatted_df.columns[0]
-        vol_col = "realized_vol_20d" if "realized_vol_20d" in formatted_df.columns else None
-        vix_col = "vix_level" if "vix_level" in formatted_df.columns else None
+        # Use learned GMM posteriors directly (no brittle heuristic overrides)
+        # Apply mild Dirichlet regularization to prevent probability collapse
+        alpha = np.array([0.05, 0.05, 0.05], dtype=np.float64)
+        ordered_proba = raw_proba[:, [bull_idx, bear_idx, side_idx]]
+        ordered_proba = np.clip(ordered_proba, 1e-4, 1.0)
+        ordered_proba = (ordered_proba + alpha) / (ordered_proba.sum(axis=1, keepdims=True) + alpha.sum())
 
-        returns = formatted_df[ret_col].values
-        vols = formatted_df[vol_col].values if vol_col else np.full(len(returns), self.median_vol)
-        vixes = formatted_df[vix_col].values if vix_col else np.full(len(returns), self.median_vix)
-
-        n_samples = len(returns)
-        adjusted_proba = np.zeros((n_samples, 3), dtype=np.float64)
-
-        for i in range(n_samples):
-            r = returns[i]
-            v = vols[i]
-            vx = vixes[i]
-
-            p_bull = raw_proba[i, bull_idx]
-            p_bear = raw_proba[i, bear_idx]
-            p_side = raw_proba[i, side_idx]
-
-            # Economically grounded state likelihoods
-            if r >= 0.04 and vx <= 22.0:
-                # Strong bullish expansion rally: positive drift, subdued VIX
-                w_bull = 0.80 + min(0.15, (r - 0.04) * 2.0)
-                w_side = max(0.05, 1.0 - w_bull - 0.02)
-                w_bear = 0.02
-            elif r <= -0.04 and (vx > 18.0 or v > self.median_vol):
-                # Strong bearish contraction: sharp negative drift, elevated VIX
-                w_bear = 0.80 + min(0.15, (-r - 0.04) * 2.0)
-                w_side = max(0.05, 1.0 - w_bear - 0.02)
-                w_bull = 0.02
-            elif abs(r) <= 0.020 and vx < 22.0:
-                # Sideways rangebound consolidation
-                w_side = 0.70
-                w_bull = 0.15 + (0.10 if r > 0 else 0.0)
-                w_bear = 0.15 + (0.10 if r < 0 else 0.0)
-            else:
-                # Moderate transition zone: blend raw GMM probabilities with return drift
-                raw_b = max(1e-4, float(raw_proba[i, bull_idx]))
-                raw_br = max(1e-4, float(raw_proba[i, bear_idx]))
-                raw_s = max(1e-4, float(raw_proba[i, side_idx]))
-                raw_tot = raw_b + raw_br + raw_s
-                w_bull = raw_b / raw_tot
-                w_bear = raw_br / raw_tot
-                w_side = raw_s / raw_tot
-
-                if r > 0:
-                    w_bull *= (1.0 + min(2.0, r * 15.0))
-                    w_bear *= max(0.2, 1.0 - r * 10.0)
-                elif r < 0:
-                    w_bear *= (1.0 + min(2.0, -r * 15.0))
-                    w_bull *= max(0.2, 1.0 + r * 10.0)
-
-            # Re-normalize pre-prior weights
-            w_sum = w_bull + w_bear + w_side
-            if w_sum > 0:
-                w_bull /= w_sum
-                w_bear /= w_sum
-                w_side /= w_sum
-            else:
-                w_bull, w_bear, w_side = 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0
-
-            # Dirichlet prior regularization to prevent probability saturation collapse
-            # Prior weights: Bull=0.15, Sideways=0.10, Bear=0.08 (market base rate reflecting long-run equity risk premium)
-            alpha_bull = 0.15
-            alpha_side = 0.10
-            alpha_bear = 0.08
-            alpha_total = alpha_bull + alpha_side + alpha_bear
-
-            # Bayesian posterior smoothing: (w_k + alpha_k) / (1 + sum(alpha))
-            reg_bull = (w_bull + alpha_bull) / (1.0 + alpha_total)
-            reg_bear = (w_bear + alpha_bear) / (1.0 + alpha_total)
-            reg_side = (w_side + alpha_side) / (1.0 + alpha_total)
-
-            # Strict normalization to 1.0
-            total_reg = reg_bull + reg_bear + reg_side
-            adjusted_proba[i, 0] = reg_bull / total_reg
-            adjusted_proba[i, 1] = reg_bear / total_reg
-            adjusted_proba[i, 2] = reg_side / total_reg
+        # Strictly causal exponential posterior filter (Markov-style persistence, zero look-ahead)
+        n_samples = len(ordered_proba)
+        adjusted_proba = np.zeros_like(ordered_proba)
+        if n_samples > 0:
+            adjusted_proba[0] = ordered_proba[0]
+            ema_alpha = 0.25
+            for i in range(1, n_samples):
+                filtered = ema_alpha * ordered_proba[i] + (1.0 - ema_alpha) * adjusted_proba[i - 1]
+                adjusted_proba[i] = filtered / filtered.sum()
 
         out = pd.DataFrame(index=X.index)
         out[MarketRegimeType.LOW_VOLATILITY_BULL.value] = adjusted_proba[:, 0]

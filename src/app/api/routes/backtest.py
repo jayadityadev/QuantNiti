@@ -74,7 +74,7 @@ async def run_backtest_get(
     start_date: Optional[str] = Query(default=None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(default=None, description="End date (YYYY-MM-DD)"),
     initial_capital: float = Query(default=100000.0, ge=1000.0, le=100000000.0, description="Initial capital in INR"),
-    cost_bps: float = Query(default=5.0, ge=0.0, le=100.0, description="Cost basis points"),
+    cost_bps: float = Query(default=15.0, ge=0.0, le=100.0, description="Cost basis points"),
     slippage_bps: float = Query(default=5.0, ge=0.0, le=100.0, description="Slippage basis points"),
 ) -> BacktestResponse:
     """Run technical strategy backtest via GET query params."""

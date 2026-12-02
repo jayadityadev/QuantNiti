@@ -53,19 +53,40 @@ class RegimeService:
         """Infer current active market regime, class probabilities, and diagnostic metrics."""
         features_df = self._ensure_fitted()
         latest_features = features_df.iloc[[-1]]
+        trailing_features = features_df.iloc[-60:]
         latest_date = str(features_df.index[-1])[:10]
 
-        pred_regime = self.classifier.predict_single(latest_features)
-        proba_df = self.classifier.predict_proba(latest_features)
+        proba_df = self.classifier.predict_proba(trailing_features)
+        latest_proba = proba_df.iloc[-1]
 
-        bull_prob = float(proba_df.loc[proba_df.index[0], MarketRegimeType.LOW_VOLATILITY_BULL.value])
-        bear_prob = float(proba_df.loc[proba_df.index[0], MarketRegimeType.HIGH_VOLATILITY_BEAR.value])
-        sideways_prob = float(proba_df.loc[proba_df.index[0], MarketRegimeType.SIDEWAYS_CONSOLIDATION.value])
+        bull_prob = float(latest_proba[MarketRegimeType.LOW_VOLATILITY_BULL.value])
+        bear_prob = float(latest_proba[MarketRegimeType.HIGH_VOLATILITY_BEAR.value])
+        sideways_prob = float(latest_proba[MarketRegimeType.SIDEWAYS_CONSOLIDATION.value])
+        pred_regime = max(
+            (
+                (bull_prob, MarketRegimeType.LOW_VOLATILITY_BULL),
+                (bear_prob, MarketRegimeType.HIGH_VOLATILITY_BEAR),
+                (sideways_prob, MarketRegimeType.SIDEWAYS_CONSOLIDATION),
+            ),
+            key=lambda item: item[0],
+        )[1]
+
+        b_r = round(bull_prob, 4)
+        r_r = round(bear_prob, 4)
+        s_r = round(sideways_prob, 4)
+        diff = round(1.0 - (b_r + r_r + s_r), 4)
+        if diff != 0.0:
+            if b_r >= r_r and b_r >= s_r:
+                b_r = round(b_r + diff, 4)
+            elif r_r >= b_r and r_r >= s_r:
+                r_r = round(r_r + diff, 4)
+            else:
+                s_r = round(s_r + diff, 4)
 
         probs = RegimeProbabilities(
-            bull=round(bull_prob, 4),
-            bear=round(bear_prob, 4),
-            sideways=round(sideways_prob, 4),
+            bull=b_r,
+            bear=r_r,
+            sideways=s_r,
         )
 
         regime_meta = REGIME_METADATA.get(pred_regime, {})

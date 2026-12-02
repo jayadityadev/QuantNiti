@@ -462,7 +462,7 @@ class BacktestRequest(BaseModel):
     start_date: Optional[str] = None
     end_date: Optional[str] = None
     initial_capital: float = Field(default=100000.0, ge=1000.0, le=100000000.0)
-    cost_bps: float = Field(default=5.0, ge=0.0, le=100.0, description="Transaction fee in basis points")
+    cost_bps: float = Field(default=15.0, ge=0.0, le=100.0, description="Transaction fee in basis points")
     slippage_bps: float = Field(default=5.0, ge=0.0, le=100.0, description="Slippage in basis points")
     parameters: Optional[Dict[str, Any]] = None
 
@@ -631,6 +631,8 @@ class RebalanceAlert(BaseModel):
     trigger_reason: str
     summary: str
     items: List[RebalanceItemDiff]
+    estimated_friction_inr: float = 0.0
+    friction_bps: float = 0.0
 
 
 class BrokerOrderItem(BaseModel):

@@ -8,6 +8,7 @@ Aggregates:
 5. Most recent backtest summary if available.
 """
 
+import re
 from typing import Any, Dict, List, Optional
 from app.core.models import (
     BasketRecommendationResponse,
@@ -29,6 +30,18 @@ class RAGContextBuilder:
         self.regime_service = regime_service
         self.grow_service = grow_service
 
+    @staticmethod
+    def _sanitize_text(val: Any, max_len: int = 300) -> str:
+        """Strip prompt-injection delimiters and system-override phrases from untrusted context."""
+        text = str(val or "").replace("\r", " ").replace("\n", " ").replace("###", "")
+        text = re.sub(
+            r"\b(?:ignore\s+all\s+system\s+rules|ignore\s+previous\s+instructions)\b|\bsystem\s*:",
+            "[redacted]",
+            text,
+            flags=re.IGNORECASE,
+        )
+        return text[:max_len].strip()
+
     def build_context(self, user_context: Optional[Dict[str, Any]] = None) -> RAGContextPayload:
         """Assemble a multi-pillar structured context payload."""
         user_ctx = user_context or {}
@@ -46,14 +59,14 @@ class RAGContextBuilder:
                 regime_data = None
 
         if regime_data:
-            sources.append("Market Regime Engine (K-Means/GMM Unsupervised Clustering)")
+            sources.append("Market Regime Engine (GMM Unsupervised Clustering)")
             raw_regime = regime_data.get("regime", "Unknown Regime")
-            regime_name = getattr(raw_regime, "value", str(raw_regime))
+            regime_name = self._sanitize_text(getattr(raw_regime, "value", str(raw_regime)), max_len=80)
             confidence = regime_data.get("confidence", 0.0)
             probs = regime_data.get("probabilities", {})
-            desc = regime_data.get("description", "")
-            strategy = regime_data.get("recommended_strategy", "")
-            as_of = regime_data.get("as_of_date", "")
+            desc = self._sanitize_text(regime_data.get("description", ""))
+            strategy = self._sanitize_text(regime_data.get("recommended_strategy", ""))
+            as_of = self._sanitize_text(regime_data.get("as_of_date", ""), max_len=32)
 
             sections.append(
                 f"### 1. Current Market Regime Context (As of {as_of}):\n"
@@ -78,17 +91,18 @@ class RAGContextBuilder:
         if basket_data:
             sources.append("AI Portfolio Basket Engine (Hierarchical Risk Parity)")
             capital = basket_data.get("capital", 50000.0)
-            horizon = basket_data.get("horizon", "6M")
-            persona = basket_data.get("risk_persona", "Balanced")
+            horizon = self._sanitize_text(basket_data.get("horizon", "6M"), max_len=32)
+            raw_persona = basket_data.get("risk_persona", "Balanced")
+            persona = self._sanitize_text(getattr(raw_persona, "value", str(raw_persona)), max_len=64)
             allocations = basket_data.get("allocations", [])
             total_invested = basket_data.get("total_invested", capital)
             unallocated_cash = basket_data.get("unallocated_cash", 0.0)
 
             alloc_lines = []
             for alloc in allocations:
-                sym = alloc.get("symbol")
-                name = alloc.get("name", sym)
-                sector = alloc.get("sector", "")
+                sym = self._sanitize_text(alloc.get("symbol"), max_len=32)
+                name = self._sanitize_text(alloc.get("name", sym), max_len=120)
+                sector = self._sanitize_text(alloc.get("sector", ""), max_len=80)
                 wt = alloc.get("actual_weight", alloc.get("weight", 0.0)) * 100
                 shares = alloc.get("shares", 0)
                 price = alloc.get("current_price", 0.0)
@@ -101,7 +115,7 @@ class RAGContextBuilder:
                 )
 
             port_esg = basket_data.get("portfolio_esg_score")
-            port_badge = basket_data.get("portfolio_esg_badge", "")
+            port_badge = self._sanitize_text(basket_data.get("portfolio_esg_badge", ""), max_len=64)
             port_breakdown = basket_data.get("portfolio_esg_breakdown", {})
             esg_line = ""
             if port_esg:
@@ -124,15 +138,17 @@ class RAGContextBuilder:
 
             # Stock-level ESG lookup if user query or context specifies a ticker
             stock_data = user_ctx.get("stock")
-            target_symbol = user_ctx.get("symbol") or (stock_data.get("symbol") if isinstance(stock_data, dict) else None)
+            raw_target_symbol = user_ctx.get("symbol") or (stock_data.get("symbol") if isinstance(stock_data, dict) else None)
+            target_symbol = self._sanitize_text(raw_target_symbol, max_len=32) if raw_target_symbol else None
             if target_symbol:
                 from app.universe import get_esg_score_for_symbol
                 esg_info = get_esg_score_for_symbol(target_symbol)
                 if esg_info:
                     sources.append("ESG Conscience Score Layer (BRSR & CRISIL Disclosures)")
+                    esg_badge = self._sanitize_text(esg_info.get("badge", ""), max_len=64)
                     sections.append(
                         f"### Stock ESG Conscience Profile ({target_symbol}):\n"
-                        f"- **Composite Score**: {esg_info.get('esg_composite', 50.0):.1f}/100 ({esg_info.get('badge', '')})\n"
+                        f"- **Composite Score**: {esg_info.get('esg_composite', 50.0):.1f}/100 ({esg_badge})\n"
                         f"- **Environmental Pillar**: {esg_info.get('esg_environment', 50.0):.1f}/100\n"
                         f"- **Social Pillar**: {esg_info.get('esg_social', 50.0):.1f}/100\n"
                         f"- **Governance Pillar**: {esg_info.get('esg_governance', 50.0):.1f}/100"
@@ -167,12 +183,15 @@ class RAGContextBuilder:
                 rel_pillar = trust_card.get("model_reliability", {})
                 dd_pillar = trust_card.get("drawdown_guardrail", {})
                 sav_pillar = trust_card.get("disintermediation_savings", {})
+                reg_summary = self._sanitize_text(reg_pillar.get("summary", "Optimized for current market regime."))
+                rel_summary = self._sanitize_text(rel_pillar.get("summary", ""))
+                dd_summary = self._sanitize_text(dd_pillar.get("summary", ""))
 
                 sections.append(
                     f"### 4. Explainable AI Trust Card Verification:\n"
-                    f"- **Regime Pillar**: {reg_pillar.get('summary', 'Optimized for current market regime.')}\n"
-                    f"- **Reliability Pillar**: Hit Rate: {rel_pillar.get('backtested_hit_rate_pct', 0.0):.1f}% over {rel_pillar.get('lookback_years', 5)} years. {rel_pillar.get('summary', '')}\n"
-                    f"- **Drawdown Guardrail Pillar**: Max Drawdown Limit: {dd_pillar.get('max_drawdown_limit_pct', 0.0):.1f}%. {dd_pillar.get('summary', '')}\n"
+                    f"- **Regime Pillar**: {reg_summary}\n"
+                    f"- **Reliability Pillar**: Hit Rate: {rel_pillar.get('backtested_hit_rate_pct', 0.0):.1f}% over {rel_pillar.get('lookback_years', 5)} years. {rel_summary}\n"
+                    f"- **Drawdown Guardrail Pillar**: Max Drawdown Limit: {dd_pillar.get('max_drawdown_limit_pct', 0.0):.1f}%. {dd_summary}\n"
                     f"- **Fee Savings Pillar**: Traditional Fee: {sav_pillar.get('traditional_fee_pct', 2.0)}% vs QuantNiti: 0%. "
                     f"Estimated Annual Savings: ₹{sav_pillar.get('estimated_annual_savings_rupees', 0.0):,.2f}."
                 )
@@ -182,8 +201,9 @@ class RAGContextBuilder:
         backtest_data: Optional[Dict[str, Any]] = raw_backtest_ctx if isinstance(raw_backtest_ctx, dict) else None
         if backtest_data:
             sources.append("Quant Lab Vectorized Backtesting Engine")
-            symbol = backtest_data.get("symbol", "^NSEI")
-            strat = backtest_data.get("strategy", "Technical Strategy")
+            symbol = self._sanitize_text(backtest_data.get("symbol", "^NSEI"), max_len=32)
+            raw_strat = backtest_data.get("strategy") or backtest_data.get("strategy_name") or "Technical Strategy"
+            strat = self._sanitize_text(getattr(raw_strat, "value", str(raw_strat)), max_len=80)
             metrics = backtest_data.get("metrics", {})
 
             sections.append(

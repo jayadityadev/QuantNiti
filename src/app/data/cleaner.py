@@ -135,15 +135,11 @@ def align_to_trading_calendar(
     # Identify which dates were missing
     missing_mask = reindexed["close"].isna()
 
-    # Forward fill price data
+    # Forward fill price data only (never backfill, to prevent pre-IPO look-ahead leakage)
     if method == "ffill":
         reindexed[["open", "high", "low", "close", "adj_close"]] = reindexed[
             ["open", "high", "low", "close", "adj_close"]
         ].ffill()
-        # In case the first row was missing, backfill just the initial row
-        reindexed[["open", "high", "low", "close", "adj_close"]] = reindexed[
-            ["open", "high", "low", "close", "adj_close"]
-        ].bfill()
 
     # Set volume for missing/interpolated days to 0.0
     reindexed.loc[missing_mask, "volume"] = 0.0

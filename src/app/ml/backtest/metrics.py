@@ -16,7 +16,7 @@ from app.ml.backtest.engine import BacktestResultData
 def calculate_backtest_metrics(
     result: BacktestResultData,
     benchmark_returns: Optional[pd.Series] = None,
-    risk_free_rate: float = 0.055,  # 5.50% current RBI repo rate benchmark
+    risk_free_rate: float = 0.07,  # 7.00% Indian 10Y G-Sec / Bank FD hurdle rate
 ) -> BacktestMetrics:
     """Compute comprehensive risk-adjusted performance metrics."""
     n_days = len(result.strategy_returns)
@@ -143,7 +143,7 @@ def calculate_regime_breakdown(
     df = pd.DataFrame({
         "strat_ret": result.strategy_returns.values,
         "bench_ret": b_rets.values if b_rets is not None else np.zeros(len(result.strategy_returns)),
-        "regime": regime_series.reindex(result.dates).ffill().bfill().values,
+        "regime": regime_series.reindex(result.dates).ffill().values,
     }, index=result.dates)
 
     breakdown: List[RegimePerformanceBreakdown] = []
@@ -170,7 +170,8 @@ def calculate_regime_breakdown(
         bench_cum = (1.0 + sub["bench_ret"]).prod() - 1.0
 
         sub_vol = sub["strat_ret"].std()
-        sharpe = float(sub["strat_ret"].mean() / sub_vol * np.sqrt(252.0)) if sub_vol > 1e-8 else 0.0
+        daily_rf = (1.07 ** (1.0 / 252.0)) - 1.0
+        sharpe = float((sub["strat_ret"].mean() - daily_rf) / sub_vol * np.sqrt(252.0)) if sub_vol > 1e-8 else 0.0
 
         equity_sub = (1.0 + sub["strat_ret"]).cumprod()
         dd_sub = (equity_sub - equity_sub.cummax()) / equity_sub.cummax()

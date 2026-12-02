@@ -61,6 +61,7 @@ def calculate_indian_statutory_friction(
     sell_turnover = 0.0
     total_slippage = 0.0
 
+    active_orders = 0
     for item in orders:
         if isinstance(item, OrderFrictionItem):
             sym = item.symbol
@@ -75,9 +76,12 @@ def calculate_indian_statutory_friction(
             qty = abs(int(item.get("shares") or item.get("quantity") or 0))
             px = max(0.0, float(item.get("price") or item.get("current_price") or 0.0))
             tier = str(item.get("liquidity_tier", "large"))
-            bps = float(item["slippage_bps"]) if "slippage_bps" in item else get_slippage_bps_for_tier(tier)
+            raw_bps = item.get("slippage_bps")
+            bps = float(raw_bps) if raw_bps is not None else get_slippage_bps_for_tier(tier)
 
         order_val = qty * px
+        if order_val > 0.0:
+            active_orders += 1
         if act == "BUY":
             buy_turnover += order_val
         else:
@@ -118,8 +122,8 @@ def calculate_indian_statutory_friction(
     # 4. Stamp Duty: 0.015% on BUY orders only
     stamp_duty = buy_turnover * 0.00015
 
-    # 5. Brokerage (e.g. 0 on delivery or fixed per order)
-    total_brokerage = len(orders) * brokerage_per_order
+    # 5. Brokerage (e.g. 0 on delivery or fixed per active order)
+    total_brokerage = active_orders * brokerage_per_order
 
     # 6. GST: 18% on exchange charges + SEBI fee + brokerage
     taxable_services = exchange_charges + sebi_fee + total_brokerage

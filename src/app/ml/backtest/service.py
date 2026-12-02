@@ -102,6 +102,7 @@ class BacktestService:
             initial_capital=initial_capital,
             cost_bps=cost_bps,
             slippage_bps=slippage_bps,
+            use_statutory_friction=(cost_bps == 15.0 and slippage_bps == 5.0),
         )
 
         # 4. Compute Performance Metrics
@@ -247,7 +248,7 @@ class BacktestService:
         """Execute institutional multi-strategy backtest shootout with synchronized equity curve overlay."""
         canonical = normalize_symbol(symbol)
         
-        # 4 institutional shootout strategies adapted from Belltalon Aperture
+        # 4 shootout strategies executed via BacktestEngine
         shootout_configs = [
             {
                 "id": "run_a",
@@ -258,21 +259,21 @@ class BacktestService:
             },
             {
                 "id": "run_b",
-                "name": "Run B: Regime-Adaptive Dynamic Basket",
+                "name": "Run B: Dual Momentum (20d)",
                 "sym": canonical,
                 "strat": StrategyType.DUAL_MOMENTUM,
                 "color": "#14B8A6",  # Teal accent
             },
             {
                 "id": "run_c",
-                "name": "Run C: Hierarchical Risk Parity (HRP)",
+                "name": "Run C: MA Crossover (20/50)",
                 "sym": canonical,
                 "strat": StrategyType.MA_CROSSOVER,
                 "color": "#8B5CF6",  # Purple
             },
             {
                 "id": "run_d",
-                "name": "Run D: Equal Weight 60/40",
+                "name": "Run D: Bollinger Band Breakout",
                 "sym": canonical,
                 "strat": StrategyType.BOLLINGER_BANDS,
                 "color": "#F59E0B",  # Amber warning

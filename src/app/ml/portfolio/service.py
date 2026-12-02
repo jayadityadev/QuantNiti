@@ -25,7 +25,12 @@ from app.ml.portfolio.growth_calculator import (
     build_trust_card_pillars,
     calculate_basket_growth_projections,
 )
-from app.ml.portfolio.hrp import HRPOptimizer
+from app.ml.portfolio.hrp import (
+    HRPOptimizer,
+    apply_weight_caps,
+    compute_diversification_ratio,
+    compute_portfolio_cvar,
+)
 from app.ml.regime.service import RegimeService
 from app.universe import (
     _SYMBOL_MAP,
@@ -179,16 +184,39 @@ class GrowService:
             risk_persona=risk_persona,
         )
 
-        # Filter negligible weights & re-normalize
-        filtered_weights = {k: v for k, v in raw_weights.items() if v >= 0.03}
-        tot_w = sum(filtered_weights.values())
-        norm_weights = {k: float(v / tot_w) for k, v in filtered_weights.items()}
+        # Filter negligible weights, re-apply persona concentration caps, and recompute risk diagnostics
+        pruned_weights = {k: v for k, v in raw_weights.items() if v >= 0.03}
+        if not pruned_weights:
+            pruned_weights = dict(raw_weights)
+        if len(returns_df.columns) >= 5:
+            cap = self.hrp_optimizer.PERSONA_MAX_CAPS.get(risk_persona, 0.22)
+            norm_weights = apply_weight_caps(pruned_weights, cap)
+        else:
+            tot_w = sum(pruned_weights.values())
+            norm_weights = {k: float(v / tot_w) for k, v in pruned_weights.items()} if tot_w > 0 else pruned_weights
 
-        # 5. Discrete Allocation Engine (whole shares & cash buffer)
+        port_cvar = compute_portfolio_cvar(returns_df, norm_weights, confidence=0.95)
+        port_dr = compute_diversification_ratio(returns_df, norm_weights)
+
+        # 5. Discrete Allocation Engine (whole shares & cash buffer, with optional LIQUIDBEES residual sweep)
         prices_map = {c["symbol"]: c["current_price"] for c in selected_candidates if c["symbol"] in norm_weights}
-        discrete_res = self.allocator.allocate(weights=norm_weights, prices=prices_map, capital=capital)
+        liquidbees_price: Optional[float] = None
+        if "LIQUIDBEES" not in prices_map:
+            try:
+                lb_quote = self.market_service.get_latest_quote("LIQUIDBEES")
+                if lb_quote.current_price > 0:
+                    liquidbees_price = float(lb_quote.current_price)
+            except Exception:
+                liquidbees_price = None
 
-        attr_name = HORIZON_ATTR.get(horizon, "m6")
+        discrete_res = self.allocator.allocate(
+            weights=norm_weights,
+            prices=prices_map,
+            capital=capital,
+            liquidbees_price=liquidbees_price,
+        )
+
+        attr_name = HORIZON_ATTR.get(clean_h, "m6")
         allocations: List[BasketAllocationItem] = []
         for cand in selected_candidates:
             sym = cand["symbol"]
@@ -224,6 +252,28 @@ class GrowService:
                 )
             )
 
+        # Append LIQUIDBEES residual sweep position if allocated
+        lb_shares = discrete_res.shares.get("LIQUIDBEES", 0)
+        if lb_shares > 0 and "LIQUIDBEES" not in norm_weights and liquidbees_price is not None:
+            allocations.append(
+                BasketAllocationItem(
+                    symbol="LIQUIDBEES",
+                    name="Nippon India ETF Liquid BeES",
+                    sector="Cash / Liquid ETF",
+                    weight=0.0,
+                    target_amount=0.0,
+                    shares_approx=lb_shares,
+                    shares=lb_shares,
+                    allocated_amount=discrete_res.allocated_amounts.get("LIQUIDBEES", 0.0),
+                    actual_weight=discrete_res.actual_weights.get("LIQUIDBEES", 0.0),
+                    current_price=liquidbees_price,
+                    growth_base_pct=round(6.8 * (HORIZON_DAYS.get(clean_h, 180) / 365.0), 2),
+                    regime_suitability_score=100.0,
+                    asset_class=AssetClass.FIXED_INCOME,
+                    esg_composite=50.0,
+                )
+            )
+
         # Sort allocations by weight descending
         allocations.sort(key=lambda x: x.weight, reverse=True)
 
@@ -246,7 +296,7 @@ class GrowService:
             allocations=norm_weights,
             stock_forecasts=stock_forecasts,
             capital=capital,
-            horizon=horizon,
+            horizon=clean_h,
             risk_persona=risk_persona,
             regime=active_regime,
         )
@@ -257,14 +307,20 @@ class GrowService:
             regime_confidence=regime_conf,
             allocations=norm_weights,
             capital=capital,
-            horizon=horizon,
+            horizon=clean_h,
             risk_persona=risk_persona,
             stress_drawdown_pct=projections.max_stress_drawdown_pct,
         )
+        if capital < 25000.0 or discrete_res.cash_buffer_pct > 15.0:
+            trust_card.regime_context.summary += (
+                f" Minimum-capital suitability note: ₹{capital:,.0f} capital with "
+                f"{discrete_res.cash_buffer_pct:.1f}% unallocated cash may incur integer-share "
+                f"rounding drag; ₹25,000+ is recommended for full diversification."
+            )
 
         # 9. Benchmark Comparisons (Basket vs NIFTY 50 vs 7% Bank FD)
         # NIFTY baseline return estimate
-        nifty_days = HORIZON_DAYS.get(horizon, 180)
+        nifty_days = HORIZON_DAYS.get(clean_h, 180)
         nifty_annual_baseline = 12.0 if active_regime == MarketRegimeType.LOW_VOLATILITY_BULL else 5.0
         nifty_horizon_return = round(nifty_annual_baseline * (nifty_days / 365.0), 2)
 
@@ -272,7 +328,7 @@ class GrowService:
             basket_base_return_pct=projections.base.expected_return_pct,
             nifty_base_return_pct=nifty_horizon_return,
             capital=capital,
-            horizon=horizon,
+            horizon=clean_h,
             stress_drawdown_pct=projections.max_stress_drawdown_pct,
         )
 
@@ -282,7 +338,7 @@ class GrowService:
         return BasketRecommendationResponse(
             basket_id=basket_id,
             capital=capital,
-            horizon=horizon,
+            horizon=clean_h,
             risk_persona=risk_persona,
             active_regime=active_regime,
             created_at=now_str,

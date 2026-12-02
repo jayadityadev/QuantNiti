@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime, timezone
+import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.models import (
@@ -24,6 +25,16 @@ from app.ml.forecasting.service import ExploreService
 from app.ml.regime.service import RegimeService
 from app.ml.simulation.service import PortfolioService
 from app.universe import get_universe_symbols, normalize_symbol
+
+logger = logging.getLogger(__name__)
+
+
+def _is_synthetic_or_empty(hist_df: Any) -> bool:
+    """Return True if a market history DataFrame is None, empty, or synthetic."""
+    if hist_df is None or getattr(hist_df, "empty", False) is True:
+        return True
+    attrs = getattr(hist_df, "attrs", None)
+    return isinstance(attrs, dict) and bool(attrs.get("is_synthetic", False))
 
 
 # Default VAPID keypair for Web Push demo & integration
@@ -56,7 +67,7 @@ class AlertService:
             self._seed_initial_alerts()
 
     def _seed_initial_alerts(self) -> None:
-        """Seed representative real-time quantitative alerts and buy/sell signals for live demonstration."""
+        """Seed representative real-time quantitative alerts for live demonstration."""
         from app.core.models import AlertSeverity, SmartAlert, SmartAlertType
 
         seeds = [
@@ -64,52 +75,52 @@ class AlertService:
                 id="alert-sell-trent-1",
                 type=SmartAlertType.RSI_EXTREME,
                 severity=AlertSeverity.HIGH,
-                title="⚡ SELL SIGNAL / Profit Taking: TRENT.NS",
-                message="14-Day RSI reached 78.4 (>72.0 extreme overbought). Algorithmic momentum exhausted; recommended setting trailing stop-loss or booking partial profits.",
+                title="Profit Target Threshold Reached: TRENT.NS",
+                message="14-Day RSI reached 78.4 (>72.0 extreme overbought). Algorithmic momentum is statistically elevated relative to historical bounds.",
                 timestamp=datetime.now(timezone.utc).isoformat(),
                 symbol="TRENT",
                 metric_value=78.4,
                 threshold_value=72.0,
-                trust_card_context="Wilder's RSI Momentum exhaustion. High probability of mean-reverting pullback.",
+                trust_card_context="Wilder's RSI momentum indicator. Purely statistical observation, not a trading recommendation.",
                 read=False,
             ),
             SmartAlert(
                 id="alert-buy-hdfc-2",
                 type=SmartAlertType.RSI_EXTREME,
                 severity=AlertSeverity.MEDIUM,
-                title="📈 BUY SIGNAL / Oversold Entry: HDFCBANK.NS",
-                message="14-Day RSI reached 26.2 (<28.0 oversold). Favorable statistical risk-reward accumulation level near major moving average support.",
+                title="Oversold RSI Signal: HDFCBANK.NS",
+                message="14-Day RSI reached 26.2 (<28.0 oversold), near historical moving average support levels.",
                 timestamp=datetime.now(timezone.utc).isoformat(),
                 symbol="HDFCBANK",
                 metric_value=26.2,
                 threshold_value=28.0,
-                trust_card_context="Mean-reversion entry signal. Historically rebounds within 15 trading days.",
+                trust_card_context="Wilder's RSI mean-reversion observation. Purely statistical indicator, not an investment tip.",
                 read=False,
             ),
             SmartAlert(
                 id="alert-rebalance-gold-3",
                 type=SmartAlertType.REGIME_TRANSITION,
                 severity=AlertSeverity.HIGH,
-                title="🛡️ DEFENSIVE HEDGE SIGNAL: Rotate into Gold",
-                message="Macro Regime shifted into Sideways / Elevated Volatility. Hierarchical Risk Parity model recommends rotating 10% equity exposure into GOLDBEES.",
+                title="Regime Volatility Shift: Defensive Asset Context",
+                message="Macro Regime shifted into Sideways / Elevated Volatility. Hierarchical Risk Parity regime bounds highlight defensive GOLDBEES exposure.",
                 timestamp=datetime.now(timezone.utc).isoformat(),
                 symbol="GOLDBEES",
                 metric_value=15.4,
                 threshold_value=15.0,
-                trust_card_context="Safe-haven asset allocation rule. Minimizes portfolio drawdown during market chop.",
+                trust_card_context="Safe-haven asset allocation context. Tracks portfolio drawdown bounds during elevated volatility.",
                 read=False,
             ),
             SmartAlert(
                 id="alert-breakout-bharti-4",
                 type=SmartAlertType.WEEK_52_HIGH,
                 severity=AlertSeverity.LOW,
-                title="🚀 52-Week High Breakout: BHARTIARTL.NS",
-                message="Bharti Airtel printed fresh 52-week highs with +28% volume expansion over 20-day moving average.",
+                title="52-Week High Milestone: BHARTIARTL.NS",
+                message="Bharti Airtel reached a 52-week price milestone with +28% volume expansion over its 20-day moving average.",
                 timestamp=datetime.now(timezone.utc).isoformat(),
                 symbol="BHARTIARTL",
                 metric_value=1965.0,
                 threshold_value=1950.0,
-                trust_card_context="Momentum expansion factor. Signals institutional accumulation.",
+                trust_card_context="Momentum expansion factor derived from 252-day price and volume history.",
                 read=True,
             ),
         ]
@@ -221,8 +232,8 @@ class AlertService:
                 if regime_alert and self.add_alert(regime_alert):
                     new_alerts.append(regime_alert)
                 self._last_regime = curr_regime_info.regime
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Regime alert evaluation failed: %s", exc)
 
         # 2. Portfolio Allocation Drift & 4. Drawdown Breach
         if portfolio_service:
@@ -232,7 +243,8 @@ class AlertService:
                     try:
                         all_ids = portfolio_service.repository.list_portfolio_ids()
                         portfolios = [portfolio_service.get_portfolio(pid) for pid in all_ids]
-                    except Exception:
+                    except Exception as exc:
+                        logger.warning("Failed to list portfolio IDs for alerts: %s", exc)
                         portfolios = []
 
                 for port in portfolios:
@@ -246,18 +258,20 @@ class AlertService:
                     dd_alert = evaluate_drawdown_breach(port)
                     if dd_alert and self.add_alert(dd_alert):
                         new_alerts.append(dd_alert)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Portfolio alert evaluation failed: %s", exc)
 
         # 3. RSI-14 Extremes & 5. 52-Week High Milestone
         if market_service:
             target_symbols = ["RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "BHARTIARTL", "SBIN", "ITC"]
             for sym in target_symbols:
                 try:
-                    df = market_service.get_history(sym)
-                    if not df.empty and "close" in df.columns and len(df) >= 15:
+                    hist_df = market_service.get_history(sym)
+                    if _is_synthetic_or_empty(hist_df):
+                        continue
+                    if "close" in hist_df.columns and len(hist_df) >= 15:
                         # RSI
-                        rsi_series = compute_rsi(df["close"], period=14)
+                        rsi_series = compute_rsi(hist_df["close"], period=14)
                         if not rsi_series.dropna().empty:
                             latest_rsi = float(rsi_series.dropna().iloc[-1])
                             rsi_alert = evaluate_rsi_extreme(sym, rsi=latest_rsi)
@@ -265,13 +279,13 @@ class AlertService:
                                 new_alerts.append(rsi_alert)
 
                         # 52W High
-                        curr_price = float(df["close"].iloc[-1])
-                        high_1y = float(df["high"].iloc[-252:].max()) if len(df) >= 252 else float(df["high"].max())
+                        curr_price = float(hist_df["close"].iloc[-1])
+                        high_1y = float(hist_df["high"].iloc[-252:].max()) if len(hist_df) >= 252 else float(hist_df["high"].max())
                         high_alert = evaluate_52w_high_breakout(sym, current_price=curr_price, week_52_high=high_1y)
                         if high_alert and self.add_alert(high_alert):
                             new_alerts.append(high_alert)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("Market alert evaluation failed for %s: %s", sym, exc)
 
         # 6. Regime-Adjusted Factor Score Anomalies
         if explore_service and market_service:
@@ -279,26 +293,27 @@ class AlertService:
                 # Evaluate factor anomalies on sample leaders
                 for sym in ["RELIANCE", "TCS", "INFY"]:
                     try:
+                        hist_df = market_service.get_history(sym)
+                        if _is_synthetic_or_empty(hist_df):
+                            continue
                         profile = explore_service.get_stock_profile(sym)
                         if profile and profile.factors:
-                            # Test if momentum or volatility deviates strongly
+                            # Test if momentum deviates strongly (|z| >= 2.0)
                             if profile.factors.momentum_1m is not None:
                                 mom = profile.factors.momentum_1m
-                                # Check if momentum is extreme (|mom| > 15% in 1M is > 2 std anomaly)
-                                if abs(mom) > 0.15:
-                                    factor_alert = evaluate_factor_anomaly(
-                                        symbol=sym,
-                                        factor_name="1M Momentum",
-                                        factor_score=round(mom, 3),
-                                        mean_score=0.01,
-                                        std_score=0.06,
-                                        z_threshold=2.0,
-                                    )
-                                    if factor_alert and self.add_alert(factor_alert):
-                                        new_alerts.append(factor_alert)
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+                                factor_alert = evaluate_factor_anomaly(
+                                    symbol=sym,
+                                    factor_name="1M Momentum",
+                                    factor_score=round(mom, 3),
+                                    mean_score=0.01,
+                                    std_score=0.06,
+                                    z_threshold=2.0,
+                                )
+                                if factor_alert and self.add_alert(factor_alert):
+                                    new_alerts.append(factor_alert)
+                    except Exception as exc:
+                        logger.warning("Factor anomaly evaluation failed for %s: %s", sym, exc)
+            except Exception as exc:
+                logger.warning("Factor anomaly batch evaluation failed: %s", exc)
 
         return new_alerts

@@ -68,8 +68,12 @@ def compute_shrunk_covariance(
 
     if use_shrinkage and n_samples >= 2:
         try:
-            X = returns_df.to_numpy(dtype=np.float64, copy=True)
-            if np.all(np.isfinite(X)):
+            clean_df = returns_df.replace([np.inf, -np.inf], np.nan)
+            if clean_df.isna().any().any():
+                dropped = clean_df.dropna(how="any")
+                clean_df = dropped if len(dropped) >= max(20, n_features) else clean_df.fillna(0.0)
+            X = clean_df.to_numpy(dtype=np.float64, copy=True)
+            if len(X) >= 2 and np.all(np.isfinite(X)):
                 lw = LedoitWolf(assume_centered=False)
                 lw.fit(X)
                 cov = lw.covariance_
@@ -224,28 +228,33 @@ def apply_weight_caps(
             uncapped_sum = sum(weights[sym] for sym in uncapped_symbols)
             if uncapped_sum > 0:
                 for sym in uncapped_symbols:
-                    weights[sym] += excess * (weights[sym] / uncapped_sum)
+                    room = max(0.0, effective_cap - weights[sym])
+                    add = excess * (weights[sym] / uncapped_sum)
+                    weights[sym] += min(room, add)
             else:
                 share = excess / len(uncapped_symbols)
                 for sym in uncapped_symbols:
-                    weights[sym] += share
+                    weights[sym] += min(max(0.0, effective_cap - weights[sym]), share)
         else:
             # All assets reached effective cap; equal distribute
             share = 1.0 / n_assets
             return {sym: share for sym in weights}
 
-    # Final verification and zero-distortion normalization
-    weights = {sym: max(0.0, float(w)) for sym, w in weights.items()}
-    total = sum(weights.values())
-    if total > 0:
-        weights = {sym: float(w / total) for sym, w in weights.items()}
-    # Defensive clamp in case float division nudged slightly above cap
-    for sym in weights:
-        if weights[sym] > effective_cap:
-            weights[sym] = effective_cap
-    final_total = sum(weights.values())
-    if final_total > 0:
-        weights = {sym: float(w / final_total) for sym, w in weights.items()}
+    # Final verification: strictly preserve cap ceiling without scaling capped assets above effective_cap
+    weights = {sym: min(effective_cap, max(0.0, float(w))) for sym, w in weights.items()}
+    deficit = 1.0 - sum(weights.values())
+    if abs(deficit) > 1e-12:
+        uncapped = [sym for sym, w in weights.items() if w < effective_cap - 1e-12]
+        if uncapped and deficit > 0:
+            uncapped_sum = sum(weights[sym] for sym in uncapped)
+            for sym in uncapped:
+                room = effective_cap - weights[sym]
+                add = deficit * (weights[sym] / uncapped_sum) if uncapped_sum > 0 else deficit / len(uncapped)
+                weights[sym] += min(room, add)
+        else:
+            total = sum(weights.values())
+            if total > 0:
+                weights = {sym: float(w / total) for sym, w in weights.items()}
     return weights
 
 
@@ -274,9 +283,9 @@ def compute_hrp_weights(
     dist_matrix = 0.5 * (dist_matrix + dist_matrix.T)
     np.fill_diagonal(dist_matrix, 0.0)
 
-    # 3. Tree Clustering Linkage
+    # 3. Tree Clustering Linkage (unified with optimize_with_diagnostics per Lopez de Prado 2016)
     condensed_dist = squareform(dist_matrix, checks=False)
-    link_matrix = linkage(condensed_dist, method="average")
+    link_matrix = linkage(condensed_dist, method="single")
 
     # 4. Quasi-Diagonalization
     sort_order = get_quasi_diag_order(link_matrix)

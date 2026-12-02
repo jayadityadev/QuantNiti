@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from app.core.friction import OrderFrictionItem, calculate_indian_statutory_friction
 from app.core.models import (
     BrokerOrderItem,
     BrokerOrderSheet,
@@ -124,6 +125,18 @@ def compute_rebalance_diff(
         trigger_reason = "Periodic portfolio risk re-alignment."
         summary = "Portfolio weights aligned with target risk persona."
 
+    friction_orders = [
+        OrderFrictionItem(
+            symbol=item.symbol,
+            action="BUY" if item.action == "BUY" else "SELL",
+            shares=abs(item.shares_diff),
+            price=item.current_price,
+        )
+        for item in diff_items
+        if item.action in ("BUY", "SELL") and abs(item.shares_diff) > 0
+    ]
+    friction_breakdown = calculate_indian_statutory_friction(friction_orders)
+
     return RebalanceAlert(
         portfolio_id=portfolio.portfolio_id,
         is_rebalance_recommended=is_shift or any(abs(item.shares_diff) > 0 for item in diff_items),
@@ -132,6 +145,8 @@ def compute_rebalance_diff(
         trigger_reason=trigger_reason,
         summary=summary,
         items=diff_items,
+        estimated_friction_inr=friction_breakdown.total_friction,
+        friction_bps=round(friction_breakdown.friction_bps, 2),
     )
 
 
@@ -166,7 +181,8 @@ def execute_rebalance(
                 )
             )
 
-    cash = max(0.0, round(portfolio.current_value - total_spent, 2))
+    friction_cost = round(float(getattr(rebalance_alert, "estimated_friction_inr", 0.0) or 0.0), 2)
+    cash = max(0.0, round(portfolio.current_value - total_spent - friction_cost, 2))
     current_val = round(cash + sum(h.current_value for h in new_holdings), 2)
 
     for h in new_holdings:

@@ -135,7 +135,7 @@ def evaluate_drawdown_breach(
         RiskPersona.ESG_CONSCIOUS: 0.12,
     }
 
-    limit = max_dd_override or persona_limits.get(portfolio.risk_persona, 0.10)
+    limit = max_dd_override if max_dd_override is not None else persona_limits.get(portfolio.risk_persona, 0.10)
     current_dd = abs(portfolio.max_drawdown_pct)
 
     if current_dd > limit:

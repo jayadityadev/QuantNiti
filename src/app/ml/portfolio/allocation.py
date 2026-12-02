@@ -192,11 +192,47 @@ class DiscreteAllocationEngine:
         prices: Dict[str, float],
         capital: float,
         method: str = "ilp",
+        liquidbees_price: Optional[float] = None,
+        cash_sweep_threshold_pct: float = 5.0,
     ) -> DiscreteAllocationResult:
-        """Allocate discrete whole shares with automatic solver selection."""
+        """Allocate discrete whole shares with automatic solver selection and optional LIQUIDBEES sweep."""
         if method.lower() == "greedy":
-            return self.allocate_greedy(weights=weights, prices=prices, capital=capital)
-        return self.allocate_lp(weights=weights, prices=prices, capital=capital)
+            result = self.allocate_greedy(weights=weights, prices=prices, capital=capital)
+        else:
+            result = self.allocate_lp(weights=weights, prices=prices, capital=capital)
+        return self._apply_liquidbees_sweep(
+            result=result,
+            prices=prices,
+            capital=capital,
+            liquidbees_price=liquidbees_price,
+            cash_sweep_threshold_pct=cash_sweep_threshold_pct,
+        )
+
+    def _apply_liquidbees_sweep(
+        self,
+        result: DiscreteAllocationResult,
+        prices: Dict[str, float],
+        capital: float,
+        liquidbees_price: Optional[float],
+        cash_sweep_threshold_pct: float,
+    ) -> DiscreteAllocationResult:
+        """Sweep residual cash into whole LIQUIDBEES units when cash buffer exceeds threshold."""
+        if (
+            liquidbees_price is None
+            or liquidbees_price <= 0
+            or result.cash_buffer_pct <= cash_sweep_threshold_pct
+            or result.unallocated_cash < liquidbees_price
+        ):
+            return result
+
+        sweep_shares = int(result.unallocated_cash // liquidbees_price)
+        if sweep_shares <= 0:
+            return result
+
+        new_shares = dict(result.shares)
+        new_shares["LIQUIDBEES"] = new_shares.get("LIQUIDBEES", 0) + sweep_shares
+        new_prices = {**prices, "LIQUIDBEES": float(liquidbees_price)}
+        return self._build_result(new_shares, new_prices, capital)
 
     def _build_result(
         self,

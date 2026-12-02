@@ -4,7 +4,7 @@ Autonomous 3-Tier AI moderation & mathematical fact-checking agent
 for QuantNiti user testimonials and basket reviews.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 from app.core.models import (
     ReviewStatus,
     ReviewSubmissionRequest,
@@ -12,8 +12,20 @@ from app.core.models import (
     ReviewVerificationResult,
 )
 from app.ml.reviews.tier1_filters import filter_tier1_content
-from app.ml.reviews.tier2_factchecker import extract_duration_claim, verify_tier2_fact_check
+from app.ml.reviews.tier2_factchecker import (
+    extract_duration_claim,
+    extract_return_claim,
+    verify_tier2_fact_check,
+)
 from app.ml.reviews.tier3_llm import audit_tier3_llm
+
+
+def _is_synthetic_or_empty(hist_df: Any) -> bool:
+    """Return True if a market history DataFrame is None, empty, or synthetic."""
+    if hist_df is None or getattr(hist_df, "empty", False) is True:
+        return True
+    attrs = getattr(hist_df, "attrs", None)
+    return isinstance(attrs, dict) and bool(attrs.get("is_synthetic", False))
 
 
 class ReviewVerificationAgent:
@@ -38,7 +50,7 @@ class ReviewVerificationAgent:
         target_type: ReviewTargetType,
         target_id: str,
         duration: Optional[str] = None,
-    ) -> float:
+    ) -> Optional[float]:
         """Lookup audited mathematical return from QuantNiti's historical database."""
         horizon = (duration or "6M").upper()
         target_str = str(target_id).lower()
@@ -47,8 +59,8 @@ class ReviewVerificationAgent:
         if target_type == ReviewTargetType.PORTFOLIO and self.portfolio_service:
             try:
                 port = self.portfolio_service.get_portfolio(target_id)
-                if port and hasattr(port, "total_pnl_pct"):
-                    return round(port.total_pnl_pct * 100, 2)
+                if port and getattr(port, "total_pnl_pct", None) is not None:
+                    return round(float(port.total_pnl_pct), 2)
             except Exception:
                 pass
 
@@ -76,17 +88,39 @@ class ReviewVerificationAgent:
                 try:
                     from app.universe import normalize_symbol
                     canonical = normalize_symbol(target_id)
-                    df = self.market_service.get_history(canonical)
-                    if not df.empty and "close" in df.columns and len(df) >= 5:
-                        days_map = {"1M": 21, "3M": 63, "6M": 126, "12M": 252, "1Y": 252}
-                        lookback = days_map.get(horizon, 126)
-                        start_price = float(df["close"].iloc[-lookback]) if len(df) > lookback else float(df["close"].iloc[0])
-                        end_price = float(df["close"].iloc[-1])
-                        if start_price > 0:
-                            ret = ((end_price / start_price) - 1.0) * 100
-                            return round(ret, 1)
+                    hist_df = self.market_service.get_history(canonical)
+                    if _is_synthetic_or_empty(hist_df):
+                        return None
+                    price_col = (
+                        "adj_close"
+                        if "adj_close" in hist_df.columns and not hist_df["adj_close"].dropna().empty
+                        else "close"
+                    )
+                    if price_col not in hist_df.columns:
+                        return None
+                    series = hist_df[price_col].dropna()
+                    if len(series) < 5:
+                        return None
+                    days_map = {
+                        "1W": 5,
+                        "2W": 10,
+                        "1M": 21,
+                        "3M": 63,
+                        "4M": 84,
+                        "6M": 126,
+                        "12M": 252,
+                        "1Y": 252,
+                        "24M": 504,
+                    }
+                    lookback = days_map.get(horizon, 126)
+                    start_price = float(series.iloc[-lookback]) if len(series) > lookback else float(series.iloc[0])
+                    end_price = float(series.iloc[-1])
+                    if start_price > 0:
+                        ret = ((end_price / start_price) - 1.0) * 100
+                        return round(ret, 1)
                 except Exception:
-                    pass
+                    return None
+                return None
 
             stock_defaults = {
                 "RELIANCE": {"1M": 2.1, "3M": 6.5, "6M": 13.1, "12M": 22.4},
@@ -134,14 +168,35 @@ class ReviewVerificationAgent:
             duration=duration,
         )
 
-        tier2_result = verify_tier2_fact_check(
-            review_text=request.review_text,
-            target_type=request.target_type,
-            target_id=request.target_id,
-            actual_return_pct=actual_return,
-            explicit_claimed_return=request.claimed_return_pct,
-            explicit_claimed_duration=request.claimed_duration,
+        claimed_return = (
+            request.claimed_return_pct
+            if request.claimed_return_pct is not None
+            else extract_return_claim(request.review_text)
         )
+        if actual_return is None and claimed_return is not None:
+            tier2_result = ReviewVerificationResult(
+                is_approved=True,
+                status=ReviewStatus.FLAGGED,
+                verification_badge="[⚠️ Unverified: Ground-Truth Data Unavailable]",
+                rejection_reason=None,
+                claimed_return_pct=claimed_return,
+                claimed_duration=duration,
+                actual_return_pct=None,
+                return_discrepancy_pct=None,
+                tier1_passed=True,
+                tier2_passed=False,
+                tier3_passed=False,
+                audit_notes="Ground-truth market data unavailable or synthetic; return claim could not be verified.",
+            )
+        else:
+            tier2_result = verify_tier2_fact_check(
+                review_text=request.review_text,
+                target_type=request.target_type,
+                target_id=request.target_id,
+                actual_return_pct=actual_return,
+                explicit_claimed_return=request.claimed_return_pct,
+                explicit_claimed_duration=request.claimed_duration,
+            )
 
         if not tier2_result.is_approved:
             return tier2_result
@@ -161,7 +216,7 @@ class ReviewVerificationAgent:
                 actual_return_pct=tier2_result.actual_return_pct,
                 return_discrepancy_pct=tier2_result.return_discrepancy_pct,
                 tier1_passed=True,
-                tier2_passed=True,
+                tier2_passed=tier2_result.tier2_passed,
                 tier3_passed=False,
                 audit_notes=f"Failed Tier 3: {tier3_notes}",
             )

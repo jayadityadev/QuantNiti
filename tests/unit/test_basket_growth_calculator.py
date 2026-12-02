@@ -96,8 +96,8 @@ def test_build_trust_card_pillars(mock_stock_forecasts):
     assert trust_card.regime_context.confidence == 0.82
     assert "Low-Volatility Bull" in trust_card.regime_context.summary
     
-    # Pillar 2: Model Reliability / Hit Rate
-    assert trust_card.model_reliability.backtested_hit_rate_pct >= 70.0
+    # Pillar 2: Model Reliability / Hit Rate (realistic walk-forward OOS range 50–75%)
+    assert 50.0 <= trust_card.model_reliability.backtested_hit_rate_pct <= 75.0
     assert trust_card.model_reliability.lookback_years >= 3
     
     # Pillar 3: Drawdown Guardrail

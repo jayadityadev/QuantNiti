@@ -274,12 +274,18 @@ class LiquidityFilterEngine:
         if metrics_provider is not None and hasattr(metrics_provider, "get_history"):
             try:
                 hist_df = metrics_provider.get_history(canonical)
-                adtv = self.compute_adtv_from_history(hist_df)
-                ref = REFERENCE_LIQUIDITY_METRICS.get(canonical, {})
-                spread = ref.get("bid_ask_spread_pct", 0.05)
-                mcap = ref.get("free_float_mcap", 100_000_000_000.0)
-                # If ADTV calculated from history is valid, use it; otherwise fallback to reference
-                final_adtv = adtv if adtv > 0 else ref.get("adtv", 500_000_000.0)
+                is_synthetic = bool(getattr(hist_df, "attrs", {}).get("is_synthetic", False))
+                adtv = 0.0 if (hist_df is None or hist_df.empty or is_synthetic) else self.compute_adtv_from_history(hist_df)
+                ref = REFERENCE_LIQUIDITY_METRICS.get(canonical)
+                if ref is not None:
+                    spread = ref["bid_ask_spread_pct"]
+                    mcap = ref["free_float_mcap"]
+                    final_adtv = adtv if adtv > 0 else ref["adtv"]
+                else:
+                    # Unknown symbol without reference metadata: fail-closed on spread/mcap
+                    spread = 1.0
+                    mcap = 0.0
+                    final_adtv = adtv
                 return self.evaluate_metrics(
                     symbol=canonical,
                     adtv=final_adtv,

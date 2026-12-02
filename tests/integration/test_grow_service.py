@@ -74,7 +74,7 @@ def test_grow_service_recommend_basket_balanced(grow_service: GrowService):
     # Check 4-Pillar Trust Card
     trust_card = resp.trust_card
     assert trust_card.regime_context.regime == resp.active_regime
-    assert trust_card.model_reliability.backtested_hit_rate_pct >= 70.0
+    assert 50.0 <= trust_card.model_reliability.backtested_hit_rate_pct <= 75.0
     assert trust_card.drawdown_guardrail.max_drawdown_limit_pct <= 0.0
     assert trust_card.disintermediation_savings.estimated_annual_savings_rupees > 0.0
 

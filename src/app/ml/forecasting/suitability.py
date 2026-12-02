@@ -6,6 +6,14 @@ import numpy as np
 from app.core.models import MarketRegimeType, RegimeSuitability
 
 
+def _finite(val: Any, default: float) -> float:
+    try:
+        f = float(val)
+        return f if np.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
 def compute_regime_suitability(
     factors: Dict[str, Any],
     active_regime: MarketRegimeType,
@@ -17,11 +25,11 @@ def compute_regime_suitability(
     - Bear: Rewards low beta (<0.8), low volatility (<0.18), and drawdown resilience.
     - Sideways: Rewards balanced beta (0.85-1.15), value/mean-reversion qualities.
     """
-    beta = float(factors.get("beta", 1.0))
-    rvol = float(factors.get("realized_vol_90d", 0.20))
-    mom_6m = float(factors.get("momentum_6m", 0.0))
-    rsi = float(factors.get("rsi_14", 50.0))
-    mdd = float(factors.get("max_drawdown_1y", -0.15))
+    beta = _finite(factors.get("beta", 1.0), 1.0)
+    rvol = _finite(factors.get("realized_vol_90d", 0.20), 0.20)
+    mom_6m = _finite(factors.get("momentum_6m", 0.0), 0.0)
+    rsi = _finite(factors.get("rsi_14", 50.0), 50.0)
+    mdd = _finite(factors.get("max_drawdown_1y", -0.15), -0.15)
 
     # Evaluate fit per regime
     if active_regime == MarketRegimeType.LOW_VOLATILITY_BULL:

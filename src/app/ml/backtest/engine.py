@@ -1,10 +1,11 @@
 """Vectorized Quantitative Strategy Backtesting Engine."""
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from app.core.friction import OrderFrictionItem, calculate_indian_statutory_friction
 from app.core.models import BacktestTrade, StrategyType
 
 
@@ -117,7 +118,7 @@ class BacktestEngine:
             lookback = int(params.get("momentum_lookback", 20))
             stock_mom = close.pct_change(periods=lookback).fillna(0)
             if benchmark_df is not None and "close" in benchmark_df.columns:
-                bench_close = benchmark_df["close"].reindex(df.index).ffill().bfill()
+                bench_close = benchmark_df["close"].reindex(df.index).ffill()
                 bench_mom = bench_close.pct_change(periods=lookback).fillna(0)
                 # Absolute momentum > 0 AND Relative momentum > benchmark
                 signals = ((stock_mom > 0) & (stock_mom >= bench_mom)).astype(float)
@@ -126,6 +127,22 @@ class BacktestEngine:
 
         return signals
 
+    @staticmethod
+    def _resolve_statutory_cost_rates(
+        slippage_bps: float = 5.0,
+        symbol: str = "EQUITY",
+    ) -> Tuple[float, float]:
+        """Compute asymmetric NSE delivery buy/sell cost rates via statutory friction engine."""
+        buy_breakdown = calculate_indian_statutory_friction(
+            [OrderFrictionItem(symbol=symbol, action="BUY", shares=1, price=10000.0, slippage_bps=slippage_bps)],
+            default_slippage_bps=slippage_bps,
+        )
+        sell_breakdown = calculate_indian_statutory_friction(
+            [OrderFrictionItem(symbol=symbol, action="SELL", shares=1, price=10000.0, slippage_bps=slippage_bps)],
+            default_slippage_bps=slippage_bps,
+        )
+        return buy_breakdown.friction_bps / 10000.0, sell_breakdown.friction_bps / 10000.0
+
     def extract_trades(
         self,
         dates: List[str],
@@ -133,13 +150,21 @@ class BacktestEngine:
         positions: pd.Series,
         initial_capital: float,
         cost_rate: float,
+        equity_series: Optional[pd.Series] = None,
+        buy_cost_rate: Optional[float] = None,
+        sell_cost_rate: Optional[float] = None,
     ) -> List[BacktestTrade]:
-        """Extract individual trade logs from position transitions."""
+        """Extract individual trade logs from position transitions using compounded entry equity."""
+        effective_buy_rate = buy_cost_rate if buy_cost_rate is not None else cost_rate
+        effective_sell_rate = sell_cost_rate if sell_cost_rate is not None else cost_rate
+        roundtrip_cost_rate = effective_buy_rate + effective_sell_rate
+
         trades: List[BacktestTrade] = []
         in_trade = False
         entry_idx = 0
         entry_price = 0.0
         entry_date = ""
+        entry_equity = initial_capital
 
         for i in range(len(positions)):
             pos = positions.iloc[i]
@@ -148,18 +173,28 @@ class BacktestEngine:
             if not in_trade and pos > 0 and prev_pos == 0:
                 in_trade = True
                 entry_idx = i
-                entry_price = float(close_prices.iloc[i])
+                # positions = signals.shift(1), so bar i captures close[i] / close[i-1] - 1
+                entry_price = float(close_prices.iloc[i - 1]) if i > 0 else float(close_prices.iloc[i])
                 entry_date = dates[i]
+                entry_equity = (
+                    float(equity_series.iloc[entry_idx - 1])
+                    if (equity_series is not None and entry_idx > 0)
+                    else initial_capital
+                )
 
             elif in_trade and (pos == 0 or i == len(positions) - 1):
-                exit_price = float(close_prices.iloc[i])
+                # Exited on bar i (pos == 0): last held close was close[i-1]; open at end: mark-to-market at close[i]
+                exit_price = (
+                    float(close_prices.iloc[i - 1])
+                    if (pos == 0 and i > 0)
+                    else float(close_prices.iloc[i])
+                )
                 exit_date = dates[i]
                 gross_ret = (exit_price / entry_price - 1.0) if entry_price > 0 else 0.0
-                # Net return deducting entry and exit fees
-                net_ret = gross_ret - (2 * cost_rate)
+                net_ret = gross_ret - roundtrip_cost_rate
                 bars_held = max(1, i - entry_idx)
-                shares = initial_capital / entry_price if entry_price > 0 else 0.0
-                pnl = shares * (exit_price - entry_price) - (initial_capital * 2 * cost_rate)
+                shares = entry_equity / entry_price if entry_price > 0 else 0.0
+                pnl = shares * (exit_price - entry_price) - (entry_equity * roundtrip_cost_rate)
 
                 trades.append(
                     BacktestTrade(
@@ -187,6 +222,7 @@ class BacktestEngine:
         initial_capital: float = 100000.0,
         cost_bps: float = 15.0,  # Indian statutory friction: STT (10 bps) + NSE turnover/SEBI/GST (5 bps)
         slippage_bps: float = 5.0,  # 0.05% market impact slippage
+        use_statutory_friction: bool = False,
     ) -> BacktestResultData:
         """Execute vectorized backtest simulation with strict lookahead prevention and Indian market friction."""
         if df.empty or len(df) < 5:
@@ -206,8 +242,13 @@ class BacktestEngine:
         else:
             daily_returns = close.pct_change().fillna(0.0)
 
-        # Total roundtrip cost rate per transaction
-        cost_rate = (cost_bps + slippage_bps) / 10000.0
+        if use_statutory_friction:
+            buy_cost_rate, sell_cost_rate = self._resolve_statutory_cost_rates(slippage_bps=slippage_bps)
+            cost_rate = (buy_cost_rate + sell_cost_rate) / 2.0
+        else:
+            cost_rate = (cost_bps + slippage_bps) / 10000.0
+            buy_cost_rate = cost_rate
+            sell_cost_rate = cost_rate
 
         # Generate signals (desired position based on close price at time t)
         signals = self.generate_signals(
@@ -217,21 +258,18 @@ class BacktestEngine:
             benchmark_df=benchmark_df,
         )
 
-        # Shift position by 1 day to strictly prevent lookahead bias:
+        # Shift position by 1 day for ALL strategies to strictly prevent T+0 lookahead bias:
         # A signal generated at close of day t can only be held/traded on day t+1.
         # Day 0 active strategy position MUST be 0.0 to prevent unearned day-0 returns.
-        if strategy == StrategyType.BUY_AND_HOLD:
-            positions = signals.copy()
-        else:
-            positions = signals.shift(1).fillna(0.0)
+        positions = signals.shift(1).fillna(0.0)
 
-        # Trade transaction cost calculation
-        position_changes = positions.diff().abs().fillna(0.0)
-        # Entry on first day if starting long
+        # Trade transaction cost calculation (asymmetric buy/sell when statutory friction is enabled)
+        pos_diff = positions.diff().fillna(0.0)
         if positions.iloc[0] > 0:
-            position_changes.iloc[0] = positions.iloc[0]
-
-        trade_costs = position_changes * cost_rate
+            pos_diff.iloc[0] = positions.iloc[0]
+        buy_changes = pos_diff.clip(lower=0.0)
+        sell_changes = (-pos_diff).clip(lower=0.0)
+        trade_costs = (buy_changes * buy_cost_rate) + (sell_changes * sell_cost_rate)
 
         # Strategy daily returns: position * return - transaction costs
         strategy_returns = (positions * daily_returns) - trade_costs
@@ -248,7 +286,7 @@ class BacktestEngine:
         benchmark_equity_series = None
         bench_daily_returns = None
         if benchmark_df is not None and "close" in benchmark_df.columns:
-            bench_close = benchmark_df["close"].reindex(df.index).ffill().bfill()
+            bench_close = benchmark_df["close"].reindex(df.index).ffill()
             bench_daily_returns = bench_close.pct_change().fillna(0.0)
             benchmark_equity_series = initial_capital * (1.0 + bench_daily_returns).cumprod()
 
@@ -259,9 +297,14 @@ class BacktestEngine:
             positions=positions,
             initial_capital=initial_capital,
             cost_rate=cost_rate,
+            equity_series=equity_series,
+            buy_cost_rate=buy_cost_rate,
+            sell_cost_rate=sell_cost_rate,
         )
 
-        total_cost_paid = float((trade_costs * initial_capital).sum())
+        # Scale transaction costs by prior-day compounded equity (never static initial_capital)
+        prior_equity = equity_series.shift(1).fillna(initial_capital)
+        total_cost_paid = float((trade_costs * prior_equity).sum())
 
         return BacktestResultData(
             dates=dates,
