@@ -15,6 +15,8 @@ interface NiftyReading {
   change: number;
   changePct: number;
   updatedAt: string;
+  /** The quote came from the backend's simulator, not the exchange */
+  simulated: boolean;
 }
 
 const NIFTY_SYMBOLS = new Set(["^NSEI", "NIFTY", "NIFTY 50", "NIFTY50"]);
@@ -34,6 +36,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
         change: quote.day_change,
         changePct: quote.day_change_pct,
         updatedAt: clockTime(),
+        simulated: quote.is_synthetic,
       });
     }
   }, [quote]);
@@ -44,7 +47,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
       const change = typeof tick.change === "number" ? tick.change : tick.priceDelta;
       const changePct =
         typeof tick.change_pct === "number" ? tick.change_pct : (change / (tick.price - change || 1)) * 100;
-      setReading({ price: tick.price, change, changePct, updatedAt: clockTime() });
+      setReading({ price: tick.price, change, changePct, updatedAt: clockTime(), simulated: false });
     });
     marketStream.connect();
     return unsubscribe;
@@ -72,6 +75,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
                 <>
                   {" "}
                   · <span className="font-mono font-tabular">{reading.updatedAt}</span>
+                  {reading.simulated && " · Simulated price"}
                 </>
               )}
             </span>

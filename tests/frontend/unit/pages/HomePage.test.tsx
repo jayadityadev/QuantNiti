@@ -5,7 +5,7 @@ import { HashRouter } from "react-router-dom";
 import { HomePage } from "../../../../src/frontend/pages/HomePage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { mockApi, mockApiOffline } from "../../support/mockApi";
-import { HOME_ROUTES, PORTFOLIO, REGIME } from "../../support/fixtures";
+import { HOME_ROUTES, NIFTY_QUOTE, PORTFOLIO, REGIME } from "../../support/fixtures";
 import { withRegime } from "../../support/withRegime";
 
 describe("HomePage", () => {
@@ -23,6 +23,20 @@ describe("HomePage", () => {
     expect(screen.getByTestId("market-pulse-card")).toBeInTheDocument();
     expect(await screen.findByText("24,567.80")).toBeInTheDocument();
     expect(screen.getByText(/-41\.20 \(-0\.17%\)/)).toBeInTheDocument();
+  });
+
+  it("labels a NIFTY quote the backend simulated, and does not label a real one", async () => {
+    const first = renderHomePage();
+    expect(await screen.findByText("24,567.80")).toBeInTheDocument();
+    expect(screen.queryByText(/Simulated price/i)).not.toBeInTheDocument();
+    first.unmount();
+
+    mockApi({
+      ...HOME_ROUTES,
+      "GET /api/market/quote/%5ENSEI": { ...NIFTY_QUOTE, is_synthetic: true, provenance: "synthetic_brownian_step" },
+    });
+    renderHomePage();
+    expect(await screen.findByText(/Simulated price/i)).toBeInTheDocument();
   });
 
   it("renders Regime Radar with the probabilities and description the API sent", async () => {

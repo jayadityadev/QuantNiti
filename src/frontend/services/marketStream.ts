@@ -7,6 +7,9 @@ export interface MarketTick {
   prevPrice?: number;
   priceDelta: number;
   timestamp?: string;
+  /** The backend marks simulated prices (its generator's synthetic mode) with is_synthetic and a provenance tag */
+  is_synthetic?: boolean;
+  provenance?: string;
   [key: string]: any;
 }
 
@@ -86,6 +89,13 @@ export class MarketStreamClient {
 
   handleTick(tick: any): void {
     if (!tick || !tick.symbol || typeof tick.price !== "number") return;
+    // A simulated price must never move a real valuation or make a label say live: the connection is up, nothing more
+    if (tick.is_synthetic === true) {
+      try {
+        useAppStore.getState().setIsResyncing(false);
+      } catch {}
+      return;
+    }
     try {
       useAppStore.getState().setLastTickTimestamp(Date.now());
       useAppStore.getState().setIsResyncing(false);

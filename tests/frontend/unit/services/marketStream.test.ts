@@ -162,4 +162,24 @@ describe("MarketStreamClient Service Seam", () => {
     expect(useAppStore.getState().lastTickTimestamp).toBeNull();
     expect(useAppStore.getState().isResyncing).toBe(false);
   });
+  it("drops simulated ticks: no listener sees them and nothing is marked live", () => {
+    useAppStore.getState().setLastTickTimestamp(null);
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    const onTick = vi.fn();
+    client.subscribe(onTick);
+    client.connect();
+    MockEventSource.instances[0].emit("tick", {
+      symbol: "^NSEI",
+      price: 25550.84,
+      is_synthetic: true,
+      provenance: "synthetic_brownian_step",
+    });
+    expect(onTick).not.toHaveBeenCalled();
+    expect(useAppStore.getState().lastTickTimestamp).toBeNull();
+
+    MockEventSource.instances[0].emit("tick", { symbol: "^NSEI", price: 25560, is_synthetic: false, provenance: "live_broker" });
+    expect(onTick).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().lastTickTimestamp).not.toBeNull();
+    client.disconnect();
+  });
 });
