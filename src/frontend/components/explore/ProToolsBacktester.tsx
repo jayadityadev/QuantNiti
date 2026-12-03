@@ -15,7 +15,9 @@ import { AsyncState } from "../ui/AsyncState";
 import { ApiError } from "../../api/client";
 import { runBacktest } from "../../api/endpoints";
 import type { BacktestResponse } from "../../api/types";
-import { formatPercent, formatRupees, formatSignedPercent } from "../../utils/formatters";
+import { BacktestMetricCells } from "./BacktestMetricCells";
+import { BacktestEquityChart } from "./BacktestEquityChart";
+import { RegimeAttributionTable } from "./RegimeAttributionTable";
 
 const STRATEGIES = [
   { value: "MA_CROSSOVER", label: "MA Crossover" },
@@ -265,183 +267,13 @@ export const ProToolsBacktester: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Metrics KPI Cells (borderless surface wells inside GlassCard) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-3 rounded-input bg-paper-2">
-                      <span className="text-xs font-medium text-ink-muted block">
-                        Total return
-                      </span>
-                      <div className="text-base font-semibold text-profit mt-0.5 font-mono num">
-                        {formatSignedPercent(backtestResult.metrics.total_return_pct, 1)}
-                      </div>
-                      <span className="text-xs text-ink-muted">
-                        vs Bmk <span className="font-mono num">{formatSignedPercent(backtestResult.metrics.benchmark_total_return_pct, 1)}</span>
-                      </span>
-                    </div>
-
-                    <div className="p-3 rounded-input bg-paper-2">
-                      <span className="text-xs font-medium text-ink-muted block">
-                        Sharpe ratio
-                      </span>
-                      <div className="text-base font-semibold text-accent mt-0.5 font-mono num">
-                        {backtestResult.metrics.sharpe_ratio.toFixed(2)}
-                      </div>
-                      <span className="text-xs text-ink-muted">Risk-adjusted</span>
-                    </div>
-
-                    <div className="p-3 rounded-input bg-paper-2">
-                      <span className="text-xs font-medium text-ink-muted block">
-                        Max drawdown
-                      </span>
-                      <div className="text-base font-semibold text-loss mt-0.5 font-mono num">
-                        {formatPercent(backtestResult.metrics.max_drawdown_pct, 1)}
-                      </div>
-                      <span className="text-xs text-ink-muted">Peak stress</span>
-                    </div>
-
-                    <div className="p-3 rounded-input bg-paper-2">
-                      <span className="text-xs font-medium text-ink-muted block">
-                        Win rate
-                      </span>
-                      <div className="text-base font-semibold text-ink mt-0.5 font-mono num">
-                        {formatPercent(backtestResult.metrics.win_rate_pct, 0)}
-                      </div>
-                      <span className="text-xs text-ink-muted">
-                        <span className="font-mono num">{backtestResult.metrics.winning_trades}</span>W /{" "}
-                        <span className="font-mono num">{backtestResult.metrics.losing_trades}</span>L
-                      </span>
-                    </div>
-                  </div>
+                  <BacktestMetricCells metrics={backtestResult.metrics} />
 
                   {/* View 1: Interactive SVG Equity Curve */}
-                  {activeView === "equity" && (() => {
-                    const curve = backtestResult.equity_curve;
-                    const allVals = curve.flatMap((p) => [p.strategy_equity, p.benchmark_equity]);
-                    const maxVal = allVals.length > 0 ? Math.max(...allVals) : 100000;
-                    const minVal = allVals.length > 0 ? Math.min(...allVals) : 100000;
-                    const range = maxVal - minVal || 1;
-
-                    const stratPts = curve.map((p, i) => {
-                      const x = 10 + (i / Math.max(1, curve.length - 1)) * 380;
-                      const y = 100 - ((p.strategy_equity - minVal) / range) * 80;
-                      return `${x.toFixed(1)},${y.toFixed(1)}`;
-                    });
-                    const bmkPts = curve.map((p, i) => {
-                      const x = 10 + (i / Math.max(1, curve.length - 1)) * 380;
-                      const y = 100 - ((p.benchmark_equity - minVal) / range) * 80;
-                      return `${x.toFixed(1)},${y.toFixed(1)}`;
-                    });
-
-                    const stratLine = stratPts.length > 1 ? `M ${stratPts.join(" L ")}` : "M 10 90 L 390 30";
-                    const bmkLine = bmkPts.length > 1 ? `M ${bmkPts.join(" L ")}` : "M 10 90 L 390 60";
-                    const fillPath = stratPts.length > 1 ? `M ${stratPts.join(" L ")} L 390 110 L 10 110 Z` : "M 10 90 L 390 30 L 390 110 L 10 110 Z";
-                    const lastPt = stratPts.length > 0 ? stratPts[stratPts.length - 1].split(",") : ["390", "30"];
-
-                    return (
-                      <div
-                        data-testid="backtest-equity-chart"
-                        className="p-4 rounded-card bg-paper-2"
-                      >
-                        <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-ink-muted mb-3">
-                          <div className="flex items-center gap-3">
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2.5 h-2.5 rounded-full bg-accent inline-block" aria-hidden="true" />
-                              <span>
-                                Strategy Equity (
-                                <span className="font-mono num font-semibold text-ink">
-                                  {formatRupees(backtestResult.metrics.final_equity)}
-                                </span>
-                                )
-                              </span>
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2.5 h-2.5 rounded-full bg-ink-muted inline-block" aria-hidden="true" />
-                              <span>Benchmark</span>
-                            </span>
-                          </div>
-                          <span className="text-xs text-profit font-semibold">
-                            Alpha:{" "}
-                            <span className="font-mono num">
-                              {backtestResult.metrics.cagr >= backtestResult.metrics.benchmark_cagr ? "+" : ""}
-                              {(backtestResult.metrics.cagr - backtestResult.metrics.benchmark_cagr).toFixed(1)}%
-                            </span>
-                          </span>
-                        </div>
-
-                        {/* SVG Dynamic Chart */}
-                        <svg className="w-full h-36 overflow-visible" viewBox="0 0 400 120" aria-hidden="true">
-                          <defs>
-                            <linearGradient id="equityGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
-                              <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.0" />
-                            </linearGradient>
-                          </defs>
-                          {/* Grid lines */}
-                          <line x1="0" y1="30" x2="400" y2="30" stroke="currentColor" strokeOpacity="0.08" />
-                          <line x1="0" y1="60" x2="400" y2="60" stroke="currentColor" strokeOpacity="0.08" />
-                          <line x1="0" y1="90" x2="400" y2="90" stroke="currentColor" strokeOpacity="0.08" />
-
-                          {/* Benchmark curve */}
-                          <path
-                            d={bmkLine}
-                            fill="none"
-                            stroke="var(--color-muted)"
-                            strokeWidth="2"
-                            strokeDasharray="4 3"
-                          />
-
-                          {/* Strategy fill */}
-                          <path
-                            d={fillPath}
-                            fill="url(#equityGrad)"
-                          />
-
-                          {/* Strategy dynamic curve */}
-                          <path
-                            d={stratLine}
-                            fill="none"
-                            stroke="var(--color-accent)"
-                            strokeWidth="2.5"
-                          />
-
-                          {/* End marker dot */}
-                          <circle cx={lastPt[0]} cy={lastPt[1]} r="4" fill="var(--color-accent)" />
-                        </svg>
-                      </div>
-                    );
-                  })()}
+                  {activeView === "equity" && <BacktestEquityChart result={backtestResult} />}
 
                   {/* View 2: Regime Attribution Table */}
-                  {activeView === "regimes" && (
-                    <div className="overflow-x-auto rounded-input bg-paper-2">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-paper-3 border-b border-rule text-xs font-medium text-ink-muted">
-                          <tr>
-                            <th scope="col" className="p-2.5">Regime</th>
-                            <th scope="col" className="p-2.5">Days</th>
-                            <th scope="col" className="p-2.5">Strategy Return</th>
-                            <th scope="col" className="p-2.5">Sharpe</th>
-                            <th scope="col" className="p-2.5">Max DD</th>
-                            <th scope="col" className="p-2.5">Win Rate</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-rule font-medium">
-                          {backtestResult.regime_breakdown.map((row, i) => (
-                            <tr key={i} className="hover:bg-paper-3/60 transition-colors">
-                              <td className="p-2.5 font-semibold text-ink">{row.regime}</td>
-                              <td className="p-2.5 font-mono num text-ink-muted">{row.days_count}</td>
-                              <td className={`p-2.5 font-semibold font-mono num ${row.strategy_return_pct >= 0 ? "text-profit" : "text-loss"}`}>
-                                {formatSignedPercent(row.strategy_return_pct, 1)}
-                              </td>
-                              <td className="p-2.5 font-mono num text-accent">{row.sharpe_ratio.toFixed(2)}</td>
-                              <td className="p-2.5 font-mono num text-loss">{formatPercent(row.max_drawdown_pct, 1)}</td>
-                              <td className="p-2.5 font-mono num text-ink">{formatPercent(row.win_rate_pct, 0)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  {activeView === "regimes" && <RegimeAttributionTable rows={backtestResult.regime_breakdown} />}
 
                   {/* View 3: Side-by-Side Multi-Strategy Shootout */}
                   {activeView === "shootout" && (
