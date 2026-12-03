@@ -108,6 +108,13 @@ function getNextTradingDay(startDate: Date): { dayName: string; dateKey: string 
 }
 
 /**
+ * How long the open market may go without a real tick before the feed is called stale. The server keeps each quote
+ * for 60 s, polls every 15 s and sends a tick only when a price or volume changed, so a healthy feed can be quiet for
+ * about 75 s; a dropped connection shows as Resyncing straight away instead.
+ */
+export const FEED_STALE_AFTER_SECONDS = 90;
+
+/**
  * Evaluates the 5-State IST Market Session Clock.
  */
 export function evaluateMarketSession(
@@ -175,7 +182,7 @@ export function evaluateMarketSession(
         lastTickAgeSeconds: lastTickAge,
       };
     }
-    if (lastTickAge > 15.0) {
+    if (lastTickAge > FEED_STALE_AFTER_SECONDS) {
       return {
         state: "STALE",
         label: "Feed Stale",

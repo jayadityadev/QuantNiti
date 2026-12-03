@@ -59,7 +59,7 @@ describe("PortfolioHeroCard", () => {
 
     it("drops Live stream when the last tick is stale or the stream is resyncing", () => {
       const portfolio = getDemoPortfolio();
-      useAppStore.setState({ lastTickTimestamp: Date.now() - 60_000 });
+      useAppStore.setState({ lastTickTimestamp: Date.now() - 120_000 });
       const { unmount } = render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
       expect(screen.getByText("Not live")).toBeInTheDocument();
       unmount();

@@ -40,9 +40,15 @@ describe("Centralized 5-State IST Market Session Clock", () => {
     expect(session.isMarketHours).toBe(true);
   });
 
-  it("evaluates STALE state when last tick > 15 seconds", () => {
+  it("stays LIVE through the quiet minute of a healthy feed (quotes are cached 60 s, unchanged ones are not sent)", () => {
     const wedDate = new Date(Date.UTC(2026, 2, 11, 6, 0, 0)); // 11:30 IST
-    const lastTick = Date.now() - 25000; // 25s ago
+    const session = evaluateMarketSession(wedDate, Date.now() - 70_000);
+    expect(session.state).toBe("LIVE");
+  });
+
+  it("evaluates STALE state when no real tick has come for longer than a healthy feed is ever quiet", () => {
+    const wedDate = new Date(Date.UTC(2026, 2, 11, 6, 0, 0)); // 11:30 IST
+    const lastTick = Date.now() - 120_000; // 2 min ago
 
     const session = evaluateMarketSession(wedDate, lastTick);
     expect(session.state).toBe("STALE");
