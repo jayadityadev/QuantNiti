@@ -27,19 +27,28 @@ class PortfolioRepository:
     def __init__(self, session_factory: Optional["sessionmaker[Session]"] = None):
         self.SessionLocal = session_factory or SessionLocal
 
-    def save_portfolio(self, portfolio: PortfolioState) -> None:
-        """Persist or update portfolio record, holdings, transactions, and daily snapshot."""
+    @staticmethod
+    def _owned(session: Session, portfolio_id: str, owner_id: str) -> Optional[PortfolioRecord]:
+        """The portfolio record if `owner_id` owns it. Another user's portfolio is simply absent."""
+        record = session.get(PortfolioRecord, portfolio_id)
+        return record if record is not None and record.owner_id == owner_id else None
+
+    def save_portfolio(self, portfolio: PortfolioState, owner_id: str) -> None:
+        """Persist or update a portfolio of `owner_id`: record, holdings, transactions, daily snapshot."""
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         date_str = portfolio.as_of_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
         with self.SessionLocal() as session:
             # Check if portfolio already exists
             record = session.get(PortfolioRecord, portfolio.portfolio_id)
+            if record is not None and record.owner_id != owner_id:
+                raise ValueError("Portfolio belongs to another user.")
             is_new = record is None
 
             if is_new:
                 record = PortfolioRecord(
                     id=portfolio.portfolio_id,
+                    owner_id=owner_id,
                     name=portfolio.name,
                     initial_capital=portfolio.initial_capital,
                     cash=portfolio.cash,
@@ -234,24 +243,29 @@ class PortfolioRepository:
             as_of_date=record.as_of_date,
         )
 
-    def get_portfolio(self, portfolio_id: str) -> Optional[PortfolioState]:
-        """Fetch complete portfolio state by ID."""
+    def get_portfolio(self, portfolio_id: str, owner_id: str) -> Optional[PortfolioState]:
+        """Fetch complete portfolio state by ID, if `owner_id` owns it."""
         with self.SessionLocal() as session:
-            record = session.get(PortfolioRecord, portfolio_id)
+            record = self._owned(session, portfolio_id, owner_id)
             if not record:
                 return None
             return self._build_portfolio_state(session, record)
 
-    def list_portfolios(self) -> List[PortfolioState]:
-        """List all active portfolios in the database."""
+    def list_portfolios(self, owner_id: str) -> List[PortfolioState]:
+        """List the portfolios of `owner_id`, newest first."""
         with self.SessionLocal() as session:
-            records = session.query(PortfolioRecord).order_by(PortfolioRecord.created_at.desc()).all()
+            records = (
+                session.query(PortfolioRecord)
+                .filter_by(owner_id=owner_id)
+                .order_by(PortfolioRecord.created_at.desc())
+                .all()
+            )
             return [self._build_portfolio_state(session, r) for r in records]
 
-    def delete_portfolio(self, portfolio_id: str) -> bool:
-        """Delete portfolio and all cascading child records."""
+    def delete_portfolio(self, portfolio_id: str, owner_id: str) -> bool:
+        """Delete a portfolio of `owner_id` and all cascading child records."""
         with self.SessionLocal() as session:
-            record = session.get(PortfolioRecord, portfolio_id)
+            record = self._owned(session, portfolio_id, owner_id)
             if not record:
                 return False
             session.delete(record)

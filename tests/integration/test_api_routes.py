@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 from app.api.app import create_app
+from app.core.config import settings
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService
@@ -103,9 +104,10 @@ async def test_get_returns_matrix_endpoint(app):
 
 
 @pytest.mark.asyncio
-async def test_sync_endpoint(app):
+async def test_sync_endpoint(app, monkeypatch):
+    monkeypatch.setattr(settings, "admin_api_key", "test-admin-key")
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers={"X-Admin-Key": "test-admin-key"}) as client:
         payload = {
             "symbols": ["RELIANCE", "INFY"],
             "start_date": "2025-01-01",

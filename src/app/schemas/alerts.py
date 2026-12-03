@@ -2,7 +2,7 @@
 
 from enum import Enum
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class MarketTick(BaseModel):
@@ -64,11 +64,10 @@ class EvaluateAlertsResponse(BaseModel):
 
 
 class PushSubscriptionKeys(BaseModel):
-    p256dh: str
-    auth: str
+    p256dh: str = Field(..., min_length=1, max_length=256)
+    auth: str = Field(..., min_length=1, max_length=256)
 
 
 class PushSubscriptionRequest(BaseModel):
-    endpoint: str
+    endpoint: str = Field(..., min_length=1, max_length=2048)
     keys: PushSubscriptionKeys
-    user_id: Optional[str] = "default_user"

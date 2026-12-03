@@ -189,7 +189,6 @@ def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
 def test_reviews_alerts_context_and_rebalance_hardening():
     from app.schemas.backtest import BacktestRequest
     from app.schemas.reviews import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
-    from app.ml.alerts.service import AlertService
     from app.ml.portfolio.allocation import DiscreteAllocationEngine
     from app.ml.reviews.agent import ReviewVerificationAgent
     from app.ml.simulation.rebalance import compute_rebalance_diff
@@ -197,9 +196,13 @@ def test_reviews_alerts_context_and_rebalance_hardening():
     # 1. BacktestRequest default cost_bps >= 15.0
     assert BacktestRequest().cost_bps >= 15.0
 
-    # 2. AlertService seeded alerts have no SEBI BUY/SELL SIGNAL wording
-    alert_svc = AlertService(seed_defaults=True)
-    for a in alert_svc.get_alerts():
+    # 2. Alert wording (the evaluators write every alert; there are no seeded alerts) has no
+    #    SEBI-sensitive BUY/SELL SIGNAL language
+    from app.ml.alerts.evaluator import evaluate_rsi_extreme
+
+    for rsi in (15.0, 85.0):
+        a = evaluate_rsi_extreme("TCS", rsi=rsi)
+        assert a is not None
         assert "BUY SIGNAL" not in a.title.upper()
         assert "SELL SIGNAL" not in a.title.upper()
 

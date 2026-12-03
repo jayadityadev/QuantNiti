@@ -10,6 +10,10 @@ from app.data.storage import (
 )
 
 
+OWNER = "user-a"
+OTHER = "user-b"
+
+
 @pytest.fixture
 def repo(session_factory):
     """PortfolioRepository on a private migrated SQLite database."""
@@ -92,9 +96,9 @@ def test_portfolio_schema_creation(repo):
 
 def test_save_and_get_portfolio(repo, sample_portfolio_state):
     """Saving a portfolio persists portfolio record, holdings, transactions, and initial snapshot."""
-    repo.save_portfolio(sample_portfolio_state)
+    repo.save_portfolio(sample_portfolio_state, OWNER)
 
-    fetched = repo.get_portfolio("port_test_001")
+    fetched = repo.get_portfolio("port_test_001", OWNER)
     assert fetched is not None
     assert fetched.portfolio_id == "port_test_001"
     assert fetched.name == "Retirement SIP"
@@ -123,15 +127,15 @@ def test_save_and_get_portfolio(repo, sample_portfolio_state):
 
 def test_list_portfolios(repo, sample_portfolio_state):
     """Listing portfolios returns all saved goal portfolios."""
-    repo.save_portfolio(sample_portfolio_state)
+    repo.save_portfolio(sample_portfolio_state, OWNER)
 
     # Save a second portfolio
     port2 = sample_portfolio_state.model_copy(
         update={"portfolio_id": "port_test_002", "name": "Emergency Buffer"}
     )
-    repo.save_portfolio(port2)
+    repo.save_portfolio(port2, OWNER)
 
-    all_ports = repo.list_portfolios()
+    all_ports = repo.list_portfolios(OWNER)
     assert len(all_ports) == 2
     names = [p.name for p in all_ports]
     assert "Retirement SIP" in names
@@ -140,11 +144,25 @@ def test_list_portfolios(repo, sample_portfolio_state):
 
 def test_delete_portfolio_cascades(repo, sample_portfolio_state):
     """Deleting a portfolio removes portfolio record, holdings, transactions, and snapshots."""
-    repo.save_portfolio(sample_portfolio_state)
-    assert repo.get_portfolio("port_test_001") is not None
+    repo.save_portfolio(sample_portfolio_state, OWNER)
+    assert repo.get_portfolio("port_test_001", OWNER) is not None
 
-    deleted = repo.delete_portfolio("port_test_001")
+    deleted = repo.delete_portfolio("port_test_001", OWNER)
     assert deleted is True
-    assert repo.get_portfolio("port_test_001") is None
+    assert repo.get_portfolio("port_test_001", OWNER) is None
     assert len(repo.get_transactions("port_test_001")) == 0
     assert len(repo.get_daily_snapshots("port_test_001")) == 0
+
+
+def test_another_users_portfolio_is_invisible_and_untouchable(repo, sample_portfolio_state):
+    repo.save_portfolio(sample_portfolio_state, OWNER)
+
+    assert repo.get_portfolio("port_test_001", OTHER) is None
+    assert repo.list_portfolios(OTHER) == []
+    assert repo.delete_portfolio("port_test_001", OTHER) is False
+    with pytest.raises(ValueError):
+        repo.save_portfolio(sample_portfolio_state, OTHER)
+
+    # The owner's portfolio is unchanged by all of that.
+    assert repo.get_portfolio("port_test_001", OWNER) is not None
+    assert len(repo.list_portfolios(OWNER)) == 1

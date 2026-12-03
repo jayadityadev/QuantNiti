@@ -1,14 +1,16 @@
 """FastAPI dependencies for authentication and authorization."""
 
+import hmac
 import logging
 from typing import Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.security import decode_token
+from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
 
@@ -66,18 +68,17 @@ def get_current_user(
     return user
 
 
-def get_user_or_guest(
-    token: Optional[str] = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-) -> Optional[User]:
-    """Guest fallback for write routes: None without a token, 401 for a bad one.
+def require_admin(x_admin_key: Optional[str] = Header(default=None)) -> None:
+    """Operator-only routes: the X-Admin-Key header must equal the ADMIN_API_KEY setting.
 
-    A client that sends an expired token must learn it is signed out; treating it
-    as a guest would report its write as saved while discarding it.
+    With no key configured the routes are off for everyone, so an anonymous visitor can never
+    trigger them. 403 (not 401) either way: no user login grants this.
     """
-    if not token:
-        return None
-    return get_current_user(token=token, db=db)
+    configured = settings.admin_api_key
+    if not configured or not x_admin_key or not hmac.compare_digest(
+        x_admin_key.encode("utf-8"), configured.encode("utf-8")
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrator access required.")
 
 
 def get_optional_user(

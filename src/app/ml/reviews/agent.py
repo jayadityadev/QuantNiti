@@ -50,15 +50,16 @@ class ReviewVerificationAgent:
         target_type: ReviewTargetType,
         target_id: str,
         duration: Optional[str] = None,
+        author_id: Optional[str] = None,
     ) -> Optional[float]:
         """Lookup audited mathematical return from QuantNiti's historical database."""
         horizon = (duration or "6M").upper()
         target_str = str(target_id).lower()
 
-        # 1. Virtual Portfolio lookup
-        if target_type == ReviewTargetType.PORTFOLIO and self.portfolio_service:
+        # 1. Virtual Portfolio lookup (only the author's own portfolio can back a portfolio review)
+        if target_type == ReviewTargetType.PORTFOLIO and self.portfolio_service and author_id:
             try:
-                port = self.portfolio_service.get_portfolio(target_id)
+                port = self.portfolio_service.get_portfolio(target_id, author_id)
                 if port and getattr(port, "total_pnl_pct", None) is not None:
                     return round(float(port.total_pnl_pct), 2)
             except Exception:
@@ -136,8 +137,10 @@ class ReviewVerificationAgent:
         # 5. Platform-level general return
         return 13.2
 
-    def verify_review(self, request: ReviewSubmissionRequest) -> ReviewVerificationResult:
-        """Execute full 3-tier moderation and fact-checking pipeline."""
+    def verify_review(
+        self, request: ReviewSubmissionRequest, author_id: Optional[str] = None
+    ) -> ReviewVerificationResult:
+        """Execute full 3-tier moderation and fact-checking pipeline for a review by `author_id`."""
         # -------------------------------------------------------------
         # Tier 1: Deterministic Regex & Anti-Spam Moderation
         # -------------------------------------------------------------
@@ -166,6 +169,7 @@ class ReviewVerificationAgent:
             target_type=request.target_type,
             target_id=request.target_id,
             duration=duration,
+            author_id=author_id,
         )
 
         claimed_return = (

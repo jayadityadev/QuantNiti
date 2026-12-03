@@ -1,9 +1,14 @@
-"""Virtual Paper Portfolio & Regime Rebalancing API endpoints."""
+"""Virtual Paper Portfolio & Regime Rebalancing API endpoints.
+
+Portfolios belong to the signed-in user. Every portfolio route needs a valid access token and
+treats another user's portfolio exactly like a missing one (404), so ids reveal nothing.
+Guests keep their portfolios on the device; the server stores none for them.
+"""
 
 from typing import List
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.deps import PortfolioServiceDep, value_errors_as_bad_request
+from app.api.deps import CurrentUserDep, OptionalUserDep, PortfolioServiceDep, value_errors_as_bad_request
 from app.schemas.portfolio import (
     BrokerOrderSheet,
     CreatePortfolioRequest,
@@ -27,21 +32,23 @@ router = APIRouter(tags=["Virtual Paper Portfolio Simulator"])
 def create_portfolio_endpoint(
     payload: CreatePortfolioRequest,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> PortfolioState:
-    """Create a new simulated portfolio."""
-    return service.create_portfolio(payload)
+    """Create a new simulated portfolio owned by the signed-in user."""
+    return service.create_portfolio(payload, user.id)
 
 
 @router.get(
     "/portfolios",
     response_model=List[PortfolioState],
-    summary="List all user goal portfolios",
+    summary="List the signed-in user's goal portfolios",
 )
 def list_portfolios_endpoint(
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> List[PortfolioState]:
-    """Return all active goal portfolios."""
-    return service.list_portfolios()
+    """Return the user's goal portfolios."""
+    return service.list_portfolios(user.id)
 
 
 @router.get(
@@ -52,9 +59,10 @@ def list_portfolios_endpoint(
 def get_portfolio_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> PortfolioState:
     """Get refreshed portfolio valuation and benchmark performance."""
-    return service.get_portfolio(portfolio_id)
+    return service.get_portfolio(portfolio_id, user.id)
 
 
 @router.delete(
@@ -64,9 +72,10 @@ def get_portfolio_endpoint(
 def delete_portfolio_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> dict:
-    """Delete a virtual portfolio from persistent storage."""
-    if not service.delete_portfolio(portfolio_id):
+    """Delete one of the user's virtual portfolios from persistent storage."""
+    if not service.delete_portfolio(portfolio_id, user.id):
         raise PortfolioNotFoundError(portfolio_id)
     return {"deleted": True, "portfolio_id": portfolio_id}
 
@@ -79,9 +88,10 @@ def delete_portfolio_endpoint(
 def get_rebalance_diff_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> RebalanceAlert:
     """Evaluate if market regime shift requires rebalancing."""
-    return service.get_rebalance_diff(portfolio_id)
+    return service.get_rebalance_diff(portfolio_id, user.id)
 
 
 @router.post(
@@ -92,9 +102,10 @@ def get_rebalance_diff_endpoint(
 def apply_rebalance_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> PortfolioState:
     """Execute rebalancing and update portfolio state."""
-    return service.apply_rebalance(portfolio_id)
+    return service.apply_rebalance(portfolio_id, user.id)
 
 
 @router.get(
@@ -105,24 +116,32 @@ def apply_rebalance_endpoint(
 def get_order_sheet_endpoint(
     portfolio_id: str,
     service: PortfolioServiceDep,
+    user: CurrentUserDep,
 ) -> BrokerOrderSheet:
     """Export copyable order sheet."""
-    return service.get_order_sheet(portfolio_id)
+    return service.get_order_sheet(portfolio_id, user.id)
 
 
 @router.post(
     "/portfolio/compounding",
     response_model=CompoundingResponse,
     summary="Calculate compounding wealth projections & GBM quantile cones",
-    description="Computes future values for Lump Sum, monthly SIP, and annual Step-Up SIP alongside Geometric Brownian Motion (GBM) quantile cones and Compounding Tipping Point.",
+    description="Computes future values for Lump Sum, monthly SIP, and annual Step-Up SIP alongside Geometric Brownian Motion (GBM) quantile cones and Compounding Tipping Point. Public calculator; naming a portfolio_id needs the owner's token.",
 )
 def calculate_compounding_endpoint(
     payload: CompoundingRequest,
     service: PortfolioServiceDep,
+    user: OptionalUserDep,
 ) -> CompoundingResponse:
     """Compute long-horizon compounding wealth projection and GBM uncertainty cones."""
     if payload.portfolio_id:
-        portfolio = service.get_portfolio(payload.portfolio_id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sign in to project from a saved portfolio.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        portfolio = service.get_portfolio(payload.portfolio_id, user.id)
         # If initial_lump_sum was not specified or is 0, seed with current portfolio valuation
         if payload.initial_lump_sum <= 0.0:
             payload.initial_lump_sum = portfolio.current_value

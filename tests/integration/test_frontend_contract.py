@@ -26,6 +26,7 @@ FRONTEND_OPERATIONS = [
     ("post", "/auth/register"),
     ("get", "/auth/me"),
     ("post", "/auth/refresh"),
+    ("put", "/auth/me/persona"),
     ("get", "/regime/current"),
     ("get", "/market/quote/{symbol}"),
     ("get", "/explore/stocks"),
@@ -138,10 +139,24 @@ RUNTIME_GETS = {
     },
     "/chat/status": {"available", "message", "model"},
     "/literacy/all": {"cards", "categories", "total"},
-    "/alerts": {"alerts", "total", "unread_count"},
     "/notifications/vapid-public-key": {"public_key"},
     "/reviews/basket/balanced_6m": {"reviews", "summary", "target_id", "target_type"},
 }
+# Reads that need a signed-in user (401 for guests): status and top-level keys with a valid token.
+AUTHED_GETS = {
+    "/alerts": {"alerts", "total", "unread_count"},
+}
+# Every user-data operation: (method, path relative to the prefix) -> a guest gets 401.
+GUEST_REFUSED = [
+    ("get", "/portfolios"),
+    ("post", "/portfolios/activate"),
+    ("get", "/portfolios/p1"),
+    ("delete", "/portfolios/p1"),
+    ("get", "/alerts"),
+    ("post", "/notifications/subscribe"),
+    ("post", "/reviews/submit"),
+    ("put", "/auth/me/persona"),
+]
 EXPLORE_ITEM_KEYS = {
     "asset_class", "current_price", "day_change", "day_change_pct", "esg_badge", "esg_composite",
     "growth_6m_base_pct", "growth_6m_optimistic_pct", "growth_6m_pessimistic_pct", "name",
@@ -158,14 +173,31 @@ def test_frontend_gets_answer_with_expected_keys(app):
     stocks = client.get("/api/explore/stocks")
     assert stocks.status_code == 200
     assert set(stocks.json()[0]) == EXPLORE_ITEM_KEYS
-    portfolios = client.get("/api/portfolios")
-    assert portfolios.status_code == 200 and isinstance(portfolios.json(), list)
+
+    tokens = client.post("/api/auth/register", json={"email": "contract@example.com", "password": "Password123!"}).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    for path, keys in AUTHED_GETS.items():
+        response = client.get("/api" + path, headers=headers)
+        assert response.status_code == 200, path
+        assert set(response.json()) == keys, path
+    portfolios = client.get("/api/portfolios", headers=headers)
+    assert portfolios.status_code == 200 and portfolios.json() == []
+
+
+def test_user_data_operations_refuse_guests(app):
+    client = TestClient(app)
+    for method, path in GUEST_REFUSED:
+        kwargs = {} if method in ("get", "delete") else {"json": {}}
+        response = getattr(client, method)("/api" + path, **kwargs)
+        assert response.status_code == 401, f"{method.upper()} {path}"
 
 
 def test_frontend_error_statuses_and_bodies(app):
     client = TestClient(app, raise_server_exceptions=False)
 
-    missing = client.post("/api/portfolio/compounding", json={"portfolio_id": "nope"})
+    tokens = client.post("/api/auth/register", json={"email": "errors@example.com", "password": "Password123!"}).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    missing = client.post("/api/portfolio/compounding", json={"portfolio_id": "nope"}, headers=headers)
     assert missing.status_code == 404
     assert missing.json() == {"detail": "Portfolio with ID 'nope' was not found."}
 

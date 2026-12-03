@@ -30,9 +30,9 @@ class ReviewService:
         self.repository = repository or ReviewRepository()
         self.agent = agent or ReviewVerificationAgent()
 
-    def submit_review(self, request: ReviewSubmissionRequest) -> ReviewSubmissionResponse:
-        """Process review submission through the 3-tier fact-checking agent."""
-        verification = self.agent.verify_review(request)
+    def submit_review(self, request: ReviewSubmissionRequest, author_id: str) -> ReviewSubmissionResponse:
+        """Process a review by user `author_id` through the 3-tier fact-checking agent."""
+        verification = self.agent.verify_review(request, author_id=author_id)
 
         review_item = ReviewItem(
             id=f"rev-{uuid.uuid4().hex[:8]}",
@@ -52,7 +52,7 @@ class ReviewService:
         )
 
         if verification.is_approved:
-            self.repository.save_review(review_item)
+            self.repository.save_review(review_item, author_id)
 
         audit_dict = {
             "tier1_passed": verification.tier1_passed,

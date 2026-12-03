@@ -2,14 +2,22 @@
 
 import logging
 import re
+import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user, get_optional_user
+from app.auth.ratelimit import (
+    LOGIN_BY_ACCOUNT,
+    LOGIN_BY_ADDRESS,
+    REGISTER_BY_ADDRESS,
+    client_address,
+)
 from app.auth.security import (
     create_access_token,
     create_refresh_token,
@@ -17,7 +25,8 @@ from app.auth.security import (
     hash_password,
     verify_password,
 )
-from app.db.models import User
+from app.core.config import settings
+from app.db.models import RefreshTokenRecord, User
 from app.db.session import get_db
 from app.schemas.basket import RiskPersona
 
@@ -108,20 +117,36 @@ def _build_user_response(user: User) -> UserResponse:
     )
 
 
-def _auth_response(user: User) -> AuthResponse:
+# Compared against when the email is unknown, so a miss takes as long as a wrong password.
+_DUMMY_HASH = hash_password("quantniti-timing-equaliser")
+
+
+def _issue_refresh_token(db: Session, user: User) -> str:
+    """A refresh token that can be exchanged exactly once (see refresh_token)."""
+    jti = uuid.uuid4().hex
+    expires = datetime.now(timezone.utc) + timedelta(days=settings.jwt_refresh_expire_days)
+    db.execute(delete(RefreshTokenRecord).where(RefreshTokenRecord.expires_at < datetime.now(timezone.utc)))
+    db.add(RefreshTokenRecord(jti=jti, user_id=user.id, expires_at=expires))
+    db.flush()
+    return create_refresh_token(subject=user.id, extra_claims={"jti": jti})
+
+
+def _auth_response(db: Session, user: User) -> AuthResponse:
     return AuthResponse(
         access_token=create_access_token(subject=user.id, extra_claims={"email": user.email}),
-        refresh_token=create_refresh_token(subject=user.id),
+        refresh_token=_issue_refresh_token(db, user),
         token_type="bearer",
         user=_build_user_response(user),
     )
 
 
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """Register a new user."""
+    REGISTER_BY_ADDRESS.check(client_address(request))
     clean_email = payload.email.strip().lower()
 
+    hashed = hash_password(payload.password)  # always hash, so a taken address costs the same time
     if db.execute(select(User).where(User.email == clean_email)).scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -130,22 +155,25 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
     user = User(
         email=clean_email,
-        hashed_password=hash_password(payload.password),
+        hashed_password=hashed,
         full_name=payload.full_name.strip() if payload.full_name else None,
         is_active=True,
     )
     db.add(user)
-    db.commit()
-    return _auth_response(user)
+    db.flush()
+    return _auth_response(db, user)
 
 
 @router.post("/auth/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     """Authenticate with email and password to receive JWT credentials."""
     clean_email = payload.email.strip().lower()
+    LOGIN_BY_ADDRESS.check(client_address(request))
+    LOGIN_BY_ACCOUNT.check(clean_email)
     user = db.execute(select(User).where(User.email == clean_email)).scalar_one_or_none()
 
-    if not user or not verify_password(payload.password, user.hashed_password):
+    password_ok = verify_password(payload.password, user.hashed_password if user else _DUMMY_HASH)
+    if not user or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -157,21 +185,34 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is deactivated.",
         )
-    return _auth_response(user)
+    return _auth_response(db, user)
 
 
 @router.post("/auth/refresh", response_model=TokenRefreshResponse)
 def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
-    """Exchange a valid refresh token for a new access token and refresh token."""
+    """Exchange a refresh token for a new access token and a new refresh token.
+
+    The refresh token is single-use: the exchange deletes it, so a copy replayed later
+    (or by a thief after the owner already refreshed) is rejected.
+    """
     try:
         token_data = decode_token(payload.refresh_token)
         if token_data.get("token_type") != "refresh":
             raise ValueError("not a refresh token")
         user_id = token_data.get("sub")
-        if not user_id:
-            raise ValueError("no subject")
+        jti = token_data.get("jti")
+        if not user_id or not jti:
+            raise ValueError("no subject or token id")
+        # DELETE ... WHERE jti: of two concurrent exchanges of one token, only one deletes a row.
+        consumed = db.execute(
+            delete(RefreshTokenRecord).where(
+                RefreshTokenRecord.jti == jti, RefreshTokenRecord.user_id == user_id
+            )
+        ).rowcount
+        if consumed != 1:
+            raise ValueError("refresh token already used or revoked")
     except Exception as exc:
-        logger.debug("Refresh token error: %s", type(exc).__name__)
+        logger.debug("Refresh token error: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token.",
@@ -187,7 +228,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
     return TokenRefreshResponse(
         access_token=create_access_token(subject=user.id, extra_claims={"email": user.email}),
-        refresh_token=create_refresh_token(subject=user.id),
+        refresh_token=_issue_refresh_token(db, user),
         token_type="bearer",
     )
 

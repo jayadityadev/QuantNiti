@@ -964,6 +964,41 @@
      "description": "Validation Error"
     }
    }
+  },
+  "PUT /auth/me/persona": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/RiskPersonaRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
   }
  },
  "schemas": {
@@ -3058,10 +3093,14 @@
   "PushSubscriptionKeys": {
    "properties": {
     "auth": {
+     "maxLength": 256,
+     "minLength": 1,
      "title": "Auth",
      "type": "string"
     },
     "p256dh": {
+     "maxLength": 256,
+     "minLength": 1,
      "title": "P256Dh",
      "type": "string"
     }
@@ -3076,23 +3115,13 @@
   "PushSubscriptionRequest": {
    "properties": {
     "endpoint": {
+     "maxLength": 2048,
+     "minLength": 1,
      "title": "Endpoint",
      "type": "string"
     },
     "keys": {
      "$ref": "#/components/schemas/PushSubscriptionKeys"
-    },
-    "user_id": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": "default_user",
-     "title": "User Id"
     }
    },
    "required": [
@@ -3623,6 +3652,18 @@
    ],
    "title": "RiskPersona",
    "type": "string"
+  },
+  "RiskPersonaRequest": {
+   "properties": {
+    "persona": {
+     "$ref": "#/components/schemas/RiskPersona"
+    }
+   },
+   "required": [
+    "persona"
+   ],
+   "title": "RiskPersonaRequest",
+   "type": "object"
   },
   "RupeeGrowthTier": {
    "properties": {

@@ -16,11 +16,12 @@ class ReviewRepository:
     def __init__(self, session_factory: Optional["sessionmaker[Session]"] = None):
         self.SessionLocal = session_factory or SessionLocal
 
-    def save_review(self, item: ReviewItem) -> ReviewItem:
-        """Persist review item or audit log."""
+    def save_review(self, item: ReviewItem, author_id: str) -> ReviewItem:
+        """Persist a review item written by user `author_id`."""
         with self.SessionLocal() as session:
             record = ReviewRecord(
                 id=item.id,
+                author_id=author_id,
                 target_type=item.target_type.value if hasattr(item.target_type, "value") else str(item.target_type),
                 target_id=str(item.target_id),
                 user_name=item.user_name,

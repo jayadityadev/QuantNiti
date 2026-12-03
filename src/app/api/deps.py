@@ -1,11 +1,13 @@
 """Shared route dependencies: service lookup and error mapping."""
 
 import threading
-from typing import Annotated, Iterator
+from typing import Annotated, Iterator, Optional
 
 from fastapi import Depends, HTTPException, Request, status
 
+from app.auth.dependencies import get_current_user, get_optional_user
 from app.data.service import MarketDataService
+from app.db.models import User
 from app.data.streaming import MarketTickGenerator
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
@@ -35,6 +37,8 @@ PortfolioServiceDep = Annotated[PortfolioService, Depends(_state("portfolio_serv
 NitiBotServiceDep = Annotated[NitiBotService, Depends(_state("nitibot_service"))]
 AlertServiceDep = Annotated[AlertService, Depends(_state("alert_service"))]
 ReviewServiceDep = Annotated[ReviewService, Depends(_state("review_service"))]
+CurrentUserDep = Annotated[User, Depends(get_current_user)]  # 401 without a valid access token
+OptionalUserDep = Annotated[Optional[User], Depends(get_optional_user)]  # None for guests
 _tick_generator_lock = threading.Lock()
 
 

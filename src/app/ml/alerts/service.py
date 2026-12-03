@@ -2,10 +2,16 @@
 
 from datetime import datetime, timezone
 import logging
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.db.models import AlertRecord, PushSubscriptionRecord
+from app.db.session import SessionLocal
 from app.schemas.regime import MarketRegimeType
-from app.schemas.alerts import PushSubscriptionRequest, SmartAlert, SmartAlertType
+from app.schemas.alerts import AlertSeverity, PushSubscriptionRequest, SmartAlert, SmartAlertType
 from app.data.service import MarketDataService
 from app.ml.alerts.evaluator import (
     evaluate_52w_high_breakout,
@@ -38,158 +44,157 @@ DEFAULT_VAPID_PUBLIC_KEY = (
 DEFAULT_VAPID_PRIVATE_KEY = "dummy_private_key_for_offline_resilient_testing"
 
 
+def _alert_from_record(record: AlertRecord) -> SmartAlert:
+    return SmartAlert(
+        id=record.id,
+        type=SmartAlertType(record.type),
+        severity=AlertSeverity(record.severity),
+        title=record.title,
+        message=record.message,
+        timestamp=record.timestamp,
+        symbol=record.symbol,
+        portfolio_id=record.portfolio_id,
+        metric_value=record.metric_value,
+        threshold_value=record.threshold_value,
+        trust_card_context=record.trust_card_context,
+        read=record.read,
+    )
+
+
 class AlertService:
-    """Core domain service managing micro-batch alert evaluation, deduplication, and Web Push."""
+    """Per-user alert feed and push subscriptions on the application's database, plus the
+    micro-batch evaluation that fills the feed. Every method takes the owning user's id."""
 
     def __init__(
         self,
+        session_factory: Optional["sessionmaker[Session]"] = None,
         cooldown_seconds: float = 600.0,  # 10 minutes deduplication window
         vapid_public_key: str = DEFAULT_VAPID_PUBLIC_KEY,
         vapid_private_key: str = DEFAULT_VAPID_PRIVATE_KEY,
-        seed_defaults: bool = False,
     ):
+        self.SessionLocal = session_factory or SessionLocal
         self.cooldown_seconds = cooldown_seconds
         self.vapid_public_key = vapid_public_key
         self.vapid_private_key = vapid_private_key
 
-        self._alerts: List[SmartAlert] = []
-        self._last_alert_time: Dict[Tuple[str, Optional[str], Optional[str]], float] = {}
-        self._last_regime: Optional[MarketRegimeType] = None
-        self._push_subscriptions: List[PushSubscriptionRequest] = []
-        if seed_defaults:
-            self._seed_initial_alerts()
+        # Cooldown and last-seen regime are evaluation bookkeeping, not user data: they may reset
+        # on restart (worst case a duplicate alert after a restart).
+        self._last_alert_time: Dict[Tuple[str, str, Optional[str], Optional[str]], float] = {}
+        self._last_regime: Dict[str, MarketRegimeType] = {}
+        self._lock = threading.Lock()
 
-    def _seed_initial_alerts(self) -> None:
-        """Seed representative real-time quantitative alerts for live demonstration."""
-        from app.schemas.alerts import AlertSeverity, SmartAlert, SmartAlertType
-
-        seeds = [
-            SmartAlert(
-                id="alert-sell-trent-1",
-                type=SmartAlertType.RSI_EXTREME,
-                severity=AlertSeverity.HIGH,
-                title="Profit Target Threshold Reached: TRENT.NS",
-                message="14-Day RSI reached 78.4 (>72.0 extreme overbought). Algorithmic momentum is statistically elevated relative to historical bounds.",
-                timestamp=datetime.now(timezone.utc).isoformat(),
-                symbol="TRENT",
-                metric_value=78.4,
-                threshold_value=72.0,
-                trust_card_context="Wilder's RSI momentum indicator. Purely statistical observation, not a trading recommendation.",
-                read=False,
-            ),
-            SmartAlert(
-                id="alert-buy-hdfc-2",
-                type=SmartAlertType.RSI_EXTREME,
-                severity=AlertSeverity.MEDIUM,
-                title="Oversold RSI Signal: HDFCBANK.NS",
-                message="14-Day RSI reached 26.2 (<28.0 oversold), near historical moving average support levels.",
-                timestamp=datetime.now(timezone.utc).isoformat(),
-                symbol="HDFCBANK",
-                metric_value=26.2,
-                threshold_value=28.0,
-                trust_card_context="Wilder's RSI mean-reversion observation. Purely statistical indicator, not an investment tip.",
-                read=False,
-            ),
-            SmartAlert(
-                id="alert-rebalance-gold-3",
-                type=SmartAlertType.REGIME_TRANSITION,
-                severity=AlertSeverity.HIGH,
-                title="Regime Volatility Shift: Defensive Asset Context",
-                message="Macro Regime shifted into Sideways / Elevated Volatility. Hierarchical Risk Parity regime bounds highlight defensive GOLDBEES exposure.",
-                timestamp=datetime.now(timezone.utc).isoformat(),
-                symbol="GOLDBEES",
-                metric_value=15.4,
-                threshold_value=15.0,
-                trust_card_context="Safe-haven asset allocation context. Tracks portfolio drawdown bounds during elevated volatility.",
-                read=False,
-            ),
-            SmartAlert(
-                id="alert-breakout-bharti-4",
-                type=SmartAlertType.WEEK_52_HIGH,
-                severity=AlertSeverity.LOW,
-                title="52-Week High Milestone: BHARTIARTL.NS",
-                message="Bharti Airtel reached a 52-week price milestone with +28% volume expansion over its 20-day moving average.",
-                timestamp=datetime.now(timezone.utc).isoformat(),
-                symbol="BHARTIARTL",
-                metric_value=1965.0,
-                threshold_value=1950.0,
-                trust_card_context="Momentum expansion factor derived from 252-day price and volume history.",
-                read=True,
-            ),
-        ]
-        self._alerts.extend(seeds)
-
-
-    def _make_dedup_key(self, alert: SmartAlert) -> Tuple[str, Optional[str], Optional[str]]:
-        """Deduplication key consisting of (alert_type, symbol, portfolio_id)."""
-        return (alert.type.value, alert.symbol, alert.portfolio_id)
-
-    def add_alert(self, alert: SmartAlert) -> bool:
-        """Add a newly evaluated alert to the notification feed with deduplication guardrails."""
-        key = self._make_dedup_key(alert)
+    def add_alert(self, user_id: str, alert: SmartAlert) -> bool:
+        """Add an alert to a user's feed unless the same (type, symbol, portfolio) fired within the cooldown."""
+        key = (user_id, alert.type.value, alert.symbol, alert.portfolio_id)
         now = datetime.now(timezone.utc).timestamp()
 
-        if key in self._last_alert_time:
-            if now - self._last_alert_time[key] < self.cooldown_seconds:
+        with self._lock:
+            if now - self._last_alert_time.get(key, float("-inf")) < self.cooldown_seconds:
                 return False  # Suppressed by cooldown
+            self._last_alert_time[key] = now
 
-        self._last_alert_time[key] = now
-        self._alerts.insert(0, alert)
+        with self.SessionLocal() as session:
+            session.add(
+                AlertRecord(
+                    id=alert.id,
+                    user_id=user_id,
+                    type=alert.type.value,
+                    severity=alert.severity.value,
+                    title=alert.title[:256],
+                    message=alert.message[:1024],
+                    timestamp=alert.timestamp,
+                    symbol=alert.symbol,
+                    portfolio_id=alert.portfolio_id,
+                    metric_value=alert.metric_value,
+                    threshold_value=alert.threshold_value,
+                    trust_card_context=alert.trust_card_context[:1024] if alert.trust_card_context else None,
+                    read=alert.read,
+                )
+            )
+            session.commit()
         return True
 
     def get_alerts(
         self,
+        user_id: str,
         type: Optional[SmartAlertType] = None,
         unread_only: bool = False,
     ) -> List[SmartAlert]:
-        """Retrieve recent alerts, optionally filtered by type or unread status."""
-        results = self._alerts
+        """A user's alerts, newest first, optionally filtered by type or unread status."""
+        stmt = select(AlertRecord).where(AlertRecord.user_id == user_id)
         if type:
-            results = [a for a in results if a.type == type]
+            stmt = stmt.where(AlertRecord.type == type.value)
         if unread_only:
-            results = [a for a in results if not a.read]
-        return results
+            stmt = stmt.where(AlertRecord.read.is_(False))
+        with self.SessionLocal() as session:
+            records = session.execute(stmt.order_by(AlertRecord.timestamp.desc(), AlertRecord.id)).scalars()
+            return [_alert_from_record(r) for r in records]
 
-    def mark_as_read(self, alert_id: str) -> bool:
-        """Mark a specific alert as read."""
-        for alert in self._alerts:
-            if alert.id == alert_id:
-                alert.read = True
-                return True
-        return False
+    def mark_as_read(self, user_id: str, alert_id: str) -> bool:
+        """Mark one of the user's alerts as read; False if it is not theirs or does not exist."""
+        with self.SessionLocal() as session:
+            record = session.get(AlertRecord, alert_id)
+            if record is None or record.user_id != user_id:
+                return False
+            record.read = True
+            session.commit()
+            return True
 
-    def mark_all_as_read(self) -> int:
-        """Mark all alerts as read and return updated count."""
-        count = 0
-        for alert in self._alerts:
-            if not alert.read:
-                alert.read = True
-                count += 1
-        return count
+    def mark_all_as_read(self, user_id: str) -> int:
+        """Mark all of the user's alerts as read and return how many changed."""
+        with self.SessionLocal() as session:
+            result = session.execute(
+                update(AlertRecord)
+                .where(AlertRecord.user_id == user_id, AlertRecord.read.is_(False))
+                .values(read=True)
+            )
+            session.commit()
+            return result.rowcount
 
-    def clear_alerts(self) -> int:
-        """Clear all stored alerts."""
-        total = len(self._alerts)
-        self._alerts.clear()
-        self._last_alert_time.clear()
-        return total
+    def clear_alerts(self, user_id: str) -> int:
+        """Delete the user's alerts (their explicit request) and reset their cooldowns."""
+        with self.SessionLocal() as session:
+            result = session.execute(delete(AlertRecord).where(AlertRecord.user_id == user_id))
+            session.commit()
+        with self._lock:
+            for key in [k for k in self._last_alert_time if k[0] == user_id]:
+                del self._last_alert_time[key]
+        return result.rowcount
 
-    def register_push_subscription(self, subscription: PushSubscriptionRequest) -> None:
-        """Register a browser Web Push subscription."""
-        # Update or add subscription
-        self._push_subscriptions = [
-            s for s in self._push_subscriptions if s.endpoint != subscription.endpoint
-        ]
-        self._push_subscriptions.append(subscription)
+    def register_push_subscription(self, user_id: str, subscription: PushSubscriptionRequest) -> None:
+        """Store a browser Web Push subscription for the user (one row per endpoint)."""
+        with self.SessionLocal() as session:
+            session.execute(
+                delete(PushSubscriptionRecord).where(
+                    PushSubscriptionRecord.user_id == user_id,
+                    PushSubscriptionRecord.endpoint == subscription.endpoint,
+                )
+            )
+            session.add(
+                PushSubscriptionRecord(
+                    user_id=user_id,
+                    endpoint=subscription.endpoint,
+                    p256dh=subscription.keys.p256dh,
+                    auth=subscription.keys.auth,
+                )
+            )
+            session.commit()
+
+    def count_push_subscriptions(self, user_id: str) -> int:
+        with self.SessionLocal() as session:
+            return session.scalar(
+                select(func.count()).select_from(PushSubscriptionRecord).where(PushSubscriptionRecord.user_id == user_id)
+            )
 
     def evaluate_micro_batch(
         self,
+        user_id: str,
         market_service: Optional[MarketDataService] = None,
         regime_service: Optional[RegimeService] = None,
         portfolio_service: Optional[PortfolioService] = None,
         explore_service: Optional[ExploreService] = None,
     ) -> List[SmartAlert]:
-        """Run 60-second micro-batch scan across all 6 quantitative alert triggers."""
+        """Run the micro-batch scan across all 6 quantitative alert triggers for one user."""
         new_alerts: List[SmartAlert] = []
 
         # 1. Market Regime Transition
@@ -198,31 +203,29 @@ class AlertService:
                 curr_regime_info = regime_service.get_current_regime()
                 regime_alert = evaluate_regime_transition(
                     current_regime=curr_regime_info.regime,
-                    previous_regime=self._last_regime,
+                    previous_regime=self._last_regime.get(user_id),
                 )
-                if regime_alert and self.add_alert(regime_alert):
+                if regime_alert and self.add_alert(user_id, regime_alert):
                     new_alerts.append(regime_alert)
-                self._last_regime = curr_regime_info.regime
+                self._last_regime[user_id] = curr_regime_info.regime
             except Exception as exc:
                 logger.warning("Regime alert evaluation failed: %s", exc)
 
         # 2. Portfolio Allocation Drift & 4. Drawdown Breach
         if portfolio_service:
             try:
-                portfolios = list(portfolio_service._portfolios.values())
-                if not portfolios:
-                    portfolios = portfolio_service.list_portfolios()
+                portfolios = portfolio_service.list_portfolios(user_id)
 
                 for port in portfolios:
                     # Trigger 2: Drift
                     drift_alerts = evaluate_portfolio_drift(port, drift_threshold=0.05)
                     for da in drift_alerts:
-                        if self.add_alert(da):
+                        if self.add_alert(user_id, da):
                             new_alerts.append(da)
 
                     # Trigger 4: Drawdown Breach
                     dd_alert = evaluate_drawdown_breach(port)
-                    if dd_alert and self.add_alert(dd_alert):
+                    if dd_alert and self.add_alert(user_id, dd_alert):
                         new_alerts.append(dd_alert)
             except Exception as exc:
                 logger.warning("Portfolio alert evaluation failed: %s", exc)
@@ -241,14 +244,14 @@ class AlertService:
                         if not rsi_series.dropna().empty:
                             latest_rsi = float(rsi_series.dropna().iloc[-1])
                             rsi_alert = evaluate_rsi_extreme(sym, rsi=latest_rsi)
-                            if rsi_alert and self.add_alert(rsi_alert):
+                            if rsi_alert and self.add_alert(user_id, rsi_alert):
                                 new_alerts.append(rsi_alert)
 
                         # 52W High
                         curr_price = float(hist_df["close"].iloc[-1])
                         high_1y = float(hist_df["high"].iloc[-252:].max()) if len(hist_df) >= 252 else float(hist_df["high"].max())
                         high_alert = evaluate_52w_high_breakout(sym, current_price=curr_price, week_52_high=high_1y)
-                        if high_alert and self.add_alert(high_alert):
+                        if high_alert and self.add_alert(user_id, high_alert):
                             new_alerts.append(high_alert)
                 except Exception as exc:
                     logger.warning("Market alert evaluation failed for %s: %s", sym, exc)
@@ -275,7 +278,7 @@ class AlertService:
                                     std_score=0.06,
                                     z_threshold=2.0,
                                 )
-                                if factor_alert and self.add_alert(factor_alert):
+                                if factor_alert and self.add_alert(user_id, factor_alert):
                                     new_alerts.append(factor_alert)
                     except Exception as exc:
                         logger.warning("Factor anomaly evaluation failed for %s: %s", sym, exc)

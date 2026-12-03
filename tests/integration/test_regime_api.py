@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 from app.api.app import create_app
+from app.core.config import settings
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService
@@ -47,9 +48,10 @@ async def test_get_regime_history_route(app):
 
 
 @pytest.mark.asyncio
-async def test_train_regime_model_route(app):
+async def test_train_regime_model_route(app, monkeypatch):
+    monkeypatch.setattr(settings, "admin_api_key", "test-admin-key")
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers={"X-Admin-Key": "test-admin-key"}) as client:
         payload = {"start_date": "2023-01-01", "end_date": "2024-01-01"}
         response = await client.post("/api/regime/train", json=payload)
         assert response.status_code == 200

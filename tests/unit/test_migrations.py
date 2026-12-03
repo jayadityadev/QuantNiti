@@ -27,6 +27,17 @@ def test_empty_database_upgrades_to_head(engine):
     assert "alembic_version" in tables
 
 
+def test_head_matches_the_orm_models(engine):
+    """Migrations and models describe the same tables and columns (no drift)."""
+    from app.db.base import Base
+
+    upgrade_to_head(engine)
+    inspector = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        db_columns = {c["name"] for c in inspector.get_columns(table.name)}
+        assert {c.name for c in table.columns} <= db_columns, table.name
+
+
 def test_upgrade_is_repeatable(engine):
     upgrade_to_head(engine)
     upgrade_to_head(engine)
@@ -71,6 +82,10 @@ def test_pre_migration_database_keeps_its_data(engine):
         assert conn.execute(text("SELECT user_name FROM reviews WHERE id='r-old'")).scalar() == "Someone"
         # 0002 added the persona column; the old user simply has none yet.
         assert conn.execute(text("SELECT risk_persona FROM users WHERE id='u-old'")).scalar() is None
+        # 0003: old portfolios and reviews are kept, ownerless (so no user can reach them).
+        assert conn.execute(text("SELECT owner_id FROM portfolios WHERE id='p-old'")).scalar() is None
+        assert conn.execute(text("SELECT author_id FROM reviews WHERE id='r-old'")).scalar() is None
+    assert {"alerts", "push_subscriptions", "refresh_tokens"} <= set(inspect(engine).get_table_names())
 
 
 def test_database_missing_some_tables_gets_only_those(engine):

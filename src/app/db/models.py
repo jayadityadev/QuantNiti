@@ -58,6 +58,10 @@ class PortfolioRecord(Base):
     __tablename__ = "portfolios"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The owning user. Rows written before ownership existed have none and are reachable by nobody.
+    owner_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     initial_capital: Mapped[float] = mapped_column(Float, default=0.0)
     cash: Mapped[float] = mapped_column(Float, default=0.0)
@@ -168,6 +172,9 @@ class ReviewRecord(Base):
     __tablename__ = "reviews"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    author_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     target_type: Mapped[str] = mapped_column(String(32), index=True)
     target_id: Mapped[str] = mapped_column(String(64), index=True)
     user_name: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -181,3 +188,52 @@ class ReviewRecord(Base):
     verification_badge: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
     rejection_reason: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class AlertRecord(Base):
+    """A Smart Alert in one user's notification feed."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    type: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    message: Mapped[str] = mapped_column(String(1024), nullable=False)
+    timestamp: Mapped[str] = mapped_column(String(40), nullable=False)
+    symbol: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    portfolio_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    metric_value: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    threshold_value: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    trust_card_context: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class PushSubscriptionRecord(Base):
+    """A browser Web Push subscription registered by a user."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    endpoint: Mapped[str] = mapped_column(String(2048), nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(256), nullable=False)
+    auth: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class RefreshTokenRecord(Base):
+    """A refresh token that may still be exchanged. Each use deletes it and issues the next one."""
+
+    __tablename__ = "refresh_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

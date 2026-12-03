@@ -31,6 +31,7 @@ _ENV_VARS = {
     "environment": "ENVIRONMENT",
     "database_url": "DATABASE_URL",
     "gemini_api_key": "GEMINI_API_KEY",
+    "admin_api_key": "ADMIN_API_KEY",
     "jwt_secret_file": "JWT_SECRET_FILE",
     "jwt_algorithm": "JWT_ALGORITHM",
     "jwt_access_expire_minutes": "JWT_ACCESS_EXPIRE_MINUTES",
@@ -56,6 +57,10 @@ class Settings(BaseModel):
     database_url: Optional[str] = None
 
     gemini_api_key: Optional[str] = None
+
+    # Operator routes (/market/sync, /regime/train) need this key in the X-Admin-Key header.
+    # Unset means those routes are switched off.
+    admin_api_key: Optional[str] = None
 
     # JWT Authentication Configuration
     # With no SECRET_KEY/JWT_SECRET set, a random secret is generated once into this file

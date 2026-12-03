@@ -6,6 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from app.api.app import create_app
 from app.core.config import settings
 from app.data.service import MarketDataService
+from app.data.storage import PortfolioRepository
 from app.ml.forecasting.service import ExploreService
 from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
@@ -13,7 +14,7 @@ from app.ml.simulation.service import PortfolioService
 
 
 @pytest.fixture
-def app_instance():
+def app_instance(session_factory, bind_db):
     """Create FastAPI application with PortfolioService attached."""
     market_svc = MarketDataService()
     regime_svc = RegimeService(market_service=market_svc)
@@ -27,6 +28,7 @@ def app_instance():
         market_service=market_svc,
         regime_service=regime_svc,
         grow_service=grow_svc,
+        repository=PortfolioRepository(session_factory),
     )
     app = create_app(
         service=market_svc,
@@ -35,15 +37,16 @@ def app_instance():
         grow_service=grow_svc,
         portfolio_service=portfolio_svc,
     )
-    return app
+    return bind_db(app)
 
 
 @pytest.mark.asyncio
-async def test_portfolio_full_lifecycle_api(app_instance):
+async def test_portfolio_full_lifecycle_api(app_instance, auth_headers):
     """Test portfolio creation, retrieval, rebalance diff, rebalance application, and order sheet export."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         # 1. Create Portfolio
         create_payload = {
@@ -87,11 +90,12 @@ async def test_portfolio_full_lifecycle_api(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_portfolio_not_found_errors(app_instance):
+async def test_portfolio_not_found_errors(app_instance, auth_headers):
     """Requesting nonexistent portfolio ID returns 404."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         res = await client.get(f"{settings.api_v1_prefix}/portfolios/nonexistent_123")
         assert res.status_code == 404

@@ -60,15 +60,14 @@ class PortfolioService:
             market_service=market_service, regime_service=self.regime_service
         )
         self.repository = repository or PortfolioRepository()
-        self._portfolios: Dict[str, PortfolioState] = {}
         # Handlers run in the threadpool. Each operation below reads a portfolio, changes it and
         # saves it (save is an upsert), so they run one at a time: otherwise a refresh could
         # re-insert a portfolio deleted meanwhile, or overwrite a rebalance applied meanwhile.
         self._lock = threading.RLock()
 
     @_serialised
-    def create_portfolio(self, request: CreatePortfolioRequest) -> PortfolioState:
-        """Create a new virtual portfolio from a basket recommendation or custom allocations."""
+    def create_portfolio(self, request: CreatePortfolioRequest, owner_id: str) -> PortfolioState:
+        """Create a virtual portfolio for `owner_id` from a basket recommendation or custom allocations."""
         if request.custom_allocations:
             allocations = request.custom_allocations
             regime_info = self.regime_service.get_current_regime()
@@ -101,18 +100,18 @@ class PortfolioService:
             active_regime=active_regime,
         )
 
-        self.repository.save_portfolio(portfolio)
-        self._portfolios[portfolio.portfolio_id] = portfolio
+        self.repository.save_portfolio(portfolio, owner_id)
         return portfolio
 
     @_serialised
-    def get_portfolio(self, portfolio_id: str) -> PortfolioState:
-        """Retrieve portfolio and refresh mark-to-market valuations."""
-        portfolio = self._portfolios.get(portfolio_id)
+    def get_portfolio(self, portfolio_id: str, owner_id: str) -> PortfolioState:
+        """Retrieve a portfolio of `owner_id` and refresh its mark-to-market valuations.
+
+        A portfolio that does not exist and one owned by someone else look the same: not found.
+        """
+        portfolio = self.repository.get_portfolio(portfolio_id, owner_id)
         if not portfolio:
-            portfolio = self.repository.get_portfolio(portfolio_id)
-            if not portfolio:
-                raise PortfolioNotFoundError(portfolio_id)
+            raise PortfolioNotFoundError(portfolio_id)
 
         # Fetch latest prices and previous close prices for all holdings
         latest_prices: Dict[str, float] = {}
@@ -158,13 +157,12 @@ class PortfolioService:
             current_regime=current_regime,
         )
 
-        self.repository.save_portfolio(updated)
-        self._portfolios[portfolio_id] = updated
+        self.repository.save_portfolio(updated, owner_id)
         return updated
 
-    def get_rebalance_diff(self, portfolio_id: str) -> RebalanceAlert:
+    def get_rebalance_diff(self, portfolio_id: str, owner_id: str) -> RebalanceAlert:
         """Evaluate and return regime-shift rebalance recommendations."""
-        portfolio = self.get_portfolio(portfolio_id)
+        portfolio = self.get_portfolio(portfolio_id, owner_id)
         active_regime = self.regime_service.get_current_regime().regime
 
         # Synthesize target basket for the current regime and current portfolio value
@@ -200,33 +198,26 @@ class PortfolioService:
         )
 
     @_serialised
-    def apply_rebalance(self, portfolio_id: str) -> PortfolioState:
+    def apply_rebalance(self, portfolio_id: str, owner_id: str) -> PortfolioState:
         """Apply recommended rebalance and update portfolio state."""
-        diff_alert = self.get_rebalance_diff(portfolio_id)
-        portfolio = self.get_portfolio(portfolio_id)
+        diff_alert = self.get_rebalance_diff(portfolio_id, owner_id)
+        portfolio = self.get_portfolio(portfolio_id, owner_id)
 
         rebalanced = execute_rebalance(portfolio=portfolio, rebalance_alert=diff_alert)
-        self.repository.save_portfolio(rebalanced)
-        self._portfolios[portfolio_id] = rebalanced
+        self.repository.save_portfolio(rebalanced, owner_id)
         return rebalanced
 
-    def get_order_sheet(self, portfolio_id: str) -> BrokerOrderSheet:
+    def get_order_sheet(self, portfolio_id: str, owner_id: str) -> BrokerOrderSheet:
         """Export 1-click broker order sheet."""
-        portfolio = self.get_portfolio(portfolio_id)
+        portfolio = self.get_portfolio(portfolio_id, owner_id)
         return generate_broker_order_sheet(portfolio=portfolio)
 
     @_serialised
-    def list_portfolios(self) -> List[PortfolioState]:
-        """List all active simulated portfolios from persistent repository."""
-        ports = self.repository.list_portfolios()
-        if not ports and self._portfolios:
-            for p in self._portfolios.values():
-                self.repository.save_portfolio(p)
-            ports = self.repository.list_portfolios()
-        return ports
+    def list_portfolios(self, owner_id: str) -> List[PortfolioState]:
+        """List the stored portfolios of `owner_id`."""
+        return self.repository.list_portfolios(owner_id)
 
     @_serialised
-    def delete_portfolio(self, portfolio_id: str) -> bool:
-        """Delete portfolio from persistent repository and in-memory cache."""
-        self._portfolios.pop(portfolio_id, None)
-        return self.repository.delete_portfolio(portfolio_id)
+    def delete_portfolio(self, portfolio_id: str, owner_id: str) -> bool:
+        """Delete a portfolio of `owner_id` from the persistent repository."""
+        return self.repository.delete_portfolio(portfolio_id, owner_id)

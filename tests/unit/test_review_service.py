@@ -23,7 +23,7 @@ def test_service_submits_and_stores_verified_review(review_service):
         rating=5,
         review_text="Steady gains: returned +13.0% over 6 months with great downside control.",
     )
-    resp = review_service.submit_review(req)
+    resp = review_service.submit_review(req, "author-1")
     assert resp.is_approved is True
     assert resp.status == ReviewStatus.VERIFIED
     assert "✅ Verified" in resp.verification_badge
@@ -45,7 +45,7 @@ def test_service_rejects_and_does_not_publish_exaggerated_review(review_service)
         rating=5,
         review_text="This basket made me +80% in 1 month! Buy now!",
     )
-    resp = review_service.submit_review(req)
+    resp = review_service.submit_review(req, "author-1")
     assert resp.is_approved is False
     assert resp.status == ReviewStatus.REJECTED
 

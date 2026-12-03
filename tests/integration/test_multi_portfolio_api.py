@@ -13,7 +13,7 @@ from app.ml.simulation.service import PortfolioService
 
 
 @pytest.fixture
-def app_instance(session_factory):
+def app_instance(session_factory, bind_db):
     """Create FastAPI application with PortfolioService and a file-backed PortfolioRepository attached.
 
     Handlers run in the threadpool, and an in-memory SQLite database is private to one thread.
@@ -40,14 +40,14 @@ def app_instance(session_factory):
         grow_service=grow_svc,
         portfolio_service=portfolio_svc,
     )
-    return app
+    return bind_db(app)
 
 
 @pytest.mark.asyncio
-async def test_create_and_list_multiple_portfolios(app_instance):
+async def test_create_and_list_multiple_portfolios(app_instance, auth_headers):
     """Verify creating distinct named goal portfolios and listing them."""
     transport = ASGITransport(app=app_instance)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         # 1. Create first goal portfolio: "Retirement SIP"
         payload_1 = {
             "name": "Retirement SIP",
@@ -55,7 +55,7 @@ async def test_create_and_list_multiple_portfolios(app_instance):
             "risk_persona": "Balanced",
             "horizon": "12M",
         }
-        res_1 = await client.post("/api/v1/portfolios/activate", json=payload_1)
+        res_1 = await client.post("/api/portfolios/activate", json=payload_1)
         assert res_1.status_code == 200
         p1 = res_1.json()
         assert p1["name"] == "Retirement SIP"
@@ -70,7 +70,7 @@ async def test_create_and_list_multiple_portfolios(app_instance):
             "risk_persona": "Conservative",
             "horizon": "3M",
         }
-        res_2 = await client.post("/api/v1/portfolios/activate", json=payload_2)
+        res_2 = await client.post("/api/portfolios/activate", json=payload_2)
         assert res_2.status_code == 200
         p2 = res_2.json()
         assert p2["name"] == "Emergency Buffer"
@@ -79,7 +79,7 @@ async def test_create_and_list_multiple_portfolios(app_instance):
         assert id_1 != id_2
 
         # 3. List all user portfolios
-        res_list = await client.get("/api/v1/portfolios")
+        res_list = await client.get("/api/portfolios")
         assert res_list.status_code == 200
         ports = res_list.json()
         assert isinstance(ports, list)
@@ -89,10 +89,10 @@ async def test_create_and_list_multiple_portfolios(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_portfolio_detail_mtm_metrics(app_instance):
-    """Verify GET /api/v1/portfolios/{id} calculates day-over-day MTM and separates 1D return from total P&L."""
+async def test_portfolio_detail_mtm_metrics(app_instance, auth_headers):
+    """Verify GET /api/portfolios/{id} calculates day-over-day MTM and separates 1D return from total P&L."""
     transport = ASGITransport(app=app_instance)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         # Create a test portfolio
         payload = {
             "name": "Defense Alpha",
@@ -100,12 +100,12 @@ async def test_portfolio_detail_mtm_metrics(app_instance):
             "risk_persona": "Aggressive",
             "horizon": "6M",
         }
-        create_res = await client.post("/api/v1/portfolios/activate", json=payload)
+        create_res = await client.post("/api/portfolios/activate", json=payload)
         assert create_res.status_code == 200
         pid = create_res.json()["portfolio_id"]
 
         # Fetch detail with MTM
-        get_res = await client.get(f"/api/v1/portfolios/{pid}")
+        get_res = await client.get(f"/api/portfolios/{pid}")
         assert get_res.status_code == 200
         data = get_res.json()
 
@@ -125,30 +125,19 @@ async def test_portfolio_detail_mtm_metrics(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_delete_portfolio_lifecycle(app_instance):
-    """Verify DELETE /api/v1/portfolios/{id} removes the portfolio."""
+async def test_delete_portfolio_lifecycle(app_instance, auth_headers):
+    """Verify DELETE /api/portfolios/{id} removes the portfolio."""
     transport = ASGITransport(app=app_instance)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        create_res = await client.post("/api/v1/portfolios/activate", json={"name": "Temp Goal", "capital": 25000.0})
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
+        create_res = await client.post("/api/portfolios/activate", json={"name": "Temp Goal", "capital": 25000.0})
         assert create_res.status_code == 200
         pid = create_res.json()["portfolio_id"]
 
         # Delete it
-        del_res = await client.delete(f"/api/v1/portfolios/{pid}")
+        del_res = await client.delete(f"/api/portfolios/{pid}")
         assert del_res.status_code == 200
         assert del_res.json()["deleted"] is True
 
         # Ensure subsequent GET returns 404
-        get_res = await client.get(f"/api/v1/portfolios/{pid}")
+        get_res = await client.get(f"/api/portfolios/{pid}")
         assert get_res.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_dual_prefix_routing_portfolios(app_instance):
-    """Verify endpoints resolve on both /api/v1 and /api prefixes."""
-    transport = ASGITransport(app=app_instance)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        res_v1 = await client.get("/api/v1/portfolios")
-        res_legacy = await client.get("/api/portfolios")
-        assert res_v1.status_code == 200
-        assert res_legacy.status_code == 200

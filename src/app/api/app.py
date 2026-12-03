@@ -132,7 +132,7 @@ def create_app(
         grow_service=grow_svc,
     )
 
-    alert_svc = alert_service or AlertService(seed_defaults=True)
+    alert_svc = alert_service or AlertService()
     review_svc = review_service or ReviewService(
         agent=ReviewVerificationAgent(
             grow_service=grow_svc,
