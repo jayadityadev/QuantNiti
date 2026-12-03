@@ -71,6 +71,12 @@ export const PortfolioPage: React.FC = () => {
     typedPortfolios[0] ||
     null;
 
+  // Re-subscribe when the set of held symbols changes, not only when its size does
+  const holdingSymbolsKey = (activePortfolio?.holdings ?? [])
+    .map((h) => h.symbol.replace(".NS", "").toUpperCase())
+    .sort()
+    .join(",");
+
   // Real-time market tick subscription for live holdings and portfolio PnL
   useEffect(() => {
     if (!activePortfolio || !activePortfolio.holdings || activePortfolio.holdings.length === 0) {
@@ -134,9 +140,11 @@ export const PortfolioPage: React.FC = () => {
     return () => {
       unsubscribe();
     };
-  }, [activePortfolio?.portfolio_id, activePortfolio?.holdings?.length]);
+  }, [activePortfolio?.portfolio_id, holdingSymbolsKey]);
 
-  // Compounding projection for the active portfolio
+  // Compounding projection for the active portfolio. It is computed from the server's valuation when the server
+  // holds this portfolio, so it follows a server refresh, but not every live tick.
+  const serverValue = serverPortfolios.data?.find((p) => p.portfolio_id === activePortfolio?.portfolio_id)?.current_value;
   const trajectory = useApi(
     (signal) =>
       getCompounding(
@@ -144,13 +152,13 @@ export const PortfolioPage: React.FC = () => {
           portfolio_id: activePortfolio!.portfolio_id.startsWith(LOCAL_PORTFOLIO_PREFIX)
             ? undefined
             : activePortfolio!.portfolio_id,
-          initial_lump_sum: activePortfolio!.current_value,
+          initial_lump_sum: serverValue ?? activePortfolio!.current_value,
           tenure_years: 10,
         },
         signal
       ),
-    [activePortfolio?.portfolio_id],
-    { enabled: activePortfolio !== null }
+    [activePortfolio?.portfolio_id, serverValue],
+    { enabled: activePortfolio !== null && !serverPortfolios.loading }
   );
   const trajectoryData = trajectory.data;
 

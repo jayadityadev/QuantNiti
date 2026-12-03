@@ -208,6 +208,35 @@ describe("PortfolioPage", () => {
     vi.restoreAllMocks();
   });
 
+  it("projects compounding from the server's valuation when a refresh changes it under the same id", async () => {
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    const refreshed = { ...realPortfolio, current_value: 212345 };
+    const fetchMock = mockApi({ "GET /api/portfolios": [refreshed], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
+    await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding").length).toBeGreaterThan(0));
+    await act(async () => {});
+    const calls = callsTo(fetchMock, "POST /api/portfolio/compounding");
+    expect(calls[calls.length - 1].body.initial_lump_sum).toBe(212345);
+  });
+
+  it("follows ticks for a symbol the server swapped in at the same holdings count", async () => {
+    const { marketStream } = await import("../../../src/frontend/services/marketStream");
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    const swapped = { ...realPortfolio, holdings: [...realPortfolio.holdings.slice(0, 2), { ...DEMO_HOLDINGS[3] }] };
+    mockApi({ "GET /api/portfolios": [swapped], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
+    const newSymbol = DEMO_HOLDINGS[3].symbol;
+    await waitFor(() =>
+      expect(useAppStore.getState().portfolios[0].holdings.map((h) => h.symbol)).toContain(newSymbol)
+    );
+
+    act(() => {
+      marketStream.handleTick({ symbol: newSymbol, price: 999 });
+    });
+    const held = useAppStore.getState().portfolios[0].holdings.find((h) => h.symbol === newSymbol);
+    expect(held?.current_price).toBe(999);
+  });
+
   it("applies live ticks to the latest portfolios without rewriting the device copy on every tick", async () => {
     const { marketStream } = await import("../../../src/frontend/services/marketStream");
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
