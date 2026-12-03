@@ -30,6 +30,15 @@ def test_postgres_scheme_alias_is_accepted():
     assert normalize_database_url("postgres://u:p@h/db").startswith("postgresql+psycopg://")
 
 
+def test_urls_written_for_the_old_async_drivers_still_work():
+    assert normalize_database_url("postgresql+asyncpg://u:p@h/db?ssl=require") == (
+        "postgresql+psycopg://u:p@h/db?sslmode=require"
+    )
+    assert normalize_database_url("sqlite+aiosqlite:///./data/x.db") == "sqlite:///./data/x.db"
+    # sslmode itself is left alone.
+    assert normalize_database_url("postgresql://u:p@h/db?sslmode=require").endswith("?sslmode=require")
+
+
 def test_unset_database_url_uses_the_one_sqlite_file():
     from app.core.config import settings
 

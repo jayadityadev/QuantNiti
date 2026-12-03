@@ -9,6 +9,7 @@ The schema is owned by Alembic (see app.db.migrate); tests build it with `create
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Iterator, Optional
 
@@ -38,9 +39,14 @@ def normalize_database_url(url: Optional[str]) -> str:
     if not url or not url.strip():
         return sqlite_fallback_url()
     raw = url.strip()
-    for prefix in ("postgres://", "postgresql://"):
+    # The async drivers (asyncpg, aiosqlite) are gone; URLs written for them still work.
+    for prefix in ("postgres://", "postgresql://", "postgresql+asyncpg://"):
         if raw.startswith(prefix):
-            return "postgresql+psycopg://" + raw[len(prefix):]
+            raw = "postgresql+psycopg://" + raw[len(prefix):]
+            # asyncpg spelled libpq's sslmode as ssl; psycopg rejects "ssl".
+            return re.sub(r"([?&])ssl=", r"\1sslmode=", raw)
+    if raw.startswith("sqlite+aiosqlite://"):
+        return "sqlite://" + raw[len("sqlite+aiosqlite://"):]
     return raw
 
 
