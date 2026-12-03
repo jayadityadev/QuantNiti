@@ -75,8 +75,12 @@ export async function revalidateSession(session: AuthSession): Promise<Revalidat
     return { session };
   }
   if (me.is_guest === false) {
+    // Another request may have rotated the tokens while /auth/me was answering: keep the newer pair, never the one
+    // read before the call, whose refresh token is then already spent
+    const stored = loadAuthSession();
+    const latest = stored?.user.id === session.user.id ? stored : session;
     return {
-      session: { ...session, user: { id: me.id, email: me.email, full_name: me.full_name } },
+      session: { ...latest, user: { id: me.id, email: me.email, full_name: me.full_name } },
       persona: personaFrom(me.risk_persona),
     };
   }
@@ -84,7 +88,7 @@ export async function revalidateSession(session: AuthSession): Promise<Revalidat
   // /auth/me fell back to guest: the access token is expired or invalid. The client's shared refresh rotates the
   // tokens (and signs out when the server refuses them), so a page loading its data at the same time cannot race this.
   try {
-    const accessToken = await renewAccessToken(session.accessToken);
+    const accessToken = await renewAccessToken(session);
     const renewed = loadAuthSession() ?? { ...session, accessToken };
     const refreshed = await getMe(renewed.accessToken);
     return { session: renewed, persona: refreshed.is_guest ? undefined : personaFrom(refreshed.risk_persona) };

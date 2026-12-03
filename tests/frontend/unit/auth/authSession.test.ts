@@ -140,6 +140,19 @@ describe("revalidateSession", () => {
     expect((await revalidateSession(session)).session).toBeNull();
   });
 
+  it("keeps tokens another request rotated while /auth/me was answering, not the spent pair it started with", async () => {
+    saveAuthSession(session);
+    mockApi({
+      "GET /api/auth/me": () => {
+        // Meanwhile a page's request refreshed: refresh-1 is spent and refresh-2 is the live one
+        saveAuthSession({ ...session, accessToken: "access-2", refreshToken: "refresh-2" });
+        return { ...session.user, is_guest: false, risk_persona: "Balanced" };
+      },
+    });
+    const next = await revalidateSession(session);
+    expect(next.session).toMatchObject({ accessToken: "access-2", refreshToken: "refresh-2" });
+  });
+
   it("stays signed in when the API is unreachable", async () => {
     mockApiOffline();
     saveAuthSession(session);
