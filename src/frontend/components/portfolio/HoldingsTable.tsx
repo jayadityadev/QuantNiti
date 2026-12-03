@@ -38,7 +38,6 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
       {/* High-density risk exposure and data provenance stat strip */}
       <RiskProvenanceStatStrip
         holdings={holdings}
-        isDemo={isDemo}
         metrics={riskMetrics}
       />
 

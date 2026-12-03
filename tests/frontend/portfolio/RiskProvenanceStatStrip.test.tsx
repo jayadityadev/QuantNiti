@@ -31,7 +31,6 @@ describe("RiskProvenanceStatStrip", () => {
       <RiskProvenanceStatStrip
         metrics={demoMetrics}
         holdings={DEMO_HOLDINGS}
-        isDemo={true}
       />
     );
 
@@ -58,7 +57,6 @@ describe("RiskProvenanceStatStrip", () => {
   it("renders live feed pulse indicator and actual metrics when live", () => {
     render(
       <RiskProvenanceStatStrip
-        isDemo={false}
         holdings={DEMO_HOLDINGS}
         metrics={{
           syncStatus: "Live NSE Feed",
@@ -79,13 +77,13 @@ describe("RiskProvenanceStatStrip", () => {
   it("displays 5-state market clock provenance when metrics not explicitly overridden", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T08:00:00Z")); // Saturday: market closed
-    render(<RiskProvenanceStatStrip isDemo={false} holdings={DEMO_HOLDINGS} />);
+    render(<RiskProvenanceStatStrip holdings={DEMO_HOLDINGS} />);
     expect(screen.getByText(/NSE:/i)).toBeInTheDocument();
   });
 
   it("dynamically calculates top sector concentration from holdings if metrics are omitted", () => {
     // In DEMO_HOLDINGS: IT has TCS (0.23) + INFY (0.12) = 35.0%
-    render(<RiskProvenanceStatStrip holdings={DEMO_HOLDINGS} isDemo={false} />);
+    render(<RiskProvenanceStatStrip holdings={DEMO_HOLDINGS} />);
 
     expect(screen.getByText("35.0%")).toBeInTheDocument();
     expect(screen.getByText("Information Technology")).toBeInTheDocument();
@@ -95,7 +93,6 @@ describe("RiskProvenanceStatStrip", () => {
     const { rerender } = render(
       <RiskProvenanceStatStrip
         metrics={{ targetDriftPct: 4.1 }}
-        isDemo={false}
       />
     );
     expect(screen.getByText("±4.1%")).toBeInTheDocument();
@@ -104,15 +101,23 @@ describe("RiskProvenanceStatStrip", () => {
     rerender(
       <RiskProvenanceStatStrip
         metrics={{ targetDriftPct: 6.5 }}
-        isDemo={false}
       />
     );
     expect(screen.getByText("±6.5%")).toBeInTheDocument();
     expect(screen.getByText("rebalance req.")).toBeInTheDocument();
   });
 
+  it("says Not available for beta, VaR, concentration and drift it was not given, instead of inventing them", () => {
+    render(<RiskProvenanceStatStrip metrics={{ syncStatus: "Synced", isLive: false, sourceTag: "EOD" }} />);
+
+    expect(screen.getAllByText("Not available")).toHaveLength(4);
+    for (const invented of ["0.94", "-1.38%", "±0.8%", "25.0%", "Diversified"]) {
+      expect(screen.queryByText(invented)).not.toBeInTheDocument();
+    }
+  });
+
   it("provides proper accessibility attributes", () => {
-    render(<RiskProvenanceStatStrip isDemo={true} />);
+    render(<RiskProvenanceStatStrip />);
 
     const region = screen.getByRole("region", {
       name: /portfolio risk exposure and data provenance/i,
@@ -121,7 +126,7 @@ describe("RiskProvenanceStatStrip", () => {
   });
 
   it("integrates seamlessly into HoldingsTable above holdings rows", () => {
-    render(<HoldingsTable holdings={DEMO_HOLDINGS} isDemo={true} />);
+    render(<HoldingsTable holdings={DEMO_HOLDINGS} />);
 
     // Stat strip is present inside HoldingsTable
     const region = screen.getByRole("region", {

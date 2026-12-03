@@ -1,156 +1,190 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { PortfolioPage } from "../../../src/frontend/components/portfolio/PortfolioPage";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { DEMO_HOLDINGS } from "../../../src/frontend/components/portfolio/demoPortfolioData";
+import type { CompoundingResponse } from "../../../src/frontend/api/types";
+import { apiError, callsTo, mockApi, mockApiOffline } from "../support/mockApi";
+import { PORTFOLIO } from "../support/fixtures";
+
+const COMPOUNDING: CompoundingResponse = {
+  initial_lump_sum: 205000,
+  monthly_sip: 0,
+  tenure_years: 10,
+  expected_return_pct: 13,
+  step_up_pct: 0,
+  annual_volatility_pct: 15,
+  lump_sum_summary: { total_invested: 205000, future_value: 695000, wealth_gain: 490000, cagr_pct: 13 },
+  regular_sip_summary: { total_invested: 0, future_value: 0, wealth_gain: 0, cagr_pct: 0 },
+  step_up_sip_summary: { total_invested: 0, future_value: 0, wealth_gain: 0, cagr_pct: 0 },
+  tipping_point: { is_reached: false, description: "" },
+  yearly_trajectories: [
+    {
+      year: 1,
+      invested_lump_sum: 205000,
+      value_lump_sum: 231000,
+      invested_sip: 0,
+      value_sip: 0,
+      invested_step_up: 0,
+      value_step_up: 0,
+      bank_fd_value: 219000,
+      gbm_pessimistic_10th: 200000,
+      gbm_base_50th: 231000,
+      gbm_optimistic_90th: 265000,
+    },
+  ],
+  bank_fd_hurdle_value: 403000,
+  alpha_vs_bank_fd: 292000,
+};
+
+const realPortfolio = {
+  ...PORTFOLIO,
+  portfolio_id: "port_real_1",
+  name: "Retirement 2050",
+  initial_capital: 200000,
+  cash: 20000,
+  invested_capital: 180000,
+  current_value: 205000,
+  total_pnl: 5000,
+  total_pnl_pct: 2.5,
+  pnl_1d: 1200,
+  pnl_1d_pct: 0.6,
+  holdings: DEMO_HOLDINGS.slice(0, 3),
+  benchmark_comparison: {
+    portfolio_return_pct: 2.5,
+    nifty_return_pct: 1.8,
+    bank_fd_return_pct: 0.8,
+    alpha_vs_nifty: 0.7,
+    alpha_vs_fd: 1.7,
+  },
+};
+
+const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
+
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={["/portfolio"]}>
+      <PortfolioPage />
+      <Where />
+    </MemoryRouter>
+  );
 
 describe("PortfolioPage", () => {
   beforeEach(() => {
-    // Reset store before each test
-    useAppStore.setState({
-      portfolios: [],
-      activePortfolioId: null,
-      activeTab: "portfolio",
-    });
     localStorage.clear();
+    useAppStore.setState({ portfolios: [], activePortfolioId: null });
+    mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": COMPOUNDING });
   });
 
-  it("renders Demo Portfolio when no portfolios exist", () => {
-    render(<PortfolioPage />);
+  it("renders the labelled Demo Portfolio when no portfolios exist", async () => {
+    renderPage();
 
-    // Demo banner
     expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
     expect(screen.getByText(/DEMO PREVIEW/i)).toBeInTheDocument();
     expect(screen.getByText("RELIANCE")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Can't reach/i)).not.toBeInTheDocument());
   });
 
-  it("navigates to Grow tab when 'Build Your Own' is clicked in Demo state", () => {
-    render(<PortfolioPage />);
-
-    const buildBtns = screen.getAllByRole("button", { name: /Build Your Own/i });
-    fireEvent.click(buildBtns[0]);
-
-    expect(useAppStore.getState().activeTab).toBe("grow");
+  it("opens Grow when 'Build Your Own' is clicked in the demo", () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: /Build Your Own/i })[0]);
+    expect(screen.getByTestId("where")).toHaveTextContent("/grow");
   });
 
-  it("renders real portfolio data when a real portfolio is added", async () => {
-    const realPortfolio = {
-      portfolio_id: "port_real_1",
-      name: "Retirement 2050",
-      initial_capital: 200000,
-      cash: 20000,
-      invested_capital: 180000,
-      current_value: 205000,
-      total_pnl: 5000,
-      total_pnl_pct: 2.5,
-      pnl_1d: 1200,
-      pnl_1d_pct: 0.6,
-      max_drawdown_pct: 1.2,
-      holdings: DEMO_HOLDINGS.slice(0, 3),
-      benchmark_comparison: {
-        portfolio_return_pct: 2.5,
-        nifty_return_pct: 1.8,
-        bank_fd_return_pct: 0.8,
-        alpha_vs_nifty: 0.7,
-        alpha_vs_fd: 1.7,
-      },
-      initial_regime: "BULL_TRENDING",
-      current_regime: "BULL_TRENDING",
-      risk_persona: "Balanced",
-      horizon: "12M",
-      created_at: new Date().toISOString(),
-      as_of_date: "2026-09-06",
-    };
+  it("renders a saved portfolio, with the compounding projection the server computed", async () => {
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    const fetchMock = mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
 
-    useAppStore.setState({
-      portfolios: [realPortfolio],
-      activePortfolioId: "port_real_1",
-    });
-
-    render(<PortfolioPage />);
-
-    // Demo banner should NOT be present
     expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/DEMO PREVIEW/i)).not.toBeInTheDocument();
-
-    // Real portfolio values
     expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
     expect(screen.getByText("₹2,05,000")).toBeInTheDocument();
+    await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding")).toHaveLength(1));
+    expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).toEqual({
+      portfolio_id: "port_real_1",
+      initial_lump_sum: 205000,
+      tenure_years: 10,
+    });
   });
 
-  it("allows creating a new goal portfolio via modal and switches out of demo mode", async () => {
-    render(<PortfolioPage />);
+  it("shows an offline state, not a made-up projection, when the compounding request fails", async () => {
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": apiError(500, "Projection engine is down.") });
+    renderPage();
+    expect(await screen.findByText("Projection engine is down.")).toBeInTheDocument();
+    expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
+  });
 
-    // Initially in Demo mode
+  it("tells the reader the server cannot be reached while still showing portfolios saved on this device", async () => {
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    mockApiOffline();
+    renderPage();
+    expect((await screen.findAllByText("Can't reach the QuantNiti server")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Showing the portfolios saved on this device/i)).toBeInTheDocument();
+    expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
+  });
+
+  it("shows the offline notice above the demo when nothing is saved and the server is down", async () => {
+    mockApiOffline();
+    renderPage();
+    expect(await screen.findByText("Can't reach the QuantNiti server")).toBeInTheDocument();
     expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
-
-    // Click "New Goal" button
-    const newGoalBtn = screen.getByRole("button", { name: /New Goal/i });
-    fireEvent.click(newGoalBtn);
-
-    // Modal opens
-    expect(screen.getByText(/Create New Goal Portfolio/i)).toBeInTheDocument();
-
-    // Submit form
-    const createBtn = screen.getByRole("button", { name: /Create Virtual Portfolio/i });
-    fireEvent.click(createBtn);
-
-    await waitFor(() => {
-      // Demo banner should now disappear
-      expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
-      expect(useAppStore.getState().portfolios.length).toBe(1);
-    });
   });
 
-  it("reverts to Demo Portfolio state when the last real portfolio is deleted", async () => {
-    // Mock window.confirm
+  it("merges the portfolios the server holds with those saved on this device", async () => {
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
+    await waitFor(() =>
+      expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([PORTFOLIO.portfolio_id, "port_real_1"])
+    );
+  });
+
+  it("a new goal is saved on this device as cash with no holdings, and is never sent to the server", async () => {
+    const fetchMock = mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    expect(screen.getByText(/Create New Goal Portfolio/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Create Virtual Portfolio/i }));
+
+    await waitFor(() => expect(useAppStore.getState().portfolios).toHaveLength(1));
+    const created = useAppStore.getState().portfolios[0];
+    expect(created.portfolio_id.startsWith("local_")).toBe(true);
+    expect(created.holdings).toEqual([]);
+    expect(created.cash).toBe(created.initial_capital);
+    expect(created.current_value).toBe(created.initial_capital);
+    expect(created.total_pnl).toBe(0);
+    expect(created.pnl_1d).toBe(0);
+    expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/No holdings in this portfolio yet/i)).toBeInTheDocument();
+    expect(callsTo(fetchMock, "POST /api/portfolios")).toHaveLength(0);
+
+    // the projection for a device-only goal does not name a server portfolio
+    await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding")).toHaveLength(1));
+    expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).not.toHaveProperty("portfolio_id");
+  });
+
+  it("the create-goal modal's Grow link opens Grow", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Grow Wizard/i }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/grow");
+  });
+
+  it("reverts to the Demo Portfolio when the last portfolio is deleted from this device", async () => {
     vi.spyOn(window, "confirm").mockImplementation(() => true);
-
-    const realPortfolio = {
-      portfolio_id: "port_to_delete",
-      name: "Short Term Goal",
-      initial_capital: 50000,
-      cash: 5000,
-      invested_capital: 45000,
-      current_value: 52000,
-      total_pnl: 2000,
-      total_pnl_pct: 4.0,
-      pnl_1d: 300,
-      pnl_1d_pct: 0.6,
-      max_drawdown_pct: 0.5,
-      holdings: DEMO_HOLDINGS.slice(0, 2),
-      benchmark_comparison: {
-        portfolio_return_pct: 4.0,
-        nifty_return_pct: 2.0,
-        bank_fd_return_pct: 1.0,
-        alpha_vs_nifty: 2.0,
-        alpha_vs_fd: 3.0,
-      },
-      initial_regime: "BULL_TRENDING",
-      current_regime: "BULL_TRENDING",
-      risk_persona: "Balanced",
-      horizon: "6M",
-      created_at: new Date().toISOString(),
-      as_of_date: "2026-09-06",
-    };
-
-    useAppStore.setState({
-      portfolios: [realPortfolio],
-      activePortfolioId: "port_to_delete",
-    });
-
-    render(<PortfolioPage />);
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    renderPage();
 
     expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
-
-    const deleteBtn = screen.getByRole("button", { name: /Delete Portfolio/i });
-    fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Delete Portfolio/i }));
 
     await waitFor(() => {
       expect(useAppStore.getState().portfolios.length).toBe(0);
       expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
     });
-
     vi.restoreAllMocks();
   });
 });

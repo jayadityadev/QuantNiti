@@ -43,8 +43,8 @@ describe("demoPortfolioData", () => {
     );
 
     expect(portfolio.benchmark_comparison).toBeDefined();
-    expect(portfolio.benchmark_comparison.nifty_return_pct).toBeDefined();
-    expect(portfolio.benchmark_comparison.alpha_vs_nifty).toBeDefined();
+    expect(portfolio.benchmark_comparison?.nifty_return_pct).toBeDefined();
+    expect(portfolio.benchmark_comparison?.alpha_vs_nifty).toBeDefined();
   });
 
   it("should provide a 10-year compounding trajectory dataset matching backend schema", () => {

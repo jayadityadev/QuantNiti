@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
 import { useAppStore, RiskPersona } from "../../store/useAppStore";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { AsyncState } from "../ui/AsyncState";
+import { getCompounding, getPortfolios } from "../../api/endpoints";
+import { useApi } from "../../hooks/useApi";
 import { DemoPortfolio } from "./DemoPortfolio";
 import { PortfolioHeroCard } from "./PortfolioHeroCard";
 import { HoldingsTable } from "./HoldingsTable";
@@ -9,48 +12,30 @@ import { RebalanceBanner } from "./RebalanceBanner";
 import { CompoundingTrajectoryChart } from "./CompoundingTrajectoryChart";
 import { CreatePortfolioModal } from "./CreatePortfolioModal";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { apiUrl } from "../../config";
 import { marketStream, MarketTick } from "../../services/marketStream";
-import {
-  PortfolioData,
-  PortfolioHoldingItem,
-  CompoundingTrajectoryData,
-  getDemoCompoundingTrajectory,
-  DEMO_HOLDINGS,
-} from "./demoPortfolioData";
+import { PortfolioData, PortfolioHoldingItem } from "./demoPortfolioData";
+
+/** Portfolios made on this device have no server record, so the server must not be asked about them. */
+const LOCAL_PORTFOLIO_PREFIX = "local_";
 
 export const PortfolioPage: React.FC = () => {
-  const {
-    portfolios,
-    activePortfolioId,
-    setActivePortfolioId,
-    setPortfolios,
-    setActiveTab,
-    riskPersona,
-    openModal,
-  } = useAppStore();
-
-  const { request } = useAbortableRequest();
+  const navigate = useNavigate();
+  const { portfolios, activePortfolioId, setActivePortfolioId, setPortfolios, openModal } = useAppStore();
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isRebalancing, setIsRebalancing] = useState(false);
-  const [trajectoryData, setTrajectoryData] = useState<CompoundingTrajectoryData | null>(null);
 
-  // Load existing real portfolios from backend if empty in memory
+  // Portfolios the server holds are merged into the ones saved on this device
+  const serverPortfolios = useApi(getPortfolios, []);
   useEffect(() => {
-    fetch(apiUrl("/api/v1/portfolios"))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: unknown) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const typedPortfolios = data as PortfolioData[];
-          setPortfolios(typedPortfolios);
-          if (!activePortfolioId) {
-            setActivePortfolioId(typedPortfolios[0].portfolio_id);
-          }
-        }
-      })
-      .catch(() => {});
-  }, []);
+    const fromServer = serverPortfolios.data;
+    if (!fromServer || fromServer.length === 0) return;
+    const serverIds = new Set(fromServer.map((p) => p.portfolio_id));
+    const deviceOnly = useAppStore.getState().portfolios.filter((p) => !serverIds.has(p.portfolio_id));
+    setPortfolios([...fromServer, ...deviceOnly]);
+    if (!useAppStore.getState().activePortfolioId) {
+      setActivePortfolioId(fromServer[0].portfolio_id);
+    }
+  }, [serverPortfolios.data]);
 
   // Determine active portfolio
   const typedPortfolios = portfolios as PortfolioData[];
@@ -123,112 +108,45 @@ export const PortfolioPage: React.FC = () => {
     };
   }, [activePortfolio?.portfolio_id, activePortfolio?.holdings?.length]);
 
-  // Fetch compounding projection when active portfolio changes
-  useEffect(() => {
-    if (!activePortfolio) {
-      setTrajectoryData(null);
-      return;
-    }
+  // Compounding projection for the active portfolio
+  const trajectory = useApi(
+    (signal) =>
+      getCompounding(
+        {
+          portfolio_id: activePortfolio!.portfolio_id.startsWith(LOCAL_PORTFOLIO_PREFIX)
+            ? undefined
+            : activePortfolio!.portfolio_id,
+          initial_lump_sum: activePortfolio!.current_value,
+          tenure_years: 10,
+        },
+        signal
+      ),
+    [activePortfolio?.portfolio_id],
+    { enabled: activePortfolio !== null }
+  );
+  const trajectoryData = trajectory.data;
 
-    let isMounted = true;
-
-    async function loadTrajectory() {
-      if (!activePortfolio) return;
-      try {
-        const response = (await request(
-          "portfolio-compounding",
-          apiUrl("/api/portfolio/compounding"),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              portfolio_id: activePortfolio.portfolio_id,
-              initial_lump_sum: activePortfolio.current_value,
-              tenure_years: 10,
-            }),
-          }
-        )) as CompoundingTrajectoryData | null;
-
-        if (isMounted && response?.yearly_trajectories) {
-          setTrajectoryData(response);
-          return;
-        }
-      } catch {
-        // Fallback gracefully to local calculation if API is unavailable
-      }
-
-      if (isMounted) {
-        setTrajectoryData(getDemoCompoundingTrajectory(activePortfolio.current_value));
-      }
-    }
-
-    loadTrajectory();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [activePortfolio?.portfolio_id, activePortfolio?.current_value]);
-
-  // Handle portfolio creation
-  const handleCreatePortfolio = async (data: {
-    name: string;
-    capital: number;
-    riskPersona: RiskPersona;
-  }) => {
-    const newHoldings: PortfolioHoldingItem[] = DEMO_HOLDINGS.map((h) => {
-      const targetAllocation = h.weight * data.capital;
-      const shares = Math.max(1, Math.floor(targetAllocation / h.current_price));
-      const invested_amount = shares * h.current_price;
-      const current_value = invested_amount;
-      return {
-        ...h,
-        shares,
-        buy_price: h.current_price,
-        invested_amount,
-        current_value,
-        unrealized_pnl: 0,
-        unrealized_pnl_pct: 0,
-        pnl_1d: Math.round(invested_amount * 0.008),
-        pnl_1d_pct: 0.8,
-      };
-    });
-
-    const invested_capital = newHoldings.reduce(
-      (sum, h) => sum + h.invested_amount,
-      0
-    );
-    const cash = Math.max(0, data.capital - invested_capital);
-
+  // A new goal lives on this device only: it starts as cash, and Grow fills it with a real basket
+  const handleCreatePortfolio = (data: { name: string; capital: number; riskPersona: RiskPersona }) => {
     const newPortfolio: PortfolioData = {
-      portfolio_id: `port_${Date.now()}`,
+      portfolio_id: `${LOCAL_PORTFOLIO_PREFIX}${Date.now()}`,
       name: data.name,
       initial_capital: data.capital,
-      cash,
-      invested_capital,
-      current_value: invested_capital + cash,
+      cash: data.capital,
+      invested_capital: 0,
+      current_value: data.capital,
       total_pnl: 0,
       total_pnl_pct: 0,
-      pnl_1d: newHoldings.reduce((sum, h) => sum + h.pnl_1d, 0),
-      pnl_1d_pct: 0.8,
-      max_drawdown_pct: 0.0,
-      holdings: newHoldings,
-      benchmark_comparison: {
-        portfolio_return_pct: 0,
-        nifty_return_pct: 0,
-        bank_fd_return_pct: 0,
-        alpha_vs_nifty: 0,
-        alpha_vs_fd: 0,
-      },
-      initial_regime: "BULL_TRENDING",
-      current_regime: "BULL_TRENDING",
-      risk_persona: data.riskPersona || riskPersona,
+      pnl_1d: 0,
+      pnl_1d_pct: 0,
+      max_drawdown_pct: 0,
+      holdings: [],
+      risk_persona: data.riskPersona,
       horizon: "6M",
       created_at: new Date().toISOString(),
       as_of_date: new Date().toISOString().split("T")[0],
     };
-
-    const nextPortfolios = [...typedPortfolios, newPortfolio];
-    setPortfolios(nextPortfolios);
+    setPortfolios([...typedPortfolios, newPortfolio]);
     setActivePortfolioId(newPortfolio.portfolio_id);
   };
 
@@ -246,25 +164,14 @@ export const PortfolioPage: React.FC = () => {
     setPortfolios(remaining);
   };
 
-  // Handle regime-shift rebalance
-  const handleApplyRebalance = async () => {
+  // Applying a rebalance only dismisses the alert on this device
+  const handleApplyRebalance = () => {
     if (!activePortfolio) return;
-    setIsRebalancing(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      const updatedPortfolios = typedPortfolios.map((p) => {
-        if (p.portfolio_id === activePortfolio.portfolio_id) {
-          return {
-            ...p,
-            rebalance_alert: undefined,
-          };
-        }
-        return p;
-      });
-      setPortfolios(updatedPortfolios);
-    } finally {
-      setIsRebalancing(false);
-    }
+    setPortfolios(
+      typedPortfolios.map((p) =>
+        p.portfolio_id === activePortfolio.portfolio_id ? { ...p, rebalance_alert: undefined } : p
+      )
+    );
   };
 
   const hasRealPortfolios = typedPortfolios.length > 0;
@@ -342,9 +249,25 @@ export const PortfolioPage: React.FC = () => {
         </div>
       )}
 
+      {serverPortfolios.error && (
+        <div className="rounded-card bg-paper-2 border border-rule">
+          <AsyncState
+            loading={false}
+            error={serverPortfolios.error}
+            onRetry={serverPortfolios.refetch}
+            compact
+          />
+          {hasRealPortfolios && (
+            <p className="text-xs text-ink-muted text-center pb-4 -mt-3">
+              Showing the portfolios saved on this device.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Main Content Area */}
       {!hasRealPortfolios || !activePortfolio ? (
-        <DemoPortfolio onNavigateToGrow={() => setActiveTab("grow")} />
+        <DemoPortfolio onNavigateToGrow={() => navigate("/grow")} />
       ) : (
         <div className="space-y-5">
           {/* Rebalance Banner if triggered */}
@@ -354,7 +277,6 @@ export const PortfolioPage: React.FC = () => {
               isRebalanceRecommended={true}
               triggerReason={activePortfolio.rebalance_alert.trigger_reason}
               onApplyRebalance={handleApplyRebalance}
-              isApplying={isRebalancing}
             />
           )}
 
@@ -363,15 +285,20 @@ export const PortfolioPage: React.FC = () => {
             <PortfolioHeroCard
               portfolio={activePortfolio}
               isDemo={false}
-              className={`h-full ${trajectoryData ? "lg:col-span-5" : "lg:col-span-12"}`}
+              className="h-full lg:col-span-5"
             />
-            {trajectoryData && (
-              <CompoundingTrajectoryChart
-                trajectory={trajectoryData}
-                isDemo={false}
-                className="h-full lg:col-span-7"
-              />
-            )}
+            <div className="h-full lg:col-span-7">
+              <AsyncState
+                loading={trajectory.loading}
+                error={trajectory.error}
+                onRetry={trajectory.refetch}
+                className="h-full rounded-card bg-[var(--bg-card)] border border-rule"
+              >
+                {trajectoryData && (
+                  <CompoundingTrajectoryChart trajectory={trajectoryData} isDemo={false} className="h-full" />
+                )}
+              </AsyncState>
+            </div>
           </div>
 
           {/* Holdings Table */}
@@ -388,7 +315,7 @@ export const PortfolioPage: React.FC = () => {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onCreate={handleCreatePortfolio}
-        onOpenGrowWizard={() => setActiveTab("grow")}
+        onOpenGrowWizard={() => navigate("/grow")}
       />
     </div>
   );

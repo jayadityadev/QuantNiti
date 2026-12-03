@@ -42,9 +42,9 @@ export interface PortfolioData {
   pnl_1d_pct: number;
   max_drawdown_pct: number;
   holdings: PortfolioHoldingItem[];
-  benchmark_comparison: BenchmarkComparison;
-  initial_regime: string;
-  current_regime: string;
+  benchmark_comparison?: BenchmarkComparison | null;
+  initial_regime?: string;
+  current_regime?: string;
   risk_persona: string;
   horizon: string;
   created_at: string;
