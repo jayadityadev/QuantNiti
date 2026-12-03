@@ -4,26 +4,28 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import fs from "fs";
 
-function generatePwaServiceWorkerPlugin(): Plugin {
+/** Writes sw.js into the build output with a fresh cache version and the list of built assets to precache. */
+function serviceWorkerPlugin(): Plugin {
+  let outDir = "";
+  let base = "/";
   return {
-    name: "vite-plugin-quantniti-sw",
+    name: "quantniti-service-worker",
     apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+      base = config.base;
+    },
     closeBundle() {
-      const distDir = path.resolve(__dirname, "src/app/static/dist");
-      const assetsDir = path.resolve(distDir, "assets");
-      const swSrcPath = path.resolve(__dirname, "src/app/static/sw.js");
-
+      const assetsDir = path.resolve(outDir, "assets");
       if (!fs.existsSync(assetsDir)) return;
 
-      const assetFiles = fs.readdirSync(assetsDir);
-      const assetUrls = assetFiles.map((file) => `/static/dist/assets/${file}`);
-
-      const baseAssets = [
+      const builtAssets = fs.readdirSync(assetsDir).map((file) => `${base}assets/${file}`);
+      const shell = [
         "/",
         "/app",
         "/client",
         "/vite",
-        "/static/dist/index.html",
+        `${base}index.html`,
         "/static/manifest.json",
         "/static/offline.html",
         "/static/icons/icon-192.png",
@@ -33,199 +35,46 @@ function generatePwaServiceWorkerPlugin(): Plugin {
         "/static/icons/icon.svg",
       ];
 
-      const allPrecache = Array.from(new Set([...baseAssets, ...assetUrls]));
-      const timestamp = Date.now();
-
-      const swContent = `/**
- * QuantNiti Service Worker
- * Progressive Web App Caching & Offline Resilience
- * Auto-generated with Vite production asset bundle
- */
-
-const CACHE_VERSION = "quantniti-v${timestamp}";
-const PRECACHE_ASSETS = ${JSON.stringify(allPrecache, null, 2)};
-
-// Install Event: Pre-cache App Shell & Assets
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_VERSION)
-      .then((cache) => {
-        return Promise.allSettled(
-          PRECACHE_ASSETS.map((url) =>
-            fetch(url, { mode: "cors" })
-              .then((res) => {
-                if (res.ok) return cache.put(url, res);
-              })
-              .catch(() => {})
-          )
-        );
-      })
-      .then(() => self.skipWaiting())
-  );
-});
-
-// Activate Event: Clean up outdated caches & Claim Clients
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((cacheNames) => {
-        return Promise.all(
-          cacheNames.map((name) => {
-            if (name !== CACHE_VERSION) {
-              return caches.delete(name);
-            }
-          })
-        );
-      })
-      .then(() => self.clients.claim())
-  );
-});
-
-// Fetch Event: Network-First for API, Cache-First/Stale-While-Revalidate for Assets, Offline Fallback for Navigation
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  const url = new URL(request.url);
-
-  // Ignore non-GET requests
-  if (request.method !== "GET") {
-    return;
-  }
-
-  // API Requests: Network-First strategy
-  if (url.pathname.startsWith("/api/")) {
-    event.respondWith(
-      fetch(request).catch(() => {
-        return new Response(
-          JSON.stringify({
-            error: "Network unavailable",
-            offline: true,
-            message: "QuantNiti is running in offline mode. Live updates will resume once connected.",
-          }),
-          {
-            headers: { "Content-Type": "application/json" },
-            status: 503,
-          }
-        );
-      })
-    );
-    return;
-  }
-
-  // Navigation requests: Network-First with cached shell/offline fallback
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          const cachedRoot = (await caches.match("/static/dist/index.html")) || (await caches.match("/"));
-          if (cachedRoot) return cachedRoot;
-          const offlinePage = await caches.match("/static/offline.html");
-          if (offlinePage) return offlinePage;
-          return new Response("QuantNiti is offline.", {
-            headers: { "Content-Type": "text/plain" },
-          });
-        })
-    );
-    return;
-  }
-
-  // Static Assets: Stale-While-Revalidate
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      const fetchPromise = fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_VERSION).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => cachedResponse);
-
-      return cachedResponse || fetchPromise;
-    })
-  );
-});
-
-// Web Push Notifications & Notification Click
-self.addEventListener("push", (event) => {
-  let data = {
-    title: "QuantNiti Smart Alert",
-    message: "A new quantitative market signal was detected.",
-  };
-
-  if (event.data) {
-    try {
-      data = event.data.json();
-    } catch (e) {
-      data.message = event.data.text();
-    }
-  }
-
-  const options = {
-    body: data.message,
-    icon: "/static/icons/icon-192.png",
-    badge: "/static/icons/icon.svg",
-    vibrate: [100, 50, 100],
-    data: {
-      url: "/app",
-      alertId: data.alert_id,
-      type: data.type,
+      const template = fs.readFileSync(path.resolve(__dirname, "src/frontend/serviceWorker.template.js"), "utf-8");
+      const worker = template
+        .replace("__CACHE_VERSION__", String(Date.now()))
+        .replace("__PRECACHE_ASSETS__", JSON.stringify(Array.from(new Set([...shell, ...builtAssets])), null, 2));
+      fs.writeFileSync(path.resolve(outDir, "sw.js"), worker, "utf-8");
     },
-    actions: [
-      { action: "explore", title: "View Alert" },
-      { action: "dismiss", title: "Dismiss" },
-    ],
   };
+}
 
-  event.waitUntil(
-    self.registration.showNotification(data.title || "QuantNiti Smart Alert", options)
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-
-  if (event.action === "dismiss") {
-    return;
-  }
-
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if (client.url.includes("/app") || client.url.includes("/") || client.url.includes("/vite")) {
-          return client.focus();
-        }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow("/app");
-      }
-    })
-  );
-});
-`;
-
-      fs.writeFileSync(swSrcPath, swContent, "utf-8");
-      fs.writeFileSync(path.resolve(distDir, "sw.js"), swContent, "utf-8");
+/**
+ * The backend serves the manifest, icons and offline page from src/app/static. In dev the same files are served
+ * from there too, so /static/icons/icon-192.png and /manifest.json resolve instead of 404ing.
+ */
+function backendStaticPlugin(): Plugin {
+  const staticDir = path.resolve(__dirname, "src/app/static");
+  return {
+    name: "quantniti-backend-static",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = (req.url ?? "").split("?")[0];
+        const relative = url === "/manifest.json" ? "manifest.json" : url.startsWith("/static/") && !url.startsWith("/static/dist/") ? url.slice("/static/".length) : null;
+        const file = relative ? path.resolve(staticDir, relative) : null;
+        if (!file || !file.startsWith(staticDir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+        const types: Record<string, string> = {
+          ".json": "application/manifest+json",
+          ".png": "image/png",
+          ".svg": "image/svg+xml",
+          ".html": "text/html",
+        };
+        res.setHeader("Content-Type", types[path.extname(file)] ?? "application/octet-stream");
+        fs.createReadStream(file).pipe(res);
+      });
     },
   };
 }
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), generatePwaServiceWorkerPlugin()],
+  plugins: [react(), serviceWorkerPlugin(), backendStaticPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src/frontend"),
