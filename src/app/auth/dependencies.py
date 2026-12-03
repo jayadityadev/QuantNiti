@@ -22,6 +22,15 @@ oauth2_scheme = OAuth2PasswordBearer(
 )
 
 
+def _load_user(db: Session, user_id: str) -> Optional[User]:
+    """The user with this id. Ends the read transaction so the request's session hands its pooled
+    connection back: the repositories open their own sessions, and holding this one meanwhile
+    would let a burst of signed-in requests take every connection and wait for one more."""
+    user = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    db.commit()  # expire_on_commit=False: the loaded user stays usable
+    return user
+
+
 def get_current_user(
     token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -52,10 +61,7 @@ def get_current_user(
         logger.debug(f"JWT decode error: {exc}")
         raise credentials_exception
 
-    stmt = select(User).where(User.id == user_id)
-    result = db.execute(stmt)
-    user = result.scalar_one_or_none()
-
+    user = _load_user(db, user_id)
     if user is None:
         raise credentials_exception
 
@@ -102,10 +108,7 @@ def get_optional_user(
         if not user_id:
             return None
 
-        stmt = select(User).where(User.id == user_id)
-        result = db.execute(stmt)
-        user = result.scalar_one_or_none()
-
+        user = _load_user(db, user_id)
         if user and user.is_active:
             return user
         return None
