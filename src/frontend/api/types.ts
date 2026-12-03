@@ -440,7 +440,8 @@ export interface PortfolioState {
 }
 
 export interface ActivatePortfolioRequest {
-  basket_id: string;
+  /** Omitted for a goal made from the persona alone: the server builds its basket */
+  basket_id?: string;
   name: string;
   capital: number;
   horizon: string;
@@ -578,7 +579,6 @@ export interface SmartAlertsResponse {
 export interface PushSubscriptionRequest {
   endpoint: string;
   keys: { p256dh: string; auth: string };
-  user_id?: string;
 }
 
 // Reviews
@@ -644,7 +644,14 @@ export interface AuthResponse {
   access_token: string;
   refresh_token: string;
   token_type: string;
-  user: { id: string; email: string; full_name?: string | null; is_active: boolean; is_guest: boolean };
+  user: {
+    id: string;
+    email: string;
+    full_name?: string | null;
+    is_active: boolean;
+    is_guest: boolean;
+    risk_persona?: RiskPersonaName | null;
+  };
 }
 
 export interface TokenRefreshResponse {
@@ -660,4 +667,36 @@ export interface MeResponse {
   full_name?: string | null;
   is_active: boolean;
   is_guest: boolean;
+  /** The saved risk persona, or null until the user has set one */
+  risk_persona?: RiskPersonaName | null;
+}
+
+export type RiskPersonaName = "Conservative" | "Balanced" | "Aggressive" | "ESG-Conscious";
+
+export interface RebalanceItemDiff {
+  symbol: string;
+  name: string;
+  sector: string;
+  current_weight: number;
+  target_weight: number;
+  weight_diff: number;
+  current_shares: number;
+  target_shares: number;
+  shares_diff: number;
+  action: string;
+  current_price: number;
+  estimated_amount: number;
+  rationale: string;
+}
+
+export interface RebalanceAlertResponse {
+  portfolio_id: string;
+  is_rebalance_recommended: boolean;
+  previous_regime: MarketRegime;
+  new_regime: MarketRegime;
+  trigger_reason: string;
+  summary: string;
+  items: RebalanceItemDiff[];
+  estimated_friction_inr: number;
+  friction_bps: number;
 }

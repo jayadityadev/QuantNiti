@@ -69,10 +69,6 @@ export interface PortfolioData {
     targetDriftPct?: number;
     targetDriftStatus?: "in_bounds" | "warning" | "breached";
   };
-  rebalance_alert?: {
-    is_rebalance_recommended: boolean;
-    trigger_reason?: string;
-  };
 }
 
 export type PortfolioHolding = PortfolioHoldingItem;

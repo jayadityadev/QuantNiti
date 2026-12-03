@@ -17,6 +17,8 @@ import type {
   LiteracyListResponse,
   MeResponse,
   PortfolioState,
+  RebalanceAlertResponse,
+  RiskPersonaName,
   PushSubscriptionRequest,
   ReviewSubmissionRequest,
   ReviewSubmissionResponse,
@@ -26,7 +28,6 @@ import type {
   SmartAlertsResponse,
   StockIntelligenceProfile,
   StockQuote,
-  TokenRefreshResponse,
 } from "./types";
 
 /** One typed function per backend endpoint the app calls. Every function takes an optional AbortSignal. */
@@ -42,12 +43,11 @@ export const register = (credentials: { email: string; password: string; full_na
 
 export const getMe = (token: string) => apiRequest<MeResponse>("/auth/me", { token });
 
-export const refreshTokens = (refreshToken: string) =>
-  apiRequest<TokenRefreshResponse>("/auth/refresh", {
-    method: "POST",
-    body: { refresh_token: refreshToken },
-    token: null,
-  });
+/** Saves the signed-in user's risk persona on the server. Answers with the updated profile. */
+export const savePersona = (persona: RiskPersonaName, signal?: Signal) =>
+  apiRequest<MeResponse>("/auth/me/persona", { method: "PUT", body: { persona }, signal });
+
+// POST /auth/refresh is called by api/client.ts itself, which rotates the tokens when a request is refused with 401.
 
 // Market, regime and explore
 export const getQuote = (symbol: string, signal?: Signal) =>
@@ -68,6 +68,21 @@ export const activatePortfolio = (request: ActivatePortfolioRequest, signal?: Si
   apiRequest<PortfolioState>("/portfolios/activate", { method: "POST", body: request, signal });
 
 export const getPortfolios = (signal?: Signal) => apiRequest<PortfolioState[]>("/portfolios", { signal });
+
+export const deletePortfolio = (portfolioId: string, signal?: Signal) =>
+  apiRequest<{ deleted: boolean; portfolio_id: string }>(`/portfolios/${encodeURIComponent(portfolioId)}`, {
+    method: "DELETE",
+    signal,
+  });
+
+export const getRebalance = (portfolioId: string, signal?: Signal) =>
+  apiRequest<RebalanceAlertResponse>(`/portfolio/${encodeURIComponent(portfolioId)}/rebalance`, { signal });
+
+export const applyRebalance = (portfolioId: string, signal?: Signal) =>
+  apiRequest<PortfolioState>(`/portfolio/${encodeURIComponent(portfolioId)}/rebalance/apply`, {
+    method: "POST",
+    signal,
+  });
 
 export const getCompounding = (request: CompoundingRequest, signal?: Signal) =>
   apiRequest<CompoundingResponse>("/portfolio/compounding", { method: "POST", body: request, signal });
@@ -96,6 +111,19 @@ export const getLiteracyCards = (signal?: Signal) => apiRequest<LiteracyListResp
 
 // Alerts and push
 export const getAlerts = (signal?: Signal) => apiRequest<SmartAlertsResponse>("/alerts", { signal });
+
+/** Runs the alert triggers for the signed-in user; new alerts then show in the list. */
+export const evaluateAlerts = (signal?: Signal) =>
+  apiRequest<{ evaluated_at: string; new_alerts_count: number }>("/alerts/evaluate", { method: "POST", signal });
+
+export const markAlertRead = (alertId: string, signal?: Signal) =>
+  apiRequest<{ status: string; alert_id: string; read: boolean }>(`/alerts/${encodeURIComponent(alertId)}/read`, {
+    method: "PATCH",
+    signal,
+  });
+
+export const markAllAlertsRead = (signal?: Signal) =>
+  apiRequest<{ status: string; updated: number }>("/alerts/mark-all-read", { method: "POST", signal });
 
 export const getVapidPublicKey = () => apiRequest<{ public_key: string }>("/notifications/vapid-public-key");
 

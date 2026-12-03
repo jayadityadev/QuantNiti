@@ -2,6 +2,7 @@ import React from "react";
 import { useReducedMotion } from "framer-motion";
 import { EvidenceSection } from "../components/architecture/EvidenceSections";
 import { Story } from "../components/architecture/Story";
+import { AuthNotice } from "../components/landing/AuthNotice";
 import { CostSlider } from "../components/landing/CostSlider";
 import { FaqSection } from "../components/landing/FaqSection";
 import { FinalCta } from "../components/landing/FinalCta";
@@ -22,6 +23,7 @@ export const LandingPage: React.FC = () => {
   const reduce = useReducedMotion() ?? false;
   return (
     <div className="bg-paper text-ink" style={{ "--story-top": BAR_HEIGHT } as React.CSSProperties}>
+      <AuthNotice />
       <LandingBar />
       <main>
         <Story

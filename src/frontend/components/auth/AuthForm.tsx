@@ -82,8 +82,7 @@ const TextField: React.FC<{
 /** Sign-up and log-in form. On success it stores the session and moves the visitor on: sign-up to the quiz, log-in to the app. */
 export const AuthForm: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const navigate = useNavigate();
-  const setSession = useAppStore((s) => s.setSession);
-  const setIsOnboarded = useAppStore((s) => s.setIsOnboarded);
+  const signIn = useAppStore((s) => s.signIn);
   const isSignup = mode === "signup";
   const [values, setValues] = useState<Record<Field, string>>({ fullName: "", email: "", password: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -110,10 +109,10 @@ export const AuthForm: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     setBusy(true);
     setServerError(null);
     try {
-      const session = await requestAuth(mode, { email: values.email.trim(), password: values.password, fullName: values.fullName });
-      setIsOnboarded(!isSignup);
-      setSession(session);
-      navigate(isSignup ? "/onboarding" : "/home", { replace: true });
+      const { session, persona } = await requestAuth(mode, { email: values.email.trim(), password: values.password, fullName: values.fullName });
+      // A returning user with a saved persona goes straight in, on any device; a new one takes the quiz
+      signIn(session, persona);
+      navigate(persona ? "/home" : "/onboarding", { replace: true });
     } catch (err: unknown) {
       setServerError(describeAuthError(err));
       setBusy(false);

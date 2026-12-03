@@ -140,9 +140,9 @@ describe("auth pages", () => {
     expect(useAppStore.getState().isOnboarded).toBe(true);
   }, 15000);
 
-  it("log in goes straight to home", async () => {
+  it("log in goes straight to home when the account already has a persona, even on a device that never saw the quiz", async () => {
     const user = userEvent.setup();
-    stubAuthApi(() => new Response(JSON.stringify(authOk), { status: 200 }));
+    stubAuthApi(() => new Response(JSON.stringify({ ...authOk, user: { ...authOk.user, risk_persona: "Aggressive" } }), { status: 200 }));
     window.location.hash = "#/login";
     render(<App />);
     await fillLogin(user);
@@ -150,12 +150,23 @@ describe("auth pages", () => {
     expect(await screen.findByText(/Home Page/i)).toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-hero")).not.toBeInTheDocument();
     expect(useAppStore.getState().isOnboarded).toBe(true);
+    expect(useAppStore.getState().riskPersona).toBe("Aggressive");
+  });
+
+  it("log in to an account with no saved persona goes to the quiz, not to a default", async () => {
+    const user = userEvent.setup();
+    stubAuthApi(() => new Response(JSON.stringify({ ...authOk, user: { ...authOk.user, risk_persona: null } }), { status: 200 }));
+    window.location.hash = "#/login";
+    render(<App />);
+    await fillLogin(user);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByTestId("onboarding-hero")).toBeInTheDocument();
+    expect(useAppStore.getState().isOnboarded).toBe(false);
   });
 
   it("log out clears the session and returns to the landing page", async () => {
     const user = userEvent.setup();
-    useAppStore.getState().setSession({ accessToken: "a", refreshToken: "r", user: authOk.user });
-    useAppStore.getState().setIsOnboarded(true);
+    useAppStore.getState().signIn({ accessToken: "a", refreshToken: "r", user: authOk.user }, "Balanced");
     stubAuthApi(() => new Response("", { status: 503 }));
     window.location.hash = "#/home";
     render(<App />);

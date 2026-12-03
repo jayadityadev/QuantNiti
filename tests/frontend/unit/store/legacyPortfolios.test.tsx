@@ -41,12 +41,9 @@ async function freshStore(saved: unknown[]) {
 describe("portfolios saved by earlier builds", () => {
   beforeEach(() => localStorage.clear());
 
-  it("drops invented legacy records and keeps server and device-goal portfolios", async () => {
+  it("drops invented legacy records, and server portfolios earlier builds copied to the device, keeping only device goals", async () => {
     const { useAppStore } = await freshStore([LEGACY_GROW_FALLBACK, LEGACY_DEMO_GOAL, PORTFOLIO, DEVICE_GOAL]);
-    expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([
-      PORTFOLIO.portfolio_id,
-      DEVICE_GOAL.portfolio_id,
-    ]);
+    expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([DEVICE_GOAL.portfolio_id]);
   });
 
   it("Home renders instead of crashing when the active record is a legacy fallback", async () => {

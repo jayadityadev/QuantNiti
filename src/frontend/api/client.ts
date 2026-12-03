@@ -1,5 +1,6 @@
 import { apiUrl } from "../config";
-import { loadAuthSession } from "./session";
+import { loadAuthSession, saveAuthSession } from "./session";
+import type { AuthSession } from "./session";
 
 /** The one API prefix. The backend also mounts /api/v1 on the same handlers; the app never uses it. */
 export const API_PREFIX = "/api";
@@ -36,13 +37,37 @@ export function apiPath(path: string): string {
 }
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** JSON-serialised request body */
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
-  /** Overrides the stored session's access token (used while validating a stored session) */
+  /**
+   * Overrides the stored session's access token (used while validating a stored session).
+   * A request that sets it, even to null, never refreshes or retries on a 401.
+   */
   token?: string | null;
+}
+
+/** How the app reacts to the session changing underneath a request. The store registers these; see useAppStore. */
+export interface SessionHooks {
+  /** Tokens were rotated by a refresh: keep them in memory too */
+  onRefreshed: (session: AuthSession) => void;
+  /** The server no longer accepts this session: sign out */
+  onExpired: () => void;
+}
+
+let sessionHooks: SessionHooks | null = null;
+export function setSessionHooks(hooks: SessionHooks | null): void {
+  sessionHooks = hooks;
+}
+
+export const SESSION_EXPIRED_MESSAGE = "Your session ended. Please sign in again.";
+
+function expireSession(): ApiError {
+  if (sessionHooks) sessionHooks.onExpired();
+  else saveAuthSession(null);
+  return new ApiError("http", SESSION_EXPIRED_MESSAGE, 401);
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -70,13 +95,9 @@ function wasAborted(error: unknown, signal?: AbortSignal): boolean {
   return !!signal?.aborted || (error instanceof Error && error.name === "AbortError");
 }
 
-/**
- * Calls the backend and returns the parsed JSON body, or throws an ApiError.
- * Sends the stored session's access token when there is one.
- */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, query, signal, token } = options;
-  const accessToken = token === undefined ? loadAuthSession()?.accessToken : token;
+/** One HTTP exchange with an explicit access token (or none). */
+async function send<T>(path: string, options: RequestOptions, accessToken: string | null | undefined): Promise<T> {
+  const { method = "GET", body, query, signal } = options;
 
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -121,4 +142,64 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError("http", `Unexpected server response (HTTP ${response.status}).`, response.status);
   }
   return json as T;
+}
+
+/** The one refresh in flight: callers that hit a 401 together wait on it instead of each spending the single-use refresh token. */
+let refreshInFlight: Promise<string> | null = null;
+
+/** A fresh access token for a request that was refused with `rejectedToken`. Refreshes at most once per rotation. */
+export function renewAccessToken(rejectedToken: string): Promise<string> {
+  const current = loadAuthSession();
+  if (!current) return Promise.reject(new ApiError("http", SESSION_EXPIRED_MESSAGE, 401));
+  // Another request already rotated the tokens while this one was in flight
+  if (current.accessToken !== rejectedToken) return Promise.resolve(current.accessToken);
+  if (!refreshInFlight) {
+    refreshInFlight = refreshSession(current).finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+async function refreshSession(current: AuthSession): Promise<string> {
+  if (!current.refreshToken) throw expireSession();
+  let tokens: { access_token: string; refresh_token?: string };
+  try {
+    tokens = await send("/auth/refresh", { method: "POST", body: { refresh_token: current.refreshToken } }, null);
+  } catch (error) {
+    // Only the server saying the refresh token is dead ends the session; being offline does not
+    if (error instanceof ApiError && error.status === 401) throw expireSession();
+    throw error;
+  }
+  const next: AuthSession = {
+    ...current,
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token ?? current.refreshToken,
+  };
+  saveAuthSession(next);
+  sessionHooks?.onRefreshed(next);
+  return next.accessToken;
+}
+
+/**
+ * Calls the backend and returns the parsed JSON body, or throws an ApiError.
+ * Sends the stored session's access token when there is one. If the server answers 401 to that token, the
+ * session is refreshed once (shared by every request that fails at the same time) and the request is retried
+ * once; if that does not work the user is signed out.
+ */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const usesStoredSession = options.token === undefined;
+  const accessToken = usesStoredSession ? loadAuthSession()?.accessToken : options.token;
+  try {
+    return await send<T>(path, options, accessToken);
+  } catch (error) {
+    if (!usesStoredSession || !accessToken || !(error instanceof ApiError) || error.status !== 401) throw error;
+    const renewed = await renewAccessToken(accessToken);
+    try {
+      return await send<T>(path, options, renewed);
+    } catch (retryError) {
+      if (retryError instanceof ApiError && retryError.status === 401) throw expireSession();
+      throw retryError;
+    }
+  }
 }

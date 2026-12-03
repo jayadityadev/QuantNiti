@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
-import { revalidateSession } from "../../services/authSession";
+import { personaFrom, revalidateSession } from "../../services/authSession";
+import { savePersona } from "../../api/endpoints";
 import { LandingPage } from "../../pages/LandingPage";
 import { AsyncState } from "../ui/AsyncState";
 import { LandingOnly, NeedsOnboarding, RequireOnboarded, SignedOutOnly } from "./routeGuards";
@@ -16,11 +17,27 @@ const AppLayout = lazy(() => import("./AppLayout").then((m) => ({ default: m.App
 export function AppShell() {
   // Once per load: confirm a stored session is still valid, refreshing or dropping it
   useEffect(() => {
-    const { token, refreshToken, user, setSession } = useAppStore.getState();
+    const { token, refreshToken, user } = useAppStore.getState();
     if (!token || !user) return;
     const stored = { accessToken: token, refreshToken, user };
-    revalidateSession(stored).then((next) => {
-      if (next !== stored) setSession(next);
+    revalidateSession(stored).then(({ session, persona }) => {
+      const state = useAppStore.getState();
+      // Signed out, or someone else signed in, while the server was being asked
+      if (state.user?.id !== user.id) return;
+      if (!session) {
+        state.logout();
+        return;
+      }
+      if (session !== stored) state.setSession(session);
+      if (persona) {
+        // The account's saved persona wins over what this device remembered
+        state.setRiskPersona(persona);
+        state.setIsOnboarded(true);
+      } else if (persona === null && state.isOnboarded) {
+        // Onboarded before personas were stored on the server: save the one this device holds
+        const local = personaFrom(state.riskPersona);
+        if (local) savePersona(local).catch(() => undefined);
+      }
     });
   }, []);
 

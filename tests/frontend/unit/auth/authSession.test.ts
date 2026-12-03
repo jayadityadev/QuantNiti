@@ -22,7 +22,31 @@ describe("requestAuth", () => {
     mockApi({
       "POST /api/auth/login": { access_token: "t", refresh_token: "r", token_type: "bearer", user: session.user },
     });
-    expect(await requestAuth("login", credentials)).toEqual({ accessToken: "t", refreshToken: "r", user: session.user });
+    expect(await requestAuth("login", credentials)).toEqual({
+      session: { accessToken: "t", refreshToken: "r", user: session.user },
+      persona: null,
+    });
+  });
+
+  it("carries the persona the account has saved, and only a known one", async () => {
+    mockApi({
+      "POST /api/auth/login": {
+        access_token: "t",
+        refresh_token: "r",
+        token_type: "bearer",
+        user: { ...session.user, risk_persona: "ESG-Conscious" },
+      },
+    });
+    expect((await requestAuth("login", credentials)).persona).toBe("ESG-Conscious");
+    mockApi({
+      "POST /api/auth/login": {
+        access_token: "t",
+        refresh_token: "r",
+        token_type: "bearer",
+        user: { ...session.user, risk_persona: "Reckless" },
+      },
+    });
+    expect((await requestAuth("login", credentials)).persona).toBeNull();
   });
 
   it("posts the full name on sign up", async () => {
@@ -86,19 +110,25 @@ describe("session storage", () => {
 
 describe("revalidateSession", () => {
   it("keeps a valid session and sends the bearer token", async () => {
-    const fetchMock = mockApi({ "GET /api/auth/me": { ...session.user, is_guest: false } });
+    const fetchMock = mockApi({ "GET /api/auth/me": { ...session.user, is_guest: false, risk_persona: "Conservative" } });
     const next = await revalidateSession(session);
-    expect(next?.accessToken).toBe("access-1");
+    expect(next.session?.accessToken).toBe("access-1");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer access-1");
   });
 
-  it("refreshes an expired access token", async () => {
+  it("refreshes an expired access token and reads the account's persona with the new one", async () => {
+    let asked = 0;
     mockApi({
-      "GET /api/auth/me": { id: "guest-demo", is_guest: true },
+      "GET /api/auth/me": () =>
+        ++asked === 1 ? { id: "guest-demo", is_guest: true } : { ...session.user, is_guest: false, risk_persona: "Balanced" },
       "POST /api/auth/refresh": { access_token: "access-2", refresh_token: "refresh-2" },
     });
-    expect(await revalidateSession(session)).toEqual({ ...session, accessToken: "access-2", refreshToken: "refresh-2" });
+    saveAuthSession(session);
+    const next = await revalidateSession(session);
+    expect(next.session).toEqual({ ...session, accessToken: "access-2", refreshToken: "refresh-2" });
+    expect(loadAuthSession()).toEqual(next.session);
+    expect(next.persona).toBe("Balanced");
   });
 
   it("signs out when the refresh token is rejected", async () => {
@@ -106,11 +136,13 @@ describe("revalidateSession", () => {
       "GET /api/auth/me": { id: "guest-demo", is_guest: true },
       "POST /api/auth/refresh": apiError(401, "Invalid or expired refresh token."),
     });
-    expect(await revalidateSession(session)).toBeNull();
+    saveAuthSession(session);
+    expect((await revalidateSession(session)).session).toBeNull();
   });
 
   it("stays signed in when the API is unreachable", async () => {
     mockApiOffline();
-    expect(await revalidateSession(session)).toBe(session);
+    saveAuthSession(session);
+    expect((await revalidateSession(session)).session).toEqual(session);
   });
 });

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setSessionHooks } from "../api/client";
 import { AuthSession, AuthUser, loadAuthSession, saveAuthSession } from "../api/session";
 import type { BasketRecommendationResponse } from "../api/types";
 import type { PortfolioData } from "../api/portfolioTypes";
@@ -36,6 +37,8 @@ export interface AppStoreState {
   token: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
+  /** Why the visitor was signed out without asking (shown once on the landing page) */
+  authNotice: string | null;
   activeModal: ModalName | null;
   modalPayload: ModalPayloads[ModalName] | null;
   lastTickTimestamp: number | null;
@@ -46,8 +49,13 @@ export interface AppStoreState {
   setHorizon: (horizon: TimeHorizon) => void;
   setRiskPersona: (persona: RiskPersona) => void;
   setIsOnboarded: (onboarded: boolean) => void;
+  /** Keeps the signed-in user but swaps in rotated tokens or a refreshed profile */
   setSession: (session: AuthSession | null) => void;
-  logout: () => void;
+  /** Starts a session for a user who just signed in or up: drops everything left from the device's earlier visitor */
+  signIn: (session: AuthSession, persona: RiskPersona | null) => void;
+  /** Ends the session and clears the signed-in user's data from memory and this device */
+  logout: (notice?: string) => void;
+  clearAuthNotice: () => void;
   setCurrentBasket: (basket: BasketRecommendationResponse | null) => void;
   setActivePortfolioId: (id: string | null) => void;
   setPortfolios: (portfolios: PortfolioData[]) => void;
@@ -63,6 +71,15 @@ export const ONBOARDED_STORAGE_KEY = "quantniti_onboarded";
 export const RISK_PERSONA_STORAGE_KEY = "quantniti_risk_persona";
 export const PORTFOLIOS_STORAGE_KEY = "quantniti_portfolios";
 export const ACTIVE_PORTFOLIO_ID_STORAGE_KEY = "quantniti_active_portfolio_id";
+/** Written by builds that kept a signed-in user's deleted server ids on the device; removed at sign-out */
+const LEGACY_DELETED_IDS_STORAGE_KEY = "quantniti_deleted_portfolio_ids";
+const ONBOARDING_DRAFT_STORAGE_KEY = "quantniti_onboarding_draft";
+
+export const SESSION_ENDED_NOTICE = "Your session ended, so you were signed out. Sign in again to pick up where you left off.";
+
+/** Portfolios a guest makes on this device have these ids. The server's never do, so none of them is ever shown as an account's. */
+export const LOCAL_PORTFOLIO_PREFIX = "local_";
+export const isDeviceOnlyPortfolio = (portfolioId: string): boolean => portfolioId.startsWith(LOCAL_PORTFOLIO_PREFIX);
 
 /**
  * Earlier builds invented portfolios on the device: a Grow fallback when activation failed and goals filled with
@@ -102,6 +119,18 @@ function readJsonArray(key: string): unknown[] {
   }
 }
 
+/** The guest's device-local portfolios. Signed-in users' portfolios are never written to the device. */
+function loadGuestPortfolios(): PortfolioData[] {
+  return readJsonArray(PORTFOLIOS_STORAGE_KEY)
+    .filter(isUsablePortfolio)
+    .filter((p) => isDeviceOnlyPortfolio(p.portfolio_id));
+}
+
+function loadGuestActivePortfolioId(portfolios: PortfolioData[]): string | null {
+  const saved = readStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
+  return portfolios.some((p) => p.portfolio_id === saved) ? saved : (portfolios[0]?.portfolio_id ?? null);
+}
+
 function loadRiskPersona(): RiskPersona {
   const saved = readStorage(RISK_PERSONA_STORAGE_KEY);
   return RISK_PERSONAS.find((persona) => persona === saved) ?? "Balanced";
@@ -116,6 +145,9 @@ const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 /** Marks the history entry a sheet pushed, so the Android back gesture closes the sheet instead of leaving the page. */
 const isModalHistoryEntry = () => typeof window !== "undefined" && window.history.state?.modalOpen === true;
 
+// A signed-in user's portfolios come from the server on every visit, so none is read from the device
+const initialGuestPortfolios = initialSession ? [] : loadGuestPortfolios();
+
 export const useAppStore = create<AppStoreState>((set, get) => ({
   capital: 50000,
   horizon: "6M",
@@ -125,9 +157,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   token: initialSession?.accessToken ?? null,
   refreshToken: initialSession?.refreshToken ?? null,
   isAuthenticated: !!initialSession,
+  authNotice: null,
   currentBasket: null,
-  activePortfolioId: readStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY),
-  portfolios: readJsonArray(PORTFOLIOS_STORAGE_KEY).filter(isUsablePortfolio),
+  activePortfolioId: initialSession ? null : loadGuestActivePortfolioId(initialGuestPortfolios),
+  portfolios: initialGuestPortfolios,
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
   learnedConcepts: new Set(readJsonArray(LEARNED_CONCEPTS_STORAGE_KEY).filter((k): k is string => typeof k === "string")),
   activeModal: null,
@@ -154,15 +187,64 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       isAuthenticated: !!session,
     });
   },
-  // Signing out returns the visitor to the public landing page, which only shows to someone not onboarded
-  logout: () => {
-    saveAuthSession(null);
-    writeStorage(ONBOARDED_STORAGE_KEY, "false");
-    set({ user: null, token: null, refreshToken: null, isAuthenticated: false, isOnboarded: false });
+  signIn: (session, persona) => {
+    saveAuthSession(session);
+    // Whatever the previous visitor left in memory (a guest's goals) is not this user's
+    writeStorage(RISK_PERSONA_STORAGE_KEY, persona ?? "Balanced");
+    writeStorage(ONBOARDED_STORAGE_KEY, String(persona !== null));
+    set({
+      user: session.user,
+      token: session.accessToken,
+      refreshToken: session.refreshToken,
+      isAuthenticated: true,
+      authNotice: null,
+      riskPersona: persona ?? "Balanced",
+      isOnboarded: persona !== null,
+      portfolios: [],
+      activePortfolioId: null,
+      activeModal: null,
+      modalPayload: null,
+    });
   },
+  // Signing out returns the visitor to the public landing page, which only shows to someone not onboarded.
+  // Everything of the signed-in user's goes: the next person on this browser must find none of it.
+  logout: (notice) => {
+    saveAuthSession(null);
+    removeStorage(RISK_PERSONA_STORAGE_KEY);
+    removeStorage(LEARNED_CONCEPTS_STORAGE_KEY);
+    removeStorage(LEGACY_DELETED_IDS_STORAGE_KEY);
+    writeStorage(ONBOARDED_STORAGE_KEY, "false");
+    try {
+      window.sessionStorage.removeItem(ONBOARDING_DRAFT_STORAGE_KEY);
+    } catch {
+      // Storage unavailable: nothing was kept
+    }
+    // Back to signed-out state: only goals a guest made on this device (never an account's) are visible again
+    const guestPortfolios = loadGuestPortfolios();
+    set({
+      user: null,
+      token: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isOnboarded: false,
+      authNotice: notice ?? null,
+      riskPersona: "Balanced",
+      capital: 50000,
+      horizon: "6M",
+      currentBasket: null,
+      learnedConcepts: new Set(),
+      portfolios: guestPortfolios,
+      activePortfolioId: loadGuestActivePortfolioId(guestPortfolios),
+      activeModal: null,
+      modalPayload: null,
+    });
+  },
+  clearAuthNotice: () => set({ authNotice: null }),
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
   setActivePortfolioId: (activePortfolioId) => {
-    if (activePortfolioId) {
+    if (get().isAuthenticated) {
+      // The server holds a signed-in user's portfolios; the selection lives in memory only
+    } else if (activePortfolioId) {
       writeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, activePortfolioId);
     } else {
       removeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
@@ -170,11 +252,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set({ activePortfolioId });
   },
   setPortfolios: (portfolios) => {
-    writeStorage(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
+    const signedIn = get().isAuthenticated;
+    if (!signedIn) writeStorage(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
     // Keep the selection valid: fall back to the first portfolio, or none when the list is empty
     const current = get().activePortfolioId;
     const nextActiveId = portfolios.some((p) => p.portfolio_id === current) ? current : (portfolios[0]?.portfolio_id ?? null);
-    if (nextActiveId !== current) {
+    if (nextActiveId !== current && !signedIn) {
       if (nextActiveId) {
         writeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, nextActiveId);
       } else {
@@ -210,3 +293,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   setLastTickTimestamp: (lastTickTimestamp) => set({ lastTickTimestamp }),
   setIsResyncing: (isResyncing) => set({ isResyncing }),
 }));
+
+// The API client refreshes an expired access token itself; these keep the store in step with what it does
+setSessionHooks({
+  onRefreshed: (session) => useAppStore.setState({ token: session.accessToken, refreshToken: session.refreshToken }),
+  onExpired: () => {
+    // A request that fails after the user already signed out must not put a notice on the landing page
+    if (useAppStore.getState().isAuthenticated) useAppStore.getState().logout(SESSION_ENDED_NOTICE);
+  },
+});

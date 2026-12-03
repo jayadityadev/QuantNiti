@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
+import { savePersona } from "../../api/endpoints";
 import { Brand } from "../ui/Brand";
 import { DUR, EASE, SPRING } from "../architecture/storyMotion";
 import { QUIZ_QUESTIONS, calculatePersonaResult } from "./personaScoring";
@@ -42,6 +43,9 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
   const setIsOnboarded = useAppStore((s) => s.setIsOnboarded);
   const [answers, setAnswers] = useState<QuizAnswers>(loadDraft);
   const [index, setIndex] = useState(() => firstOpenQuestion(answers));
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => saveDraft(answers), [answers]);
 
@@ -51,7 +55,21 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
   const result = calculatePersonaResult(answers);
   const stepNumber = Math.min(index + 1, TOTAL);
 
-  const finish = () => {
+  const finish = async () => {
+    if (saving) return;
+    // A signed-in user's result belongs to the account, so it is saved before they go on and follows them to other devices
+    if (isAuthenticated) {
+      setSaving(true);
+      setSaveError(null);
+      try {
+        await savePersona(result.riskPersona);
+      } catch {
+        setSaveError("Could not save your profile to your account. Check your connection and try again.");
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    }
     setRiskPersona(result.riskPersona);
     setHorizon(result.horizon);
     clearDraft();
@@ -181,6 +199,11 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
                   <dd className="m-0 mt-5 text-base text-ink">{result.drawdownGuidance}</dd>
                 </div>
               </dl>
+              {saveError && (
+                <p role="alert" className="mt-8 text-sm text-loss">
+                  {saveError}
+                </p>
+              )}
               <div className="mt-12 flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -193,9 +216,10 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) =>
                 <button
                   type="button"
                   onClick={finish}
+                  disabled={saving}
                   className={`inline-flex min-h-[52px] items-center gap-2 rounded-input bg-accent px-6 text-base font-medium text-accent-ink transition-[transform,background-color] duration-[150ms] hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${BUTTON_FOCUS}`}
                 >
-                  Enter QuantNiti
+                  {saving ? "Saving…" : "Enter QuantNiti"}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
