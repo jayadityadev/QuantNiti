@@ -182,4 +182,17 @@ describe("MarketStreamClient Service Seam", () => {
     expect(useAppStore.getState().lastTickTimestamp).not.toBeNull();
     client.disconnect();
   });
+
+  it("ignores a quote served from the stale cache, and a stream that only sends pings leaves nothing live", () => {
+    useAppStore.getState().setLastTickTimestamp(null);
+    const client = new MarketStreamClient("/api/stream/ticks");
+    const onTick = vi.fn();
+    client.subscribe(onTick);
+    client.connect();
+    MockEventSource.instances[0].emit("ping", {});
+    MockEventSource.instances[0].emit("tick", { symbol: "TCS", price: 4100, is_synthetic: false, provenance: "stale_cache" });
+    expect(onTick).not.toHaveBeenCalled();
+    expect(useAppStore.getState().lastTickTimestamp).toBeNull();
+    client.disconnect();
+  });
 });

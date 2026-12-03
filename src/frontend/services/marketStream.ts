@@ -7,7 +7,7 @@ export interface MarketTick {
   prevPrice?: number;
   priceDelta: number;
   timestamp?: string;
-  /** The backend marks simulated prices (its generator's synthetic mode) with is_synthetic and a provenance tag */
+  /** The backend sends real ticks only (is_synthetic false); during NSE hours, and only when a price or volume changed */
   is_synthetic?: boolean;
   provenance?: string;
   change?: number;
@@ -90,8 +90,9 @@ export class MarketStreamClient {
 
   handleTick(tick: Partial<MarketTick> | null): void {
     if (!tick || !tick.symbol || typeof tick.price !== "number") return;
-    // A simulated price must never move a real valuation or make a label say live: the connection is up, nothing more
-    if (tick.is_synthetic === true) {
+    // The stream carries real ticks only, and nothing but pings out of market hours or on weekends: silence is normal.
+    // A simulated or cache-served price must never move a valuation or make a label say live: the connection is up, nothing more
+    if (tick.is_synthetic === true || tick.provenance === "stale_cache") {
       try {
         useAppStore.getState().setIsResyncing(false);
       } catch {}
