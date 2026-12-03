@@ -163,7 +163,19 @@ export function evaluateMarketSession(
 
   // 3. Trading Day During 09:15 - 15:30 IST
   if (isMarketHours) {
-    if (lastTickAge !== undefined && lastTickAge > 15.0) {
+    // Open market but no tick received: the feed is not connected, so nothing on screen is live
+    if (lastTickAge === undefined) {
+      return {
+        state: "SNAPSHOT",
+        label: "Market Open",
+        statusText: "NSE Open · No live feed connected",
+        istTimeStr: ist.istTimeStr,
+        isTradingDay: true,
+        isMarketHours: true,
+        lastTickAgeSeconds: lastTickAge,
+      };
+    }
+    if (lastTickAge > 15.0) {
       return {
         state: "STALE",
         label: "Feed Stale",
