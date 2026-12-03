@@ -48,4 +48,4 @@ React 18 + TypeScript + Vite under `src/frontend`; tests under `tests/frontend` 
 
 **Motion on the landing story.** Durations, easings, springs and the number-roll timing come from `components/architecture/storyMotion.ts`; do not hard-code new ones in story components. Respect `prefers-reduced-motion` (`useReducedMotion`) everywhere.
 
-**Service worker and icons.** The worker source is `src/frontend/serviceWorker.template.js`; the build writes the filled-in `sw.js` into the build output only and never rewrites `src/app/static/sw.js`. Manifest, icons and the offline page live once, in `src/app/static`, and the dev server serves them from there.
+**Service worker and icons.** The worker source is `src/frontend/serviceWorker.template.js`; the build writes the filled-in `sw.js` into the build output only and never rewrites `src/app/static/sw.js`. The backend's `/sw.js` route serves that built copy, falling back to the tracked `src/app/static/sw.js` only when no build exists. Manifest, icons and the offline page live once, in `src/app/static`, and the dev server serves them from there.
