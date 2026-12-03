@@ -58,6 +58,9 @@ export const PortfolioPage: React.FC = () => {
         {
           portfolio_id: activeIsOnServer ? activePortfolio!.portfolio_id : undefined,
           initial_lump_sum: serverValue ?? activePortfolio!.current_value,
+          // A portfolio has no SIP. Left out, the server assumes ₹5,000 a month, adds ten years of it to the FD
+          // hurdle, and the cone (lump sum only) is compared with a hurdle funded by money the portfolio never had.
+          monthly_sip: 0,
           tenure_years: 10,
         },
         signal

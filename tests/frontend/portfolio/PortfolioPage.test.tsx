@@ -105,6 +105,8 @@ describe("PortfolioPage", () => {
     expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).toEqual({
       portfolio_id: "port_real_1",
       initial_lump_sum: 205000,
+      // no SIP: the FD hurdle must be funded by the same money as the projection cone
+      monthly_sip: 0,
       tenure_years: 10,
     });
   });
@@ -263,6 +265,7 @@ describe("PortfolioPage", () => {
     // the projection for a device-only goal does not name a server portfolio
     await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding")).toHaveLength(1));
     expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).not.toHaveProperty("portfolio_id");
+    expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).toMatchObject({ monthly_sip: 0 });
   });
 
   it("the create-goal modal's Grow link opens Grow", () => {
