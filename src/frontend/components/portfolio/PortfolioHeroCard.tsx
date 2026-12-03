@@ -1,7 +1,7 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Sparkles } from "lucide-react";
 import { Portfolio } from "./demoPortfolioData";
-import { useAppStore } from "../../store/useAppStore";
+import { useMarketClock } from "../../hooks/useMarketClock";
 
 export interface PortfolioHeroCardProps {
   portfolio: Portfolio;
@@ -18,7 +18,8 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
   const isTotalPositive = (portfolio.total_pnl ?? 0) >= 0;
   const alpha = portfolio.benchmark_comparison?.alpha_vs_nifty ?? null;
   const isAlphaPositive = (alpha ?? 0) >= 0;
-  const isStreaming = useAppStore((state) => state.lastTickTimestamp !== null && !state.isResyncing);
+  // The same LIVE state the header and sidebar show: a real tick under 15 s old during market hours
+  const isStreaming = useMarketClock().state === "LIVE";
 
   return (
     <section

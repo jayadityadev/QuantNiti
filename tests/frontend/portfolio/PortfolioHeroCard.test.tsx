@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { PortfolioHeroCard } from "../../../src/frontend/components/portfolio/PortfolioHeroCard";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { getDemoPortfolio } from "../../../src/frontend/components/portfolio/demoPortfolioData";
@@ -30,7 +30,13 @@ describe("PortfolioHeroCard", () => {
   });
 
   describe("real portfolios", () => {
-    beforeEach(() => useAppStore.setState({ lastTickTimestamp: null, isResyncing: false }));
+    beforeEach(() => {
+      // Wednesday 11 March 2026, 11:30 IST: market hours
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(Date.UTC(2026, 2, 11, 6, 0, 0)));
+      useAppStore.setState({ lastTickTimestamp: null, isResyncing: false });
+    });
+    afterEach(() => vi.useRealTimers());
 
     it("says alpha is not available when the portfolio has no benchmark comparison", () => {
       const portfolio = { ...getDemoPortfolio(), benchmark_comparison: null };
@@ -49,6 +55,18 @@ describe("PortfolioHeroCard", () => {
       useAppStore.setState({ lastTickTimestamp: Date.now() });
       render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
       expect(screen.getByText("Live stream")).toBeInTheDocument();
+    });
+
+    it("drops Live stream when the last tick is stale or the stream is resyncing", () => {
+      const portfolio = getDemoPortfolio();
+      useAppStore.setState({ lastTickTimestamp: Date.now() - 60_000 });
+      const { unmount } = render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
+      expect(screen.getByText("Not live")).toBeInTheDocument();
+      unmount();
+
+      useAppStore.setState({ lastTickTimestamp: Date.now(), isResyncing: true });
+      render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
+      expect(screen.getByText("Not live")).toBeInTheDocument();
     });
   });
 });
