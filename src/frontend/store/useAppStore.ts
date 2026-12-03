@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
-import type { BasketRecommendationResponse, PortfolioState } from "../api/types";
+import type { BasketRecommendationResponse } from "../api/types";
+import type { PortfolioData } from "../components/portfolio/demoPortfolioData";
 
 export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
@@ -13,8 +14,7 @@ export interface AppStoreState {
   riskPersona: RiskPersona;
   currentBasket: BasketRecommendationResponse | null;
   activePortfolioId: string | null;
-  activePortfolio: any;
-  portfolios: any[];
+  portfolios: PortfolioData[];
   nitibotSessionId: string;
   learnedConcepts: Set<string>;
   isOnboarded: boolean;
@@ -37,8 +37,7 @@ export interface AppStoreState {
   logout: () => void;
   setCurrentBasket: (basket: BasketRecommendationResponse | null) => void;
   setActivePortfolioId: (id: string | null) => void;
-  setActivePortfolio: (portfolio: any) => void;
-  setPortfolios: (portfolios: any[]) => void;
+  setPortfolios: (portfolios: PortfolioData[]) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
@@ -134,7 +133,7 @@ function loadRiskPersona(): RiskPersona {
 }
 
 /** The portfolio the user has selected, or null when there is none. */
-export const selectActivePortfolio = (state: AppStoreState): PortfolioState | null =>
+export const selectActivePortfolio = (state: AppStoreState): PortfolioData | null =>
   state.portfolios.find((p) => p.portfolio_id === state.activePortfolioId) ?? null;
 
 const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
@@ -151,7 +150,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   isAuthenticated: !!initialSession,
   currentBasket: null,
   activePortfolioId: loadActivePortfolioId(),
-  activePortfolio: null,
   portfolios: loadPortfolios(),
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
   learnedConcepts: loadLearnedConcepts(),
@@ -199,7 +197,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     }
     set({ activePortfolioId });
   },
-  setActivePortfolio: (activePortfolio) => set({ activePortfolio }),
   setPortfolios: (portfolios) => {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));

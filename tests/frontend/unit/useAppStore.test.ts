@@ -11,7 +11,6 @@ describe("useAppStore Seam", () => {
       riskPersona: "Balanced",
       currentBasket: null,
       activePortfolioId: null,
-      activePortfolio: null,
       portfolios: [],
       nitibotSessionId: "session_test",
       learnedConcepts: new Set<string>(),
@@ -28,7 +27,6 @@ describe("useAppStore Seam", () => {
     expect(state.riskPersona).toBe("Balanced");
     expect(state.currentBasket).toBeNull();
     expect(state.activePortfolioId).toBeNull();
-    expect(state.activePortfolio).toBeNull();
     expect(state.portfolios).toEqual([]);
     expect(state.nitibotSessionId).toMatch(/^session_/);
     expect(state.learnedConcepts).toBeInstanceOf(Set);

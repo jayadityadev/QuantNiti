@@ -13,8 +13,8 @@ export interface PortfolioHoldingItem {
   pnl?: number;
   pnl_pct?: number;
   weight: number;
-  target_weight?: number;
-  prev_close_price?: number;
+  target_weight?: number | null;
+  prev_close_price?: number | null;
   pnl_1d: number;
   pnl_1d_pct: number;
   day_change_pct?: number;

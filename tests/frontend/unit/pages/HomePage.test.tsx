@@ -5,14 +5,14 @@ import { HashRouter } from "react-router-dom";
 import { HomePage } from "../../../../src/frontend/pages/HomePage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { mockApi, mockApiOffline } from "../../support/mockApi";
-import { HOME_ROUTES, REGIME } from "../../support/fixtures";
+import { HOME_ROUTES, PORTFOLIO, REGIME } from "../../support/fixtures";
 import { withRegime } from "../../support/withRegime";
 
 describe("HomePage", () => {
   beforeEach(() => {
     localStorage.clear();
     mockApi(HOME_ROUTES);
-    useAppStore.setState({ activePortfolio: null, portfolios: [], activePortfolioId: null, learnedConcepts: new Set() });
+    useAppStore.setState({ portfolios: [], activePortfolioId: null, learnedConcepts: new Set() });
   });
 
   const renderHomePage = () => render(<HashRouter>{withRegime(<HomePage />)}</HashRouter>);
@@ -73,6 +73,7 @@ describe("HomePage", () => {
     useAppStore.setState({
       portfolios: [
         {
+          ...PORTFOLIO,
           portfolio_id: "port_1",
           name: "Virtual Paper Basket",
           current_value: 54200,
@@ -81,8 +82,7 @@ describe("HomePage", () => {
           total_pnl_pct: 8.4,
           pnl_1d: 310,
           pnl_1d_pct: 0.6,
-          holdings: [],
-          benchmark_comparison: { alpha_vs_nifty: 3.2 },
+          benchmark_comparison: { portfolio_return_pct: 0, nifty_return_pct: 0, bank_fd_return_pct: 0, alpha_vs_nifty: 3.2, alpha_vs_fd: 0 },
         },
       ],
       activePortfolioId: "port_1",
@@ -99,18 +99,7 @@ describe("HomePage", () => {
 
   it("says alpha is not available instead of inventing one when the portfolio has no benchmark", () => {
     useAppStore.setState({
-      portfolios: [
-        {
-          portfolio_id: "port_1",
-          name: "Basket",
-          current_value: 50000,
-          total_pnl: 0,
-          total_pnl_pct: 0,
-          pnl_1d: 0,
-          pnl_1d_pct: 0,
-          holdings: [],
-        },
-      ],
+      portfolios: [{ ...PORTFOLIO, portfolio_id: "port_1", name: "Basket", benchmark_comparison: null }],
       activePortfolioId: "port_1",
     });
     renderHomePage();

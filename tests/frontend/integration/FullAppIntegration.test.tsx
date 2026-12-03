@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import App from "../../../src/frontend/App";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { mockApi } from "../support/mockApi";
-import { BASKET, EXPLORE_STOCKS, REGIME } from "../support/fixtures";
+import { BASKET, EXPLORE_STOCKS, PORTFOLIO, REGIME } from "../support/fixtures";
 import * as pwaService from "../../../src/frontend/services/pwaService";
 
 // Mock framer-motion for reliable, zero-latency integration testing
@@ -79,7 +79,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       riskPersona: "Balanced",
       horizon: "6M",
       capital: 50000,
-      activePortfolio: null,
       portfolios: [],
       activePortfolioId: null,
       currentBasket: null,
@@ -172,6 +171,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       useAppStore.setState({
         portfolios: [
           {
+            ...PORTFOLIO,
             portfolio_id: "port_active_1",
             name: "Virtual Paper Basket",
             current_value: 54500,
@@ -180,8 +180,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
             total_pnl_pct: 9.0,
             pnl_1d: 250,
             pnl_1d_pct: 0.5,
-            holdings: [],
-            benchmark_comparison: { alpha_vs_nifty: 4.2 },
+            benchmark_comparison: { portfolio_return_pct: 0, nifty_return_pct: 0, bank_fd_return_pct: 0, alpha_vs_nifty: 4.2, alpha_vs_fd: 0 },
           },
         ],
         activePortfolioId: "port_active_1",
@@ -291,6 +290,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
 
       const realPortfolio = {
+        ...PORTFOLIO,
         portfolio_id: "port_real_1",
         name: "Retirement 2050",
         initial_capital: 200000,
@@ -301,34 +301,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
         total_pnl_pct: 2.5,
         pnl_1d: 1200,
         pnl_1d_pct: 0.6,
-        max_drawdown_pct: 1.2,
-        holdings: [
-          {
-            symbol: "RELIANCE",
-            shares: 20,
-            avg_price: 2500,
-            current_price: 3000,
-            current_value: 60000,
-            pnl: 10000,
-            pnl_pct: 20.0,
-            weight: 0.3,
-            sector: "Energy",
-            regime_suitability: "BULL",
-          },
-        ],
-        benchmark_comparison: {
-          portfolio_return_pct: 2.5,
-          nifty_return_pct: 1.8,
-          bank_fd_return_pct: 0.8,
-          alpha_vs_nifty: 0.7,
-          alpha_vs_fd: 1.7,
-        },
-        initial_regime: "BULL_TRENDING",
-        current_regime: "BULL_TRENDING",
-        risk_persona: "Balanced",
         horizon: "12M",
-        created_at: new Date().toISOString(),
-        as_of_date: "2026-09-06",
       };
 
       useAppStore.setState({

@@ -90,7 +90,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
         let maxDrift = 0;
         let hasTargets = false;
         holdings.forEach((h) => {
-          if (h.target_weight !== undefined) {
+          if (h.target_weight != null) {
             hasTargets = true;
             const drift = Math.abs((h.weight - h.target_weight) * 100);
             if (drift > maxDrift) maxDrift = drift;
