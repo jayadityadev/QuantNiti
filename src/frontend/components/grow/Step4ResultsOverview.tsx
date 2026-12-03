@@ -17,6 +17,8 @@ export interface Step4ResultsOverviewProps {
   basket: BasketRecommendationResponse;
   onTrackInPortfolio: () => void;
   onBackToWizard: () => void;
+  /** True while the activation request is in flight: the Track button is disabled */
+  isTracking?: boolean;
   onSeeDeepDive?: () => void;
 }
 
@@ -34,6 +36,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
   basket,
   onTrackInPortfolio,
   onBackToWizard,
+  isTracking = false,
   onSeeDeepDive,
 }) => {
   const allocations = basket.allocations;
@@ -219,6 +222,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
         <PrimaryButton
           fullWidth
           onClick={onTrackInPortfolio}
+          loading={isTracking}
           icon={<Briefcase className="w-4 h-4" />}
         >
           Track in virtual paper portfolio

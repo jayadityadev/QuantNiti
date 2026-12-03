@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Sparkles, Wand2 } from "lucide-react";
@@ -63,9 +63,14 @@ export function GrowPage() {
     }
   };
 
+  // The server creates a portfolio per call, so a second press while one is pending must not send another
+  const activationPending = useRef(false);
   const handleTrackInPortfolio = async () => {
-    if (!activeBasket) return;
-    const portfolio = await activation.run(activeBasket.basket_id);
+    if (!activeBasket || activationPending.current) return;
+    activationPending.current = true;
+    const portfolio = await activation.run(activeBasket.basket_id).finally(() => {
+      activationPending.current = false;
+    });
     if (!portfolio) return;
     setPortfolios([portfolio, ...portfolios.filter((p) => p.portfolio_id !== portfolio.portfolio_id)]);
     setActivePortfolioId(portfolio.portfolio_id);
@@ -233,6 +238,7 @@ export function GrowPage() {
                 <Step4ResultsOverview
                   basket={activeBasket}
                   onTrackInPortfolio={handleTrackInPortfolio}
+                  isTracking={activation.loading}
                   onSeeDeepDive={() => goToStep(5)}
                   onBackToWizard={() => goToStep(1)}
                 />
@@ -253,6 +259,7 @@ export function GrowPage() {
                   basket={activeBasket}
                   onBackToResults={() => goToStep(4)}
                   onTrackInPortfolio={handleTrackInPortfolio}
+                  isTracking={activation.loading}
                 />
               </motion.div>
             )}

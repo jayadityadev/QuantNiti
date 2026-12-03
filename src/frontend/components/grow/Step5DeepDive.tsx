@@ -23,12 +23,15 @@ export interface Step5DeepDiveProps {
   basket: BasketRecommendationResponse;
   onBackToResults: () => void;
   onTrackInPortfolio: () => void;
+  /** True while the activation request is in flight: the Track button is disabled */
+  isTracking?: boolean;
 }
 
 export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
   basket,
   onBackToResults,
   onTrackInPortfolio,
+  isTracking = false,
 }) => {
   const openModal = useAppStore((state) => state.openModal);
   const reviews = useApi((signal) => getReviews("basket", basket.basket_id, signal), [basket.basket_id]);
@@ -287,6 +290,7 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
         <PrimaryButton
           fullWidth
           onClick={onTrackInPortfolio}
+          loading={isTracking}
           icon={<Briefcase className="w-4 h-4" />}
         >
           Track in Virtual Paper Portfolio

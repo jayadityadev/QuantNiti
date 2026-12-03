@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { GrowPage } from "../../../../src/frontend/components/grow/GrowPage";
@@ -202,5 +202,26 @@ describe("Grow guided flow and results", () => {
     expect(await screen.findByText("Basket expired.")).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("/grow");
     expect(useAppStore.getState().portfolios).toEqual([]);
+  });
+
+  it("a second Track press while activation is pending sends no second activation", async () => {
+    useAppStore.setState({ currentBasket: BASKET });
+    let release: (value: unknown) => void = () => {};
+    const fetchMock = mockApi({
+      ...routes(),
+      "POST /api/portfolios/activate": () => new Promise((resolve) => (release = resolve)).then(() => PORTFOLIO),
+    });
+    renderGrow();
+    const track = await screen.findByRole("button", { name: /Track in virtual paper portfolio/i });
+    fireEvent.click(track);
+    fireEvent.click(track);
+    await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolios/activate")).toHaveLength(1));
+    expect(screen.getByRole("button", { name: /Track in virtual paper portfolio/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Track in virtual paper portfolio/i }));
+
+    release(undefined);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/portfolio"));
+    expect(callsTo(fetchMock, "POST /api/portfolios/activate")).toHaveLength(1);
+    expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([PORTFOLIO.portfolio_id]);
   });
 });
