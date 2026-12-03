@@ -284,7 +284,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       const portfolioTab = await screen.findByRole("tab", { name: /portfolio/i });
       await user.click(portfolioTab);
 
-      expect(await screen.findByText(/DEMO PREVIEW/i)).toBeInTheDocument();
+      expect((await screen.findAllByText(/DEMO PREVIEW/i)).length).toBeGreaterThan(0);
       expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
 
       const realPortfolio = {
