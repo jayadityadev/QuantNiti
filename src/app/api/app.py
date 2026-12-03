@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
 from typing import List, Optional
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -53,8 +53,12 @@ def create_app(
     nitibot_service: Optional[NitiBotService] = None,
     alert_service: Optional[AlertService] = None,
     review_service: Optional[ReviewService] = None,
+    static_dir: Optional[Path] = None,
 ) -> FastAPI:
-    """Create and configure the FastAPI application instance."""
+    """Create and configure the FastAPI application instance.
+
+    `static_dir` defaults to the package's static folder (with the Vite build in its `dist`).
+    """
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI):
         logger = logging.getLogger("uvicorn.error")
@@ -167,7 +171,7 @@ def create_app(
     app.state.tick_stream = MarketTickStream(market_service=market_svc)
 
     # Static assets directory - Vite React SPA bundle
-    static_dir = Path(__file__).resolve().parent.parent / "static"
+    static_dir = static_dir or Path(__file__).resolve().parent.parent / "static"
     dist_dir = static_dir / "dist"
     vite_index = dist_dir / "index.html"
 
@@ -245,6 +249,11 @@ def create_app(
     if static_dir.exists() and vite_index.exists():
         @app.get("/{full_path:path}", response_class=FileResponse, include_in_schema=False)
         async def serve_spa_fallback(full_path: str):
+            # An unknown API path is an API 404 (JSON), never the app's HTML with a 200
+            api_root = settings.api_prefix.strip("/")
+            if full_path == api_root or full_path.startswith(api_root + "/"):
+                raise HTTPException(status_code=404, detail="Not Found")
+
             # Guard against directory traversal attacks (../)
             try:
                 resolved_dist = (dist_dir / full_path).resolve()
