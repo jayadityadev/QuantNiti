@@ -132,12 +132,16 @@ def _issue_refresh_token(db: Session, user: User) -> str:
 
 
 def _auth_response(db: Session, user: User) -> AuthResponse:
-    return AuthResponse(
+    response = AuthResponse(
         access_token=create_access_token(subject=user.id, extra_claims={"email": user.email}),
         refresh_token=_issue_refresh_token(db, user),
         token_type="bearer",
         user=_build_user_response(user),
     )
+    # Commit before answering: get_db's own commit runs only after the response is sent, and the
+    # client may use these tokens (which name the new user and refresh-token rows) at once.
+    db.commit()
+    return response
 
 
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -226,11 +230,13 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
             detail="User account no longer active or found.",
         )
 
-    return TokenRefreshResponse(
+    response = TokenRefreshResponse(
         access_token=create_access_token(subject=user.id, extra_claims={"email": user.email}),
         refresh_token=_issue_refresh_token(db, user),
         token_type="bearer",
     )
+    db.commit()  # the old token is spent and the new one usable before the client sees it (see _auth_response)
+    return response
 
 
 @router.get("/auth/me", response_model=MeResponse)

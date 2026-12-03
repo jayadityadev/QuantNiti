@@ -130,3 +130,35 @@ def test_sessions_on_two_devices_refresh_independently(client):
 
     assert client.post("/api/auth/refresh", json={"refresh_token": phone["refresh_token"]}).status_code == 200
     assert client.post("/api/auth/refresh", json={"refresh_token": laptop["refresh_token"]}).status_code == 200
+
+
+# ---------------------------------------------------------------- writes are durable before the answer
+
+def test_tokens_are_only_handed_out_once_their_rows_are_committed(tmp_path, session_factory):
+    """FastAPI runs a yield dependency's exit code after the response is sent, so get_db's commit
+    can land after the client already has (and uses) its new tokens. The auth routes commit first."""
+    from sqlalchemy import select
+
+    from app.db.models import RefreshTokenRecord, User
+    from app.db.session import get_db
+
+    def session_without_late_commit():
+        with session_factory() as session:
+            yield session  # no commit here: anything not committed by the route is lost
+
+    market = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=tmp_path / "c"))
+    app = create_app(service=market)
+    app.dependency_overrides[get_db] = session_without_late_commit
+    client = TestClient(app)
+
+    registered = _register(client, "durable@example.invalid")
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {registered['access_token']}"}).json()
+    assert me["is_guest"] is False
+
+    login = client.post("/api/auth/login", json={"email": "durable@example.invalid", "password": "Password123!"})
+    refreshed = client.post("/api/auth/refresh", json={"refresh_token": login.json()["refresh_token"]})
+    assert refreshed.status_code == 200
+    assert client.post("/api/auth/refresh", json={"refresh_token": refreshed.json()["refresh_token"]}).status_code == 200
+    with session_factory() as session:
+        assert session.scalar(select(User).where(User.email == "durable@example.invalid")) is not None
+        assert len(session.scalars(select(RefreshTokenRecord)).all()) == 2  # register's and the last one
