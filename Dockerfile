@@ -48,7 +48,6 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 # Copy built frontend assets from Stage 1 into the static directory
 COPY --from=frontend-builder /build/src/app/static/dist/ ./src/app/static/dist/
-COPY --from=frontend-builder /build/src/app/static/sw.js ./src/app/static/sw.js
 
 # Configure environment variables
 ENV PYTHONUNBUFFERED=1 \

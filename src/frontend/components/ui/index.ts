@@ -9,3 +9,4 @@ export * from "./ProgressBar";
 export * from "./AnimatedNumber";
 export * from "./RegimeBadge";
 export * from "./AsyncState";
+export * from "./IconTile";

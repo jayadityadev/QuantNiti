@@ -6,6 +6,8 @@ import { getAlerts } from "../../api/endpoints";
 import type { SmartAlertType } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
+import { formatDateTime } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface NotificationDrawerProps {
   isOpen: boolean;
@@ -13,11 +15,6 @@ interface NotificationDrawerProps {
 }
 
 const POLL_INTERVAL_MS = 45000;
-
-function formatWhen(timestamp: string): string {
-  const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
-}
 
 /** Each filter pill and the backend alert types it shows */
 const CATEGORY_TYPES: Record<string, SmartAlertType[] | null> = {
@@ -61,9 +58,9 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Bell className="w-4 h-4" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-semibold text-ink text-base">Smart Notifications</h3>
             <p className="text-[11px] text-ink-muted">Quantitative Risk &amp; Regime Monitor</p>
@@ -127,10 +124,17 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </p>
         )}
 
+        {/* A failed background refresh keeps the list already loaded and says so here */}
+        {alerts.data && alerts.error && (
+          <p role="status" className="text-xs text-ink-muted">
+            Could not refresh alerts. Showing the last list loaded.
+          </p>
+        )}
+
         {/* Notification List */}
         <AsyncState
           loading={alerts.loading && !alerts.data}
-          error={alerts.error}
+          error={alerts.data ? null : alerts.error}
           onRetry={alerts.refetch}
           isEmpty={notifications.length === 0}
           emptyTitle="No alerts right now"
@@ -190,7 +194,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                         {!isRead && (
                           <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                         )}
-                        <span className="text-[10px] text-ink-muted">{formatWhen(item.timestamp)}</span>
+                        <span className="text-[10px] text-ink-muted">{formatDateTime(item.timestamp)}</span>
                       </div>
                     </div>
 

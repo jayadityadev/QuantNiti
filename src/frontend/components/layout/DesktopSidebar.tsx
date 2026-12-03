@@ -18,6 +18,7 @@ import { NavTab, useActiveTab } from "../../hooks/useActiveTab";
 import { useTheme } from "../../context/ThemeContext";
 import { useRegime } from "../../context/RegimeContext";
 import { useMarketClock } from "../../hooks/useMarketClock";
+import { BRAND_ICON_URL } from "../ui/brandIcon";
 
 interface NavItem {
   id: NavTab;
@@ -95,7 +96,7 @@ export const DesktopSidebar: React.FC = () => {
           aria-label="Terminal Home"
         >
           <div className="w-9 h-9 rounded-input bg-graphite border border-rule-strong p-1 flex items-center justify-center shrink-0">
-            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="Logo" className="w-full h-full rounded-[6px] object-cover" />
+            <img src={BRAND_ICON_URL} alt="Logo" className="w-full h-full rounded-[6px] object-cover" />
           </div>
           <div className="flex flex-col">
             <span className="font-display font-semibold text-base tracking-tight leading-none text-ink group-hover:text-accent transition-colors whitespace-nowrap">

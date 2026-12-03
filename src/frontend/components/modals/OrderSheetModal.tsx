@@ -3,8 +3,10 @@ import { FileText, Copy, Check, Download } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { GhostButton } from "../ui/GhostButton";
-import { PortfolioData } from "../portfolio/demoPortfolioData";
+import type { PortfolioData } from "../../api/portfolioTypes";
 import { calculateIndianStatutoryFriction } from "../../utils/friction";
+import { formatRupees } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface OrderSheetModalProps {
   isOpen: boolean;
@@ -82,9 +84,9 @@ export const OrderSheetModal: React.FC<OrderSheetModalProps> = ({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <FileText className="w-4 h-4" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-semibold text-ink text-base">
               1-Click Broker Order Sheet
@@ -157,25 +159,25 @@ export const OrderSheetModal: React.FC<OrderSheetModalProps> = ({
             <div className="p-2.5 rounded-input bg-[var(--bg-card)]">
               <span className="text-ink-muted block text-[10px]">STT (0.1%)</span>
               <span className="font-semibold text-ink font-mono num">
-                ₹{Math.round(friction.stt).toLocaleString("en-IN")}
+                {formatRupees(friction.stt)}
               </span>
             </div>
             <div className="p-2.5 rounded-input bg-[var(--bg-card)]">
               <span className="text-ink-muted block text-[10px]">Stamp (0.015%)</span>
               <span className="font-semibold text-ink font-mono num">
-                ₹{Math.round(friction.stampDuty).toLocaleString("en-IN")}
+                {formatRupees(friction.stampDuty)}
               </span>
             </div>
             <div className="p-2.5 rounded-input bg-[var(--bg-card)]">
               <span className="text-ink-muted block text-[10px]">GST (18%)</span>
               <span className="font-semibold text-ink font-mono num">
-                ₹{Math.round(friction.gst).toLocaleString("en-IN")}
+                {formatRupees(friction.gst)}
               </span>
             </div>
             <div className="p-2.5 rounded-input bg-[var(--bg-card)]">
               <span className="text-ink-muted block text-[10px]">Slippage (5 bps)</span>
               <span className="font-semibold text-ink font-mono num">
-                ₹{Math.round(friction.slippage).toLocaleString("en-IN")}
+                {formatRupees(friction.slippage)}
               </span>
             </div>
           </div>

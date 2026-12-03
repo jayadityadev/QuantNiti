@@ -11,7 +11,7 @@ import { AllocationDonut } from "./AllocationDonut";
 import type { BasketRecommendationResponse, RupeeGrowthTier } from "../../api/types";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { GhostButton } from "../ui/GhostButton";
-import { formatRupees } from "../../utils/formatters";
+import { NOT_AVAILABLE, formatPercent, formatRupees, formatSignedPercent } from "../../utils/formatters";
 
 export interface Step4ResultsOverviewProps {
   basket: BasketRecommendationResponse;
@@ -22,13 +22,12 @@ export interface Step4ResultsOverviewProps {
   onSeeDeepDive?: () => void;
 }
 
-const NOT_AVAILABLE = "Not available";
 
 function scenarioDisplay(tier: RupeeGrowthTier): { value: string; returnLabel: string } {
   const pct = tier.expected_return_pct;
   return {
     value: formatRupees(tier.projected_value),
-    returnLabel: `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`,
+    returnLabel: formatSignedPercent(pct, 1),
   };
 }
 
@@ -90,7 +89,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
                 <span>Cash buffer</span>
               </div>
               <p className="font-mono font-tabular text-sm font-semibold text-profit">
-                {formatRupees(cashBuffer)} ({cashBufferPct.toFixed(1)}%)
+                {formatRupees(cashBuffer)} ({formatPercent(cashBufferPct, 1)})
               </p>
             </div>
 
@@ -156,7 +155,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
 
                   <div className="text-right shrink-0 ml-2">
                     <span className="font-mono font-tabular text-xs sm:text-sm font-semibold text-accent">
-                      {weightPct.toFixed(1)}%
+                      {formatPercent(weightPct, 1)}
                     </span>
                   </div>
                 </div>

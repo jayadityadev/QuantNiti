@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Calculator, ArrowUpRight } from "lucide-react";
-import { GlassCard, AnimatedNumber } from "../ui";
+import { AnimatedNumber, GlassCard, IconTile } from "../ui";
+import { formatIndianNumber, formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface CompoundingVisualizerProps {
   className?: string;
@@ -45,9 +46,9 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Calculator className="w-4 h-4 text-accent" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-bold text-sm tracking-tight text-ink">
               Compounding Visualizer
@@ -80,7 +81,7 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
               Monthly SIP
             </label>
             <span className="font-mono font-tabular text-accent">
-              ₹{sipAmount.toLocaleString("en-IN")}
+              {formatRupees(sipAmount)}
             </span>
           </div>
           <input
@@ -153,7 +154,7 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
             ₹
             <AnimatedNumber
               value={futureValue}
-              formatter={(v) => Math.round(v).toLocaleString("en-IN")}
+              formatter={(v) => formatIndianNumber(v)}
             />
           </span>
         </div>
@@ -164,7 +165,7 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
               Invested capital
             </span>
             <span className="text-xs font-bold font-mono font-tabular text-ink">
-              ₹{totalInvested.toLocaleString("en-IN")}
+              {formatRupees(totalInvested)}
             </span>
           </div>
 
@@ -174,7 +175,7 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
             </span>
             <span className="text-xs font-bold font-mono font-tabular text-profit flex items-center gap-0.5">
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              ₹{totalGain.toLocaleString("en-IN")} (+{gainPercentage.toFixed(0)}%)
+              {formatRupees(totalGain)} (+{formatPercent(gainPercentage, 0)})
             </span>
           </div>
         </div>

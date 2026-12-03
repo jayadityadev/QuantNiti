@@ -6,8 +6,8 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
-import { LearningHub } from "../components/home/LearningHub";
-import { VideoFacades } from "../components/home/VideoFacades";
+import { LearningHub } from "../components/learn/LearningHub";
+import { VideoFacades } from "../components/learn/VideoFacades";
 import { GlassCard } from "../components/ui/GlassCard";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { StrategyShootout } from "../components/explore/StrategyShootout";
@@ -15,6 +15,8 @@ import { AsyncState } from "../components/ui/AsyncState";
 import { compareStrategies, getExploreStocks } from "../api/endpoints";
 import { useApi } from "../hooks/useApi";
 import { useNavigate } from "react-router-dom";
+import { NOT_AVAILABLE, formatPercent, formatSignedPercent } from "../utils/formatters";
+import { IconTile } from "../components/ui";
 
 export const LearnPage: React.FC = () => {
   const navigate = useNavigate();
@@ -55,9 +57,9 @@ export const LearnPage: React.FC = () => {
           <GlassCard className="p-5 sm:p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+                <IconTile>
                   <Wrench className="w-4 h-4" />
-                </div>
+                </IconTile>
                 <div className="min-w-0">
                   <h2 className="font-display font-semibold text-base tracking-tight text-ink">
                     Algorithmic Strategy Lab
@@ -159,16 +161,16 @@ export const LearnPage: React.FC = () => {
                               }`}
                             >
                               {returnVal != null
-                                ? `${returnVal > 0 ? "+" : ""}${returnVal.toFixed(1)}%`
-                                : "Not available"}
+                                ? formatSignedPercent(returnVal, 1)
+                                : NOT_AVAILABLE}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-ink">
-                              {item.sharpe_ratio != null ? item.sharpe_ratio.toFixed(2) : "Not available"}
+                              {item.sharpe_ratio != null ? item.sharpe_ratio.toFixed(2) : NOT_AVAILABLE}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-loss">
                               {item.max_drawdown_pct != null
-                                ? `${item.max_drawdown_pct.toFixed(1)}%`
-                                : "Not available"}
+                                ? formatPercent(item.max_drawdown_pct, 1)
+                                : NOT_AVAILABLE}
                             </td>
                           </tr>
                         );

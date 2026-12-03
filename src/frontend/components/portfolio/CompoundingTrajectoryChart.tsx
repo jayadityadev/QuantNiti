@@ -15,7 +15,7 @@ import {
 import { Line } from "react-chartjs-2";
 import { TrendingUp } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
-import { CompoundingTrajectoryData } from "./demoPortfolioData";
+import type { CompoundingTrajectoryData } from "../../api/portfolioTypes";
 import { formatRupees } from "../../utils/formatters";
 import { useTheme } from "../../context/ThemeContext";
 
@@ -216,7 +216,7 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
           callbacks: {
             label: (context: TooltipItem<"line">) => {
               const val = context.parsed.y ?? 0;
-              return ` ${context.dataset.label}: ₹${val.toLocaleString("en-IN")}`;
+              return ` ${context.dataset.label}: ${formatRupees(val, 3)}`;
             },
           },
         },
@@ -302,13 +302,13 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
         <div className="p-2.5 rounded-input bg-paper-2">
           <span className="text-[11px] text-ink-muted block">10Y Base Case (Q50)</span>
           <span className="font-semibold text-accent font-mono num">
-            ₹{tenYearMedian.toLocaleString("en-IN")}
+            {formatRupees(tenYearMedian, 3)}
           </span>
         </div>
         <div className="p-2.5 rounded-input bg-paper-2">
           <span className="text-[11px] text-ink-muted block">10Y 7% Bank FD</span>
           <span className="font-semibold text-warning font-mono num">
-            ₹{tenYearFd.toLocaleString("en-IN")}
+            {formatRupees(tenYearFd, 3)}
           </span>
         </div>
         <div className="col-span-2 sm:col-span-1 p-2.5 rounded-input bg-paper-2">

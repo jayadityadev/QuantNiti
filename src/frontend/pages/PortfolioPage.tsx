@@ -1,44 +1,23 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
-import { useAppStore, RiskPersona } from "../../store/useAppStore";
-import { AsyncState } from "../ui/AsyncState";
-import { getCompounding, getPortfolios } from "../../api/endpoints";
-import { useApi } from "../../hooks/useApi";
-import { DemoPortfolio } from "./DemoPortfolio";
-import { PortfolioHeroCard } from "./PortfolioHeroCard";
-import { HoldingsTable } from "./HoldingsTable";
-import { RebalanceBanner } from "./RebalanceBanner";
-import { CompoundingTrajectoryChart } from "./CompoundingTrajectoryChart";
-import { CreatePortfolioModal } from "./CreatePortfolioModal";
-import { PrimaryButton } from "../ui/PrimaryButton";
-import { marketStream, MarketTick } from "../../services/marketStream";
-import { PortfolioData, PortfolioHoldingItem } from "./demoPortfolioData";
+import { useAppStore, RiskPersona } from "../store/useAppStore";
+import { AsyncState } from "../components/ui/AsyncState";
+import { getCompounding, getPortfolios } from "../api/endpoints";
+import { useApi } from "../hooks/useApi";
+import { DemoPortfolio } from "../components/portfolio/DemoPortfolio";
+import { PortfolioHeroCard } from "../components/portfolio/PortfolioHeroCard";
+import { HoldingsTable } from "../components/portfolio/HoldingsTable";
+import { RebalanceBanner } from "../components/portfolio/RebalanceBanner";
+import { CompoundingTrajectoryChart } from "../components/portfolio/CompoundingTrajectoryChart";
+import { CreatePortfolioModal } from "../components/portfolio/CreatePortfolioModal";
+import { PrimaryButton } from "../components/ui/PrimaryButton";
+import type { PortfolioData } from "../api/portfolioTypes";
+import { loadDeletedPortfolioIds, rememberDeletedPortfolio } from "../components/portfolio/deletedPortfolios";
+import { useLivePortfolioPrices } from "../components/portfolio/useLivePortfolioPrices";
 
 /** Portfolios made on this device have no server record, so the server must not be asked about them. */
 const LOCAL_PORTFOLIO_PREFIX = "local_";
-
-/** Server portfolios deleted on this device. Deletion is device-local, so they are kept out of the next server merge. */
-const DELETED_PORTFOLIOS_STORAGE_KEY = "quantniti_deleted_portfolio_ids";
-
-function loadDeletedPortfolioIds(): Set<string> {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(DELETED_PORTFOLIOS_STORAGE_KEY) ?? "[]");
-    return new Set(Array.isArray(parsed) ? parsed : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function rememberDeletedPortfolio(portfolioId: string): void {
-  const ids = loadDeletedPortfolioIds();
-  ids.add(portfolioId);
-  try {
-    window.localStorage.setItem(DELETED_PORTFOLIOS_STORAGE_KEY, JSON.stringify([...ids]));
-  } catch {
-    // Storage unavailable: the portfolio may come back on the next visit
-  }
-}
 
 export const PortfolioPage: React.FC = () => {
   const navigate = useNavigate();
@@ -71,76 +50,7 @@ export const PortfolioPage: React.FC = () => {
     typedPortfolios[0] ||
     null;
 
-  // Re-subscribe when the set of held symbols changes, not only when its size does
-  const holdingSymbolsKey = (activePortfolio?.holdings ?? [])
-    .map((h) => h.symbol.replace(".NS", "").toUpperCase())
-    .sort()
-    .join(",");
-
-  // Real-time market tick subscription for live holdings and portfolio PnL
-  useEffect(() => {
-    if (!activePortfolio || !activePortfolio.holdings || activePortfolio.holdings.length === 0) {
-      return;
-    }
-
-    const holdingSymbols = new Set(
-      activePortfolio.holdings.map((h) => h.symbol.replace(".NS", "").toUpperCase())
-    );
-
-    const unsubscribe = marketStream.subscribe((tick: MarketTick) => {
-      const cleanSym = tick.symbol.replace(".NS", "").toUpperCase();
-      if (!holdingSymbols.has(cleanSym)) {
-        return;
-      }
-
-      // Prices are live-only, so they go into the store without writing the device copy on every tick
-      useAppStore.setState((state) => ({
-        portfolios: state.portfolios.map((p) => {
-          if (p.portfolio_id !== activePortfolio.portfolio_id) return p;
-
-          const updatedHoldings: PortfolioHoldingItem[] = p.holdings.map((h) => {
-            if (h.symbol.replace(".NS", "").toUpperCase() === cleanSym) {
-              const newPrice = tick.price;
-              const newCurrentVal = Math.round(h.shares * newPrice);
-              const unrealizedPnl = newCurrentVal - h.invested_amount;
-              const unrealizedPnlPct =
-                h.invested_amount > 0 ? (unrealizedPnl / h.invested_amount) * 100 : 0;
-              return {
-                ...h,
-                current_price: newPrice,
-                current_value: newCurrentVal,
-                unrealized_pnl: unrealizedPnl,
-                unrealized_pnl_pct: parseFloat(unrealizedPnlPct.toFixed(2)),
-              };
-            }
-            return h;
-          });
-
-          const totalHoldingsVal = updatedHoldings.reduce(
-            (sum, h) => sum + (h.current_value || 0),
-            0
-          );
-          const totalVal = totalHoldingsVal + (p.cash || 0);
-          const totalPnl = totalVal - p.initial_capital;
-          const totalPnlPct = p.initial_capital > 0 ? (totalPnl / p.initial_capital) * 100 : 0;
-
-          return {
-            ...p,
-            holdings: updatedHoldings,
-            current_value: totalVal,
-            total_pnl: totalPnl,
-            total_pnl_pct: parseFloat(totalPnlPct.toFixed(2)),
-          };
-        }),
-      }));
-    });
-
-    marketStream.connect();
-
-    return () => {
-      unsubscribe();
-    };
-  }, [activePortfolio?.portfolio_id, holdingSymbolsKey]);
+  useLivePortfolioPrices(activePortfolio);
 
   // Compounding projection for the active portfolio. It is computed from the server's valuation when the server
   // holds this portfolio, so it follows a server refresh, but not every live tick.

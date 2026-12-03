@@ -2,9 +2,10 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Flame, ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
-import { GlassCard, AsyncState } from "../ui";
+import { AsyncState, GlassCard, IconTile } from "../ui";
 import { getExploreStocks } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
+import { formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface TopRecommendationsProps {
   className?: string;
@@ -22,9 +23,9 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
     <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Flame className="w-4 h-4 text-accent" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Top Regime Picks
@@ -87,7 +88,7 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
 
                   <div className="flex flex-col items-end shrink-0">
                     <span className="text-xs font-semibold font-mono font-tabular text-ink">
-                      ₹{stock.current_price.toLocaleString("en-IN", { maximumFractionDigits: 1 })}
+                      {formatRupees(stock.current_price, 1)}
                     </span>
                     <span
                       className={`text-xs font-medium font-mono font-tabular flex items-center gap-0.5 ${
@@ -97,7 +98,7 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
                       <GrowthIcon className="w-3 h-3 shrink-0" />
                       <span>
                         {growth >= 0 ? "+" : ""}
-                        {growth.toFixed(1)}%
+                        {formatPercent(growth, 1)}
                       </span>{" "}
                       <span className="font-body text-ink-muted">(6M)</span>
                     </span>

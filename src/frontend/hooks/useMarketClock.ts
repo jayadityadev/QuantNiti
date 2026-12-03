@@ -4,8 +4,8 @@ import { useAppStore } from "../store/useAppStore";
 
 export function useMarketClock(): MarketSessionInfo {
   const [session, setSession] = useState<MarketSessionInfo>(() => evaluateMarketSession());
-  const lastTickTimestamp = useAppStore((state: any) => state.lastTickTimestamp || null);
-  const isResyncing = useAppStore((state: any) => state.isResyncing || false);
+  const lastTickTimestamp = useAppStore((state) => state.lastTickTimestamp);
+  const isResyncing = useAppStore((state) => state.isResyncing);
 
   useEffect(() => {
     // Immediate evaluation

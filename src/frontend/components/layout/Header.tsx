@@ -7,6 +7,7 @@ import { useRegime } from "../../context/RegimeContext";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
+import { BRAND_ICON_URL } from "../ui/brandIcon";
 
 export function Header() {
   const { theme, toggleTheme } = useTheme();
@@ -71,7 +72,7 @@ export function Header() {
           aria-label="QuantNiti Home"
         >
           <div className="w-8 h-8 rounded-input bg-paper-2 border border-rule overflow-hidden flex items-center justify-center shrink-0 transition-colors group-hover:border-accent/40">
-            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="QuantNiti Logo" className="w-full h-full object-cover" />
+            <img src={BRAND_ICON_URL} alt="QuantNiti Logo" className="w-full h-full object-cover" />
           </div>
           <div className="flex flex-col">
             <span className="font-display font-semibold text-sm tracking-tight leading-none text-ink group-hover:text-accent transition-colors whitespace-nowrap">

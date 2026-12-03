@@ -6,6 +6,7 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { useRegime } from "../../context/RegimeContext";
+import { IconTile } from "../ui";
 
 interface ChatMessage {
   id: string;
@@ -101,9 +102,9 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
       onClose={onClose}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Bot className="w-4 h-4" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-display font-semibold text-ink text-base">NitiBot AI</span>

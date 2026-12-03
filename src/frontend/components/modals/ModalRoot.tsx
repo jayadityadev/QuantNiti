@@ -1,28 +1,12 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bot } from "lucide-react";
-import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
+import { ModalPayloads, selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { NitiBotModal } from "./NitiBotModal";
 import { NotificationDrawer } from "./NotificationDrawer";
 import { WriteReviewModal } from "./WriteReviewModal";
-import { ConceptDetailModal, ConceptDetailData } from "./ConceptDetailModal";
 import { CompetitorBenchmarkModal } from "./CompetitorBenchmarkModal";
 import { OrderSheetModal } from "./OrderSheetModal";
-import type { PortfolioData } from "../portfolio/demoPortfolioData";
-
-const PortfolioReportCard = React.lazy(() =>
-  import("./PortfolioReportCard").then((mod) => ({
-    default: mod.PortfolioReportCard,
-  }))
-);
-
-interface ModalPayloadShape {
-  targetType?: "stock" | "basket" | "portfolio" | "strategy" | "platform";
-  targetId?: string;
-  onSuccess?: () => void;
-  concept?: ConceptDetailData | null;
-  portfolio?: PortfolioData | null;
-}
 
 export const ModalRoot: React.FC = () => {
   const activeModal = useAppStore((state) => state.activeModal);
@@ -45,8 +29,9 @@ export const ModalRoot: React.FC = () => {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [activeModal, closeModal]);
 
-  const payload = (modalPayload ?? null) as ModalPayloadShape | null;
-  const currentPortfolio = ((activePortfolio ?? portfolios[0] ?? null) as unknown) as PortfolioData | null;
+  const review = activeModal === "review" ? (modalPayload as ModalPayloads["review"] | null) : null;
+  const orderSheet = activeModal === "orderSheet" ? (modalPayload as ModalPayloads["orderSheet"] | null) : null;
+  const currentPortfolio = activePortfolio ?? portfolios[0] ?? null;
 
   return (
     <>
@@ -66,45 +51,30 @@ export const ModalRoot: React.FC = () => {
       <WriteReviewModal
         isOpen={activeModal === "review"}
         onClose={closeModal}
-        targetType={payload?.targetType}
-        targetId={payload?.targetId}
-        onSuccess={modalPayload?.onSuccess}
+        targetType={review?.targetType}
+        targetId={review?.targetId}
+        onSuccess={review?.onSuccess}
       />
 
-      {/* 4. Financial Literacy Concept Detail Modal */}
-      <ConceptDetailModal
-        isOpen={activeModal === "concept"}
-        onClose={closeModal}
-        concept={payload?.concept}
-      />
-
-      {/* 5. Competitor Benchmark Modal */}
+      {/* 4. Competitor Benchmark Modal */}
       <CompetitorBenchmarkModal
         isOpen={activeModal === "competitors"}
         onClose={closeModal}
         onNavigateToGrow={() => {
-          closeModal();
-          navigate("/grow");
+          // The sheet's history entry becomes the Grow page, so Back does not return to a closed sheet
+          useAppStore.setState({ activeModal: null, modalPayload: null });
+          navigate("/grow", { replace: true });
         }}
       />
 
-      {/* 6. 1-Click Broker Order Sheet Modal */}
+      {/* 5. 1-Click Broker Order Sheet Modal */}
       <OrderSheetModal
         isOpen={activeModal === "orderSheet"}
         onClose={closeModal}
-        portfolio={payload?.portfolio || currentPortfolio}
+        portfolio={orderSheet?.portfolio || currentPortfolio}
       />
 
-      {/* 7. Portfolio Audit Report Card */}
-      <React.Suspense fallback={null}>
-        <PortfolioReportCard
-          isOpen={activeModal === "reportCard"}
-          onClose={closeModal}
-          portfolio={payload?.portfolio || currentPortfolio}
-        />
-      </React.Suspense>
-
-      {/* 8. Floating NitiBot FAB button (Mobile only: desktop uses sidebar launcher) */}
+      {/* 6. Floating NitiBot FAB button (Mobile only: desktop uses sidebar launcher) */}
       <div className="md:hidden fixed bottom-24 right-4 z-40">
         <button
           type="button"

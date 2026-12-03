@@ -86,3 +86,15 @@ def test_desktop_responsive_css_rules():
     assert len(dist_css) > 0, "Production CSS bundle must exist in dist/assets"
     css_content = dist_css[0].read_text(encoding="utf-8")
     assert len(css_content) > 0
+
+
+def test_service_worker_route_prefers_the_built_worker(tmp_path):
+    """/sw.js must serve the worker the Vite build wrote, which lists the current asset hashes."""
+    from app.api.app import service_worker_path
+
+    (tmp_path / "sw.js").write_text("// tracked fallback", encoding="utf-8")
+    assert service_worker_path(tmp_path) == tmp_path / "sw.js"
+
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "sw.js").write_text("// built", encoding="utf-8")
+    assert service_worker_path(tmp_path) == tmp_path / "dist" / "sw.js"

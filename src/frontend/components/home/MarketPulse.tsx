@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { GlassCard, AnimatedNumber, AsyncState } from "../ui";
+import { AnimatedNumber, AsyncState, GlassCard, IconTile } from "../ui";
 import { marketStream, MarketTick } from "../../services/marketStream";
 import { getQuote } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { useMarketClock } from "../../hooks/useMarketClock";
+import { formatPercent } from "../../utils/formatters";
 
 export interface MarketPulseProps {
   className?: string;
@@ -62,9 +63,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Activity className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               NIFTY 50
@@ -126,7 +127,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
               <span>
                 {isPositive ? "+" : ""}
                 {reading.change.toFixed(2)} ({isPositive ? "+" : ""}
-                {reading.changePct.toFixed(2)}%)
+                {formatPercent(reading.changePct, 2)})
               </span>
             </div>
           </div>

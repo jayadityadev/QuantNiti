@@ -58,6 +58,21 @@ describe("NotificationDrawer", () => {
     expect(await screen.findByText("Regime changed to Sideways")).toBeInTheDocument();
   });
 
+  it("keeps the loaded list and shows a small notice when a background refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    render(<NotificationDrawer isOpen={true} onClose={() => {}} />);
+    expect(await screen.findByText("Regime changed to Sideways")).toBeInTheDocument();
+
+    mockApiOffline();
+    await act(async () => {
+      vi.advanceTimersByTime(45000);
+    });
+
+    expect(await screen.findByText(/could not refresh alerts/i)).toBeInTheDocument();
+    expect(screen.getByText("Regime changed to Sideways")).toBeInTheDocument();
+    expect(screen.queryByText("Can't reach the QuantNiti server")).not.toBeInTheDocument();
+  });
+
   it("shows an empty state when there are no alerts", async () => {
     mockApi({ "GET /api/alerts": { alerts: [], total: 0, unread_count: 0 } });
     render(<NotificationDrawer isOpen={true} onClose={() => {}} />);

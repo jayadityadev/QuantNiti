@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
-import { PortfolioHolding } from "./demoPortfolioData";
+import type { PortfolioHolding } from "../../api/portfolioTypes";
 import { useMarketClock } from "../../hooks/useMarketClock";
+import { NOT_AVAILABLE, formatPercent } from "../../utils/formatters";
 
-const NOT_AVAILABLE = "Not available";
 
 export interface RiskProvenanceMetrics {
   syncStatus?: string;
@@ -182,8 +182,8 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
           {derived.var1d === null
             ? NOT_AVAILABLE
             : derived.var1d > 0
-            ? `-${derived.var1d.toFixed(2)}%`
-            : `${derived.var1d.toFixed(2)}%`}
+            ? `-${formatPercent(derived.var1d, 2)}`
+            : `${formatPercent(derived.var1d, 2)}`}
         </span>
       </div>
 
@@ -198,7 +198,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
         {derived.sectorConcentration ? (
           <>
             <span className="font-semibold text-ink font-mono num">
-              {derived.sectorConcentration.weightPct.toFixed(1)}%
+              {formatPercent(derived.sectorConcentration.weightPct, 1)}
             </span>
             <span className="text-ink-2">{derived.sectorConcentration.sector}</span>
           </>
@@ -228,7 +228,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
                   : "text-loss bg-loss-dim"
               }`}
             >
-              ±{derived.targetDriftPct.toFixed(1)}%
+              ±{formatPercent(derived.targetDriftPct, 1)}
             </span>
             <span
               className={`font-medium ${

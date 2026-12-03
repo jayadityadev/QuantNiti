@@ -3,6 +3,8 @@ import { Layers, Trophy, Check, RefreshCw } from "lucide-react";
 import { getShootout } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { AsyncState } from "../ui/AsyncState";
+import { formatPercent, formatSignedPercent } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface ShootoutCurvePoint {
   date: string;
@@ -142,9 +144,9 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
       {/* Header and Toggle Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rule">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Layers className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Multi-Strategy Shootout
@@ -344,7 +346,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-ink"
                         }`}
                       >
-                        {strat.cagr > 0 ? `+${strat.cagr.toFixed(1)}%` : `${strat.cagr.toFixed(1)}%`}
+                        {formatSignedPercent(strat.cagr, 1)}
                         {bic?.cagr && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
@@ -386,7 +388,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-loss"
                         }`}
                       >
-                        {strat.max_drawdown_pct.toFixed(1)}%
+                        {formatPercent(strat.max_drawdown_pct, 1)}
                         {bic?.max_drawdown && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
@@ -414,7 +416,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-ink"
                         }`}
                       >
-                        {strat.win_rate_pct.toFixed(0)}%
+                        {formatPercent(strat.win_rate_pct, 0)}
                         {bic?.win_rate && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>

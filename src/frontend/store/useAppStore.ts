@@ -1,10 +1,26 @@
 import { create } from "zustand";
-import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
+import { AuthSession, AuthUser, loadAuthSession, saveAuthSession } from "../api/session";
 import type { BasketRecommendationResponse } from "../api/types";
-import type { PortfolioData } from "../components/portfolio/demoPortfolioData";
+import type { PortfolioData } from "../api/portfolioTypes";
+import { readStorage, removeStorage, writeStorage } from "./storage";
 
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
-export type RiskPersona = "Conservative" | "Balanced" | "Aggressive" | "ESG-Conscious";
+export const RISK_PERSONAS = ["Conservative", "Balanced", "Aggressive", "ESG-Conscious"] as const;
+export type RiskPersona = (typeof RISK_PERSONAS)[number];
+
+/** Each sheet that can be opened over the app, with the payload it needs (none unless listed). */
+export interface ModalPayloads {
+  nitibot: undefined;
+  notifications: undefined;
+  competitors: undefined;
+  orderSheet: { portfolio?: PortfolioData | null } | undefined;
+  review: {
+    targetType: "stock" | "basket" | "portfolio" | "strategy" | "platform";
+    targetId?: string;
+    onSuccess?: () => void;
+  };
+}
+export type ModalName = keyof ModalPayloads;
 
 export interface AppStoreState {
   capital: number;
@@ -16,12 +32,12 @@ export interface AppStoreState {
   nitibotSessionId: string;
   learnedConcepts: Set<string>;
   isOnboarded: boolean;
-  user: any | null;
+  user: AuthUser | null;
   token: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
-  activeModal: string | null;
-  modalPayload: any;
+  activeModal: ModalName | null;
+  modalPayload: ModalPayloads[ModalName] | null;
   lastTickTimestamp: number | null;
   isResyncing: boolean;
 
@@ -36,7 +52,7 @@ export interface AppStoreState {
   setActivePortfolioId: (id: string | null) => void;
   setPortfolios: (portfolios: PortfolioData[]) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
-  openModal: (modal: string, payload?: any) => void;
+  openModal: <M extends ModalName>(modal: M, payload?: ModalPayloads[M]) => void;
   closeModal: () => void;
   setLastTickTimestamp: (timestamp: number | null) => void;
   setIsResyncing: (resyncing: boolean) => void;
@@ -64,95 +80,31 @@ const REQUIRED_PORTFOLIO_NUMBERS = [
   "pnl_1d_pct",
 ] as const;
 
-function isUsablePortfolio(record: any): record is PortfolioData {
+function isUsablePortfolio(record: unknown): record is PortfolioData {
+  if (typeof record !== "object" || record === null) return false;
+  const candidate = record as Record<string, unknown>;
   return (
-    typeof record?.portfolio_id === "string" &&
-    !LEGACY_INVENTED_PORTFOLIO_ID.test(record.portfolio_id) &&
-    typeof record.name === "string" &&
-    Array.isArray(record.holdings) &&
-    REQUIRED_PORTFOLIO_NUMBERS.every((key) => typeof record[key] === "number" && Number.isFinite(record[key]))
+    typeof candidate.portfolio_id === "string" &&
+    !LEGACY_INVENTED_PORTFOLIO_ID.test(candidate.portfolio_id) &&
+    typeof candidate.name === "string" &&
+    Array.isArray(candidate.holdings) &&
+    REQUIRED_PORTFOLIO_NUMBERS.every((key) => typeof candidate[key] === "number" && Number.isFinite(candidate[key]))
   );
 }
 
-function loadPortfolios(): PortfolioData[] {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = window.localStorage.getItem(PORTFOLIOS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed.filter(isUsablePortfolio) : [];
-      }
-    } catch {
-      // Ignore JSON parse errors
-    }
+/** A JSON array saved under `key`, or [] when it is missing or damaged. */
+function readJsonArray(key: string): unknown[] {
+  try {
+    const parsed = JSON.parse(readStorage(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-  return [];
-}
-
-function loadActivePortfolioId(): string | null {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      return window.localStorage.getItem(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-  return null;
-}
-
-function loadLearnedConcepts(): Set<string> {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = window.localStorage.getItem(LEARNED_CONCEPTS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return new Set(Array.isArray(parsed) ? parsed : []);
-      }
-    } catch {
-      // Ignore parse errors
-    }
-  }
-  return new Set();
-}
-
-function persistOnboarded(onboarded: boolean) {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      window.localStorage.setItem(ONBOARDED_STORAGE_KEY, String(onboarded));
-    } catch {
-      // Storage unavailable: onboarding state lives in memory only
-    }
-  }
-}
-
-function loadIsOnboarded(): boolean {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      return window.localStorage.getItem(ONBOARDED_STORAGE_KEY) === "true";
-    } catch {
-      return false;
-    }
-  }
-  return false;
 }
 
 function loadRiskPersona(): RiskPersona {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      const saved = window.localStorage.getItem(RISK_PERSONA_STORAGE_KEY);
-      if (
-        saved === "Conservative" ||
-        saved === "Balanced" ||
-        saved === "Aggressive" ||
-        saved === "ESG-Conscious"
-      ) {
-        return saved as RiskPersona;
-      }
-    } catch {
-      return "Balanced";
-    }
-  }
-  return "Balanced";
+  const saved = readStorage(RISK_PERSONA_STORAGE_KEY);
+  return RISK_PERSONAS.find((persona) => persona === saved) ?? "Balanced";
 }
 
 /** The portfolio the user has selected, or null when there is none. */
@@ -161,20 +113,23 @@ export const selectActivePortfolio = (state: AppStoreState): PortfolioData | nul
 
 const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 
-export const useAppStore = create<AppStoreState>((set) => ({
+/** Marks the history entry a sheet pushed, so the Android back gesture closes the sheet instead of leaving the page. */
+const isModalHistoryEntry = () => typeof window !== "undefined" && window.history.state?.modalOpen === true;
+
+export const useAppStore = create<AppStoreState>((set, get) => ({
   capital: 50000,
   horizon: "6M",
   riskPersona: loadRiskPersona(),
-  isOnboarded: loadIsOnboarded(),
+  isOnboarded: readStorage(ONBOARDED_STORAGE_KEY) === "true",
   user: initialSession?.user ?? null,
   token: initialSession?.accessToken ?? null,
   refreshToken: initialSession?.refreshToken ?? null,
   isAuthenticated: !!initialSession,
   currentBasket: null,
-  activePortfolioId: loadActivePortfolioId(),
-  portfolios: loadPortfolios(),
+  activePortfolioId: readStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY),
+  portfolios: readJsonArray(PORTFOLIOS_STORAGE_KEY).filter(isUsablePortfolio),
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
-  learnedConcepts: loadLearnedConcepts(),
+  learnedConcepts: new Set(readJsonArray(LEARNED_CONCEPTS_STORAGE_KEY).filter((k): k is string => typeof k === "string")),
   activeModal: null,
   modalPayload: null,
   lastTickTimestamp: null,
@@ -183,13 +138,11 @@ export const useAppStore = create<AppStoreState>((set) => ({
   setCapital: (capital) => set({ capital }),
   setHorizon: (horizon) => set({ horizon }),
   setRiskPersona: (riskPersona) => {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(RISK_PERSONA_STORAGE_KEY, riskPersona);
-    }
+    writeStorage(RISK_PERSONA_STORAGE_KEY, riskPersona);
     set({ riskPersona });
   },
   setIsOnboarded: (isOnboarded) => {
-    persistOnboarded(isOnboarded);
+    writeStorage(ONBOARDED_STORAGE_KEY, String(isOnboarded));
     set({ isOnboarded });
   },
   setSession: (session) => {
@@ -204,63 +157,45 @@ export const useAppStore = create<AppStoreState>((set) => ({
   // Signing out returns the visitor to the public landing page, which only shows to someone not onboarded
   logout: () => {
     saveAuthSession(null);
-    persistOnboarded(false);
+    writeStorage(ONBOARDED_STORAGE_KEY, "false");
     set({ user: null, token: null, refreshToken: null, isAuthenticated: false, isOnboarded: false });
   },
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
   setActivePortfolioId: (activePortfolioId) => {
-    if (typeof window !== "undefined" && window.localStorage) {
-      if (activePortfolioId) {
-        window.localStorage.setItem(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, activePortfolioId);
-      } else {
-        window.localStorage.removeItem(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
-      }
+    if (activePortfolioId) {
+      writeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, activePortfolioId);
+    } else {
+      removeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
     }
     set({ activePortfolioId });
   },
   setPortfolios: (portfolios) => {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
-    }
-    set((state) => {
-      // If current activePortfolioId is not in the new list, adjust it
-      let nextActiveId = state.activePortfolioId;
-      if (portfolios.length === 0) {
-        nextActiveId = null;
-        if (typeof window !== "undefined" && window.localStorage) {
-          window.localStorage.removeItem(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
-        }
-      } else if (!portfolios.some((p) => p.portfolio_id === nextActiveId)) {
-        nextActiveId = portfolios[0].portfolio_id;
-        if (typeof window !== "undefined" && window.localStorage && nextActiveId) {
-          window.localStorage.setItem(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, nextActiveId);
-        }
-      }
-      return { portfolios, activePortfolioId: nextActiveId };
-    });
-  },
-
-
-  toggleLearnedConcept: (conceptKey: string) => {
-    set((state) => {
-      const next = new Set(state.learnedConcepts);
-      if (next.has(conceptKey)) {
-        next.delete(conceptKey);
+    writeStorage(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
+    // Keep the selection valid: fall back to the first portfolio, or none when the list is empty
+    const current = get().activePortfolioId;
+    const nextActiveId = portfolios.some((p) => p.portfolio_id === current) ? current : (portfolios[0]?.portfolio_id ?? null);
+    if (nextActiveId !== current) {
+      if (nextActiveId) {
+        writeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY, nextActiveId);
       } else {
-        next.add(conceptKey);
+        removeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
       }
-      if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem(
-          LEARNED_CONCEPTS_STORAGE_KEY,
-          JSON.stringify(Array.from(next))
-        );
-      }
-      return { learnedConcepts: next };
-    });
+    }
+    set({ portfolios, activePortfolioId: nextActiveId });
   },
 
-  openModal: (modal: string, payload?: any) => {
-    if (typeof window !== "undefined" && window.history) {
+  toggleLearnedConcept: (conceptKey) => {
+    const next = new Set(get().learnedConcepts);
+    if (!next.delete(conceptKey)) next.add(conceptKey);
+    writeStorage(LEARNED_CONCEPTS_STORAGE_KEY, JSON.stringify(Array.from(next)));
+    set({ learnedConcepts: next });
+  },
+
+  openModal: (modal, payload) => {
+    // A sheet opened over another one replaces it and keeps the single history entry already pushed
+    if (isModalHistoryEntry()) {
+      window.history.replaceState({ modalOpen: true, modal }, "");
+    } else if (typeof window !== "undefined") {
       window.history.pushState({ modalOpen: true, modal }, "");
     }
     set({ activeModal: modal, modalPayload: payload ?? null });
@@ -268,6 +203,8 @@ export const useAppStore = create<AppStoreState>((set) => ({
 
   closeModal: () => {
     set({ activeModal: null, modalPayload: null });
+    // Closing with a button leaves the entry the sheet pushed; drop it so Back does not need a second press
+    if (isModalHistoryEntry()) window.history.back();
   },
 
   setLastTickTimestamp: (lastTickTimestamp) => set({ lastTickTimestamp }),

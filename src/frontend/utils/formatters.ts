@@ -1,11 +1,33 @@
+/** Shown wherever the backend has not supplied a figure. Never replace it with an invented value. */
+export const NOT_AVAILABLE = "Not available";
+
+/** A number with Indian digit grouping and no currency symbol (1234567 -> "12,34,567"). */
+export function formatIndianNumber(amount: number, maximumFractionDigits: number = 0): string {
+  return amount.toLocaleString("en-IN", { maximumFractionDigits });
+}
+
 /**
  * Formats a number as an Indian Rupee string (e.g. 50000 -> "₹50,000")
  */
 export function formatRupees(amount: number, maximumFractionDigits: number = 0): string {
   if (isNaN(amount)) return "₹0";
-  return `₹${amount.toLocaleString("en-IN", {
-    maximumFractionDigits,
-  })}`;
+  return `₹${formatIndianNumber(amount, maximumFractionDigits)}`;
+}
+
+/** A percentage with fixed decimals (12.3 -> "12.3%"). The value is already in percent units. */
+export function formatPercent(value: number, digits: number = 1): string {
+  return `${value.toFixed(digits)}%`;
+}
+
+/** Like formatPercent but a gain carries a leading "+" (zero stays unsigned). */
+export function formatSignedPercent(value: number, digits: number = 1): string {
+  return `${value > 0 ? "+" : ""}${formatPercent(value, digits)}`;
+}
+
+/** Local date and time for a backend timestamp; an unparseable value is returned as received. */
+export function formatDateTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
 }
 
 /**

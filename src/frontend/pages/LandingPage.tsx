@@ -1,18 +1,18 @@
 import React from "react";
 import { useReducedMotion } from "framer-motion";
-import { EvidenceSection } from "../architecture/EvidenceSections";
-import { Story } from "../architecture/Story";
-import { CostSlider } from "./CostSlider";
-import { FaqSection } from "./FaqSection";
-import { FinalCta } from "./FinalCta";
-import { GetStartedLink } from "./Cta";
-import { LandingBar } from "./LandingBar";
-import { LandingFooter } from "./LandingFooter";
-import { LandingHero } from "./LandingHero";
-import { PersonaTeaser } from "./PersonaTeaser";
-import { ProblemSection } from "./ProblemSection";
-import { ProductTour } from "./ProductTour";
-import { scrollToId } from "./scrollTo";
+import { EvidenceSection } from "../components/architecture/EvidenceSections";
+import { Story } from "../components/architecture/Story";
+import { CostSlider } from "../components/landing/CostSlider";
+import { FaqSection } from "../components/landing/FaqSection";
+import { FinalCta } from "../components/landing/FinalCta";
+import { GetStartedLink } from "../components/landing/Cta";
+import { LandingBar } from "../components/landing/LandingBar";
+import { LandingFooter } from "../components/landing/LandingFooter";
+import { LandingHero } from "../components/landing/LandingHero";
+import { PersonaTeaser } from "../components/landing/PersonaTeaser";
+import { ProblemSection } from "../components/landing/ProblemSection";
+import { ProductTour } from "../components/landing/ProductTour";
+import { scrollToId } from "../components/landing/scrollTo";
 
 /* Height of LandingBar (h-14). The story's chapter bar sticks below it. */
 const BAR_HEIGHT = "3.5rem";

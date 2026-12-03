@@ -1,8 +1,9 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, Compass, TrendingUp, PieChart, ArrowUpRight } from "lucide-react";
-import { GlassCard, PrimaryButton, GhostButton, AnimatedNumber } from "../ui";
+import { AnimatedNumber, GhostButton, GlassCard, IconTile, PrimaryButton } from "../ui";
 import { useAppStore, selectActivePortfolio } from "../../store/useAppStore";
+import { NOT_AVAILABLE, formatIndianNumber, formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface AdaptiveHomeCardProps {
   className?: string;
@@ -27,9 +28,9 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+            <IconTile>
               <PieChart className="w-4 h-4" />
-            </div>
+            </IconTile>
             <div className="min-w-0">
               <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
                 Portfolio Snapshot
@@ -58,7 +59,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
             ₹
             <AnimatedNumber
               value={activePortfolio.current_value}
-              formatter={(v) => Math.round(v).toLocaleString("en-IN")}
+              formatter={(v) => formatIndianNumber(Math.round(v))}
             />
           </span>
         </div>
@@ -73,7 +74,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
                 isDayPositive ? "text-profit" : "text-loss"
               }`}
             >
-              {isDayPositive ? "+" : ""}₹{Math.round(dayPnl).toLocaleString("en-IN")}
+              {isDayPositive ? "+" : ""}{formatRupees(Math.round(dayPnl))}
             </span>
             <span
               className={`text-xs font-mono font-tabular ${
@@ -81,7 +82,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
               }`}
             >
               {isDayPositive ? "+" : ""}
-              {activePortfolio.pnl_1d_pct.toFixed(1)}%
+              {formatPercent(activePortfolio.pnl_1d_pct, 1)}
             </span>
           </div>
 
@@ -93,8 +94,8 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
                 isOverallPositive ? "text-profit" : "text-loss"
               }`}
             >
-              {isOverallPositive ? "+" : ""}₹
-              {Math.round(totalPnl).toLocaleString("en-IN")}
+              {isOverallPositive ? "+" : ""}
+              {formatRupees(Math.round(totalPnl))}
             </span>
             <span
               className={`text-xs font-mono font-tabular ${
@@ -102,7 +103,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
               }`}
             >
               {isOverallPositive ? "+" : ""}
-              {activePortfolio.total_pnl_pct.toFixed(1)}%
+              {formatPercent(activePortfolio.total_pnl_pct, 1)}
             </span>
           </div>
 
@@ -110,7 +111,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
           <div className="flex flex-col gap-0.5">
             <span className="font-body text-xs font-medium text-ink-muted">Alpha vs NIFTY</span>
             {alpha === undefined ? (
-              <span className="text-xs font-body text-ink-muted">Not available</span>
+              <span className="text-xs font-body text-ink-muted">{NOT_AVAILABLE}</span>
             ) : (
               <>
                 <span
@@ -119,7 +120,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
                   }`}
                 >
                   {isAlphaPositive ? "+" : ""}
-                  {alpha.toFixed(1)}%
+                  {formatPercent(alpha, 1)}
                 </span>
                 <span className="font-body text-xs text-ink-muted">Excess Return</span>
               </>

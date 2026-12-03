@@ -9,7 +9,7 @@ import { initPWAInstallListener } from "./services/pwaService";
 initPWAInstallListener();
 
 // Register Service Worker in browser environments
-if (typeof window !== "undefined" && "serviceWorker" in navigator && (import.meta as any).env?.PROD) {
+if (typeof window !== "undefined" && "serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })

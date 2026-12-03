@@ -1,7 +1,8 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Sparkles } from "lucide-react";
-import { Portfolio } from "./demoPortfolioData";
+import type { Portfolio } from "../../api/portfolioTypes";
 import { useMarketClock } from "../../hooks/useMarketClock";
+import { formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface PortfolioHeroCardProps {
   portfolio: Portfolio;
@@ -50,7 +51,7 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
             )}
           </div>
           <div className="text-3xl sm:text-4xl font-display font-semibold tracking-tight text-ink mt-1.5 font-mono num">
-            ₹{portfolio.current_value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            {formatRupees(portfolio.current_value, 2)}
           </div>
         </div>
 
@@ -72,7 +73,7 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
               }`}
             >
               {isAlphaPositive ? "+" : ""}
-              {alpha.toFixed(2)}%
+              {formatPercent(alpha, 2)}
             </span>
           )}
         </div>
@@ -97,15 +98,13 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
                 <TrendingDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               )}
               <span>
-                {is1DPositive ? "+" : "-"}₹
-                {Math.abs(portfolio.pnl_1d ?? 0).toLocaleString("en-IN", {
-                  maximumFractionDigits: 2,
-                })}
+                {is1DPositive ? "+" : "-"}
+                {formatRupees(Math.abs(portfolio.pnl_1d ?? 0), 2)}
               </span>
             </span>
             <span className="text-xs opacity-90 whitespace-nowrap">
               ({is1DPositive ? "+" : "-"}
-              {Math.abs(portfolio.pnl_1d_pct ?? 0).toFixed(2)}%)
+              {formatPercent(Math.abs(portfolio.pnl_1d_pct ?? 0), 2)})
             </span>
           </div>
         </div>
@@ -127,15 +126,13 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
                 <TrendingDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               )}
               <span>
-                {isTotalPositive ? "+" : "-"}₹
-                {Math.abs(portfolio.total_pnl ?? 0).toLocaleString("en-IN", {
-                  maximumFractionDigits: 2,
-                })}
+                {isTotalPositive ? "+" : "-"}
+                {formatRupees(Math.abs(portfolio.total_pnl ?? 0), 2)}
               </span>
             </span>
             <span className="text-xs opacity-90 whitespace-nowrap">
               ({isTotalPositive ? "+" : "-"}
-              {Math.abs(portfolio.total_pnl_pct ?? 0).toFixed(2)}%)
+              {formatPercent(Math.abs(portfolio.total_pnl_pct ?? 0), 2)})
             </span>
           </div>
         </div>
@@ -146,7 +143,7 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
             Invested capital
           </span>
           <span className="text-sm font-semibold text-ink font-mono num block truncate">
-            ₹{portfolio.invested_capital.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+            {formatRupees(portfolio.invested_capital)}
           </span>
         </div>
 
@@ -156,7 +153,7 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
             Cash buffer
           </span>
           <span className="text-sm font-semibold text-accent font-mono num block truncate">
-            ₹{portfolio.cash.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+            {formatRupees(portfolio.cash)}
           </span>
         </div>
       </div>

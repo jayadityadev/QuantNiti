@@ -2,10 +2,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { WriteReviewModal } from "../../../src/frontend/components/modals/WriteReviewModal";
-import { ConceptDetailModal } from "../../../src/frontend/components/modals/ConceptDetailModal";
 import { CompetitorBenchmarkModal } from "../../../src/frontend/components/modals/CompetitorBenchmarkModal";
 import { OrderSheetModal } from "../../../src/frontend/components/modals/OrderSheetModal";
-import { PortfolioReportCard } from "../../../src/frontend/components/modals/PortfolioReportCard";
 import { ModalRoot } from "../../../src/frontend/components/modals/ModalRoot";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { withRegime } from "../support/withRegime";
@@ -81,30 +79,6 @@ describe("Modals and Overlays Suite", () => {
     expect(screen.getByRole("button", { name: /Submit for AI Verification/i })).toBeDisabled();
   });
 
-  it("ConceptDetailModal renders plain-English definition, analogy, formula, and updates learned toggle", () => {
-    const concept = {
-      key: "sharpe_ratio",
-      title: "Sharpe Ratio",
-      category: "Risk",
-      explanation: "Measures excess return earned per unit of total risk taken.",
-      analogy: "Like miles per gallon for investment returns — how much performance you get per unit of risk fuel consumed.",
-      formula: "Sharpe = (Portfolio Return - Risk Free Rate) / Annual Volatility",
-    };
-
-    render(<ConceptDetailModal isOpen={true} onClose={() => {}} concept={concept} />);
-
-    expect(screen.getByText("Sharpe Ratio")).toBeInTheDocument();
-    expect(screen.getByText(/Measures excess return/i)).toBeInTheDocument();
-    expect(screen.getByText(/Like miles per gallon/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sharpe = /i)).toBeInTheDocument();
-
-    const toggleBtn = screen.getByRole("button", { name: /Mark as Learned/i });
-    fireEvent.click(toggleBtn);
-
-    expect(useAppStore.getState().learnedConcepts.has("sharpe_ratio")).toBe(true);
-    expect(screen.getByText(/Marked as Learned/i)).toBeInTheDocument();
-  });
-
   it("CompetitorBenchmarkModal renders comparison matrix and computes fee drag", () => {
     render(<CompetitorBenchmarkModal isOpen={true} onClose={() => {}} />);
 
@@ -130,16 +104,6 @@ describe("Modals and Overlays Suite", () => {
 
     expect(screen.getByText(/Instrument,Action,Quantity/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Download .CSV File/i })).toBeInTheDocument();
-  });
-
-  it("PortfolioReportCard renders printable certified audit sheet", () => {
-    const portfolio = getDemoPortfolio();
-    render(<PortfolioReportCard isOpen={true} onClose={() => {}} portfolio={portfolio} />);
-
-    expect(screen.getByText("QuantNiti Portfolio Audit Card")).toBeInTheDocument();
-    expect(screen.getByText(/Certified Strategy/i)).toBeInTheDocument();
-    expect(screen.getByText("Algorithmic Trust & Audit Attestation")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Print or Save PDF Report Card/i })).toBeInTheDocument();
   });
 
   it("ModalRoot dismisses modal on Android back button (popstate) event", () => {

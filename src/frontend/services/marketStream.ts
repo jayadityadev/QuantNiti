@@ -10,7 +10,8 @@ export interface MarketTick {
   /** The backend marks simulated prices (its generator's synthetic mode) with is_synthetic and a provenance tag */
   is_synthetic?: boolean;
   provenance?: string;
-  [key: string]: any;
+  change?: number;
+  change_pct?: number;
 }
 
 export type TickListener = (tick: MarketTick) => void;
@@ -87,7 +88,7 @@ export class MarketStreamClient {
     }
   }
 
-  handleTick(tick: any): void {
+  handleTick(tick: Partial<MarketTick> | null): void {
     if (!tick || !tick.symbol || typeof tick.price !== "number") return;
     // A simulated price must never move a real valuation or make a label say live: the connection is up, nothing more
     if (tick.is_synthetic === true) {
@@ -107,6 +108,8 @@ export class MarketStreamClient {
     const priceDelta = prevPrice !== undefined ? tick.price - prevPrice : 0;
     const enrichedTick: MarketTick = {
       ...tick,
+      symbol: sym,
+      price: tick.price,
       prevPrice,
       priceDelta,
     };
