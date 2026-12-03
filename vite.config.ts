@@ -55,7 +55,8 @@ function backendStaticPlugin(): Plugin {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const url = (req.url ?? "").split("?")[0];
+        // Vite prefixes the links in index.html with the dev base, so both spellings of each path are accepted
+        const url = (req.url ?? "").split("?")[0].replace(/^\/static\/dist(?=\/static\/|\/manifest\.json$)/, "");
         const relative = url === "/manifest.json" ? "manifest.json" : url.startsWith("/static/") && !url.startsWith("/static/dist/") ? url.slice("/static/".length) : null;
         const file = relative ? path.resolve(staticDir, relative) : null;
         if (!file || !file.startsWith(staticDir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
