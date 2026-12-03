@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Sparkles, Wand2 } from "lucide-react";
+import { AnimatePresence } from "framer-motion";
+import { Wand2 } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
 import { ProgressBar } from "../ui/ProgressBar";
 import { PrimaryButton } from "../ui/PrimaryButton";
@@ -13,12 +13,13 @@ import { Step3Persona } from "./Step3Persona";
 import { Step4ResultsOverview } from "./Step4ResultsOverview";
 import { Step5DeepDive } from "./Step5DeepDive";
 import { GrowSkeleton } from "./GrowSkeleton";
+import { GrowStepHeader } from "./GrowStepHeader";
+import { SlideDirection, StepSlide } from "./StepSlide";
 import { activatePortfolio, recommendBasket } from "../../api/endpoints";
 import { useAction } from "../../hooks/useAction";
 
 export function GrowPage() {
   const navigate = useNavigate();
-  const shouldReduceMotion = useReducedMotion();
   const capital = useAppStore((s) => s.capital);
   const setCapital = useAppStore((s) => s.setCapital);
   const horizon = useAppStore((s) => s.horizon);
@@ -47,7 +48,7 @@ export function GrowPage() {
 
   // Guided flow state: 1 (Capital) -> 2 (Horizon) -> 3 (Persona) -> 4 (Results) -> 5 (Deep Dive)
   const [step, setStep] = useState<number>(activeBasket ? 4 : 1);
-  const [slideDirection, setSlideDirection] = useState<"forward" | "backward">("forward");
+  const [slideDirection, setSlideDirection] = useState<SlideDirection>("forward");
 
   const goToStep = (nextStep: number) => {
     setSlideDirection(nextStep > step ? "forward" : "backward");
@@ -77,77 +78,12 @@ export function GrowPage() {
     navigate("/portfolio");
   };
 
-  // Motion variants for horizontal slide
-  const slideVariants = {
-    enter: (direction: string) => ({
-      x: shouldReduceMotion ? 0 : direction === "forward" ? 24 : -24,
-      opacity: 0,
-    }),
-    center: {
-      x: 0,
-      opacity: 1,
-    },
-    exit: (direction: string) => ({
-      x: shouldReduceMotion ? 0 : direction === "forward" ? -24 : 24,
-      opacity: 0,
-    }),
-  };
-
-  const slideTransition = shouldReduceMotion
-    ? { duration: 0.1 }
-    : { type: "spring" as const, stiffness: 320, damping: 28 };
-
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col min-h-full p-4 md:p-6 pb-24 space-y-5">
       <h1 className="sr-only">Grow Page</h1>
       {/* Top Header / Progress Area */}
       <div className="space-y-3">
-        {/* Step indicator & Results toggle */}
-        <div className="flex items-center justify-between gap-2 text-xs font-display font-medium">
-          <span className="text-accent flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-            <span>
-              Grow •{" "}
-              {step <= 3 ? (
-                <>
-                  Wizard step <span className="font-mono font-tabular">{step}</span> of{" "}
-                  <span className="font-mono font-tabular">3</span>
-                </>
-              ) : step === 4 ? (
-                "Results overview"
-              ) : (
-                "Deep dive"
-              )}
-            </span>
-          </span>
-
-          {step >= 4 && (
-            <div className="flex items-center gap-1 bg-paper-3 border border-rule rounded-full p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => goToStep(4)}
-                className={`px-3 py-1 rounded-full font-display font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
-                  step === 4
-                    ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink shadow-card"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                type="button"
-                onClick={() => goToStep(5)}
-                className={`px-3 py-1 rounded-full font-display font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
-                  step === 5
-                    ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink shadow-card"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                Deep Dive
-              </button>
-            </div>
-          )}
-        </div>
+        <GrowStepHeader step={step} onGoToStep={goToStep} />
 
         {/* Cohesive Cobalt Segmented Progress Bar */}
         <ProgressBar totalSteps={step <= 3 ? 3 : 5} currentStep={step} />
@@ -169,72 +105,39 @@ export function GrowPage() {
         ) : (
           <AnimatePresence mode="wait" custom={slideDirection}>
             {step === 1 && (
-              <motion.div
-                key="step-1"
-                custom={slideDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-              >
+              <StepSlide key="step-1" direction={slideDirection}>
                 <Step1Capital
                   capital={capital}
                   onCapitalChange={setCapital}
                   onNext={() => goToStep(2)}
                 />
-              </motion.div>
+              </StepSlide>
             )}
 
             {step === 2 && (
-              <motion.div
-                key="step-2"
-                custom={slideDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-              >
+              <StepSlide key="step-2" direction={slideDirection}>
                 <Step2Horizon
                   horizon={horizon}
                   onHorizonChange={setHorizon}
                   onNext={() => goToStep(3)}
                   onBack={() => goToStep(1)}
                 />
-              </motion.div>
+              </StepSlide>
             )}
 
             {step === 3 && (
-              <motion.div
-                key="step-3"
-                custom={slideDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-                className="space-y-4"
-              >
+              <StepSlide key="step-3" direction={slideDirection} className="space-y-4">
                 <Step3Persona
                   riskPersona={riskPersona}
                   onPersonaChange={setRiskPersona}
                   onNext={handleGenerateBasket}
                   onBack={() => goToStep(2)}
                 />
-              </motion.div>
+              </StepSlide>
             )}
 
             {step === 4 && activeBasket && (
-              <motion.div
-                key="step-4"
-                custom={slideDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-              >
+              <StepSlide key="step-4" direction={slideDirection}>
                 <Step4ResultsOverview
                   basket={activeBasket}
                   onTrackInPortfolio={handleTrackInPortfolio}
@@ -242,26 +145,18 @@ export function GrowPage() {
                   onSeeDeepDive={() => goToStep(5)}
                   onBackToWizard={() => goToStep(1)}
                 />
-              </motion.div>
+              </StepSlide>
             )}
 
             {step === 5 && activeBasket && (
-              <motion.div
-                key="step-5"
-                custom={slideDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-              >
+              <StepSlide key="step-5" direction={slideDirection}>
                 <Step5DeepDive
                   basket={activeBasket}
                   onBackToResults={() => goToStep(4)}
                   onTrackInPortfolio={handleTrackInPortfolio}
                   isTracking={activation.loading}
                 />
-              </motion.div>
+              </StepSlide>
             )}
           </AnimatePresence>
         )}
