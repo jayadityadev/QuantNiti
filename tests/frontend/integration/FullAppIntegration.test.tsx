@@ -6,7 +6,7 @@ import App from "../../../src/frontend/App";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { abortRegistry } from "../../../src/frontend/services/abortRegistry";
 import { mockApi } from "../support/mockApi";
-import { EXPLORE_STOCKS, REGIME } from "../support/fixtures";
+import { BASKET, EXPLORE_STOCKS, REGIME } from "../support/fixtures";
 import * as pwaService from "../../../src/frontend/services/pwaService";
 
 // Mock framer-motion for reliable, zero-latency integration testing
@@ -51,41 +51,6 @@ vi.mock("framer-motion", async () => {
     },
   };
 });
-
-const MOCK_BASKET = {
-  basket_id: "basket-test-full-app",
-  capital: 50000,
-  horizon: "6M",
-  risk_persona: "Balanced",
-  active_regime: "Low-Volatility Bull",
-  total_invested: 44250,
-  unallocated_cash: 5750,
-  cash_buffer_pct: 11.5,
-  portfolio_esg_score: 82.5,
-  portfolio_esg_badge: "🟢 Strong ESG",
-  portfolio_esg_breakdown: {
-    Environmental: 85,
-    Social: 78,
-    Governance: 84,
-  },
-  allocations: [
-    { symbol: "RELIANCE", weight: 0.28, shares: 5, allocated_amount: 14000 },
-    { symbol: "TCS", weight: 0.24, shares: 3, allocated_amount: 12000 },
-    { symbol: "GOLDBEES", weight: 0.20, shares: 150, allocated_amount: 10000 },
-    { symbol: "HDFCBANK", weight: 0.16, shares: 5, allocated_amount: 8250 },
-  ],
-  growth_projections: {
-    pessimistic_q10: { return_pct: -3.5, final_value: 48250 },
-    base_q50: { return_pct: 9.4, final_value: 54700 },
-    optimistic_q90: { return_pct: 18.2, final_value: 59100 },
-  },
-  trust_card: {
-    pillar_1_regime_suitability: "Low-Volatility Bull Optimal",
-    pillar_2_hit_rate: "71.2% Backtested Win Rate",
-    pillar_3_drawdown: "Capped at < 10% Max Drawdown",
-    pillar_4_fee_savings: "Save ~₹3,400 vs Traditional Funds",
-  },
-};
 
 describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   beforeEach(() => {
@@ -282,18 +247,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
     it("navigates wizard steps, generates basket, and renders allocation results", async () => {
       const user = userEvent.setup();
 
-      global.fetch = vi.fn().mockImplementation((url) => {
-        if (typeof url === "string" && (url.includes("recommend") || url.includes("generate-basket"))) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => MOCK_BASKET,
-          });
-        }
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({}),
-        });
-      });
+      mockApi({ "GET /api/regime/current": REGIME, "POST /api/grow/recommend": BASKET });
 
       render(<App />);
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   ShieldCheck,
@@ -13,150 +13,36 @@ import {
 import { GlassCard } from "../ui/GlassCard";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { GhostButton } from "../ui/GhostButton";
-import { apiUrl } from "../../config";
+import { AsyncState } from "../ui/AsyncState";
+import { getReviews } from "../../api/endpoints";
+import type { BasketRecommendationResponse } from "../../api/types";
+import { useApi } from "../../hooks/useApi";
 import { useAppStore } from "../../store/useAppStore";
-import { GrowBasketResponse, BenchmarkComparison } from "./Step4ResultsOverview";
-
-export interface BasketReview {
-  id: string;
-  author?: string;
-  user_name?: string;
-  role?: string;
-  rating: number;
-  category?: string;
-  title?: string;
-  comment?: string;
-  review_text?: string;
-  verification_badge?: string;
-}
-
-export interface ReviewSummary {
-  average_rating?: number;
-  total_reviews?: number;
-}
-
-interface ReviewsApiResponse {
-  reviews?: BasketReview[];
-  summary?: ReviewSummary;
-}
 
 export interface Step5DeepDiveProps {
-  basket: GrowBasketResponse;
+  basket: BasketRecommendationResponse;
   onBackToResults: () => void;
   onTrackInPortfolio: () => void;
 }
-
-const SAMPLE_REVIEWS: BasketReview[] = [
-  {
-    id: "rev-1",
-    author: "Arjun M. (Bengaluru)",
-    role: "Retail Investor",
-    rating: 5,
-    category: "Transparency",
-    title: "No hidden black box",
-    comment:
-      "The regime breakdown and drawdown bounds gave me confidence to allocate without anxiety.",
-  },
-  {
-    id: "rev-2",
-    author: "Pooja S. (Mumbai)",
-    role: "First-time Investor",
-    rating: 5,
-    category: "Educational",
-    title: "Clear literacy analogies",
-    comment:
-      "Learning cards helped me understand why gold was allocated during high volatility.",
-  },
-  {
-    id: "rev-3",
-    author: "Rohan D. (Delhi)",
-    role: "Active Quant User",
-    rating: 4,
-    category: "Usability",
-    title: "Smooth guided wizard",
-    comment:
-      "The multi-step flow feels like a premier mobile app, much cleaner than traditional brokerage interfaces.",
-  },
-];
-
-const REVIEW_CATEGORIES = ["All", "Transparency", "Educational", "Usability"] as const;
 
 export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
   basket,
   onBackToResults,
   onTrackInPortfolio,
 }) => {
-  const [activeReviewCategory, setActiveReviewCategory] = useState<string>("All");
-  const [dynamicReviews, setDynamicReviews] = useState<BasketReview[]>([]);
-  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
   const openModal = useAppStore((state) => state.openModal);
+  const reviews = useApi((signal) => getReviews("basket", basket.basket_id, signal), [basket.basket_id]);
 
-  const basketTargetId = basket.id || basket.basket_id || "balanced_6m";
+  const { trust_card: trustCard } = basket;
+  const esgScore = basket.portfolio_esg_score;
+  const esgBadge = basket.portfolio_esg_badge;
+  const esgBreakdown = basket.portfolio_esg_breakdown;
+  const benchmarks = basket.benchmark_comparisons;
 
-  const fetchBasketReviews = useCallback(() => {
-    try {
-      const requestPromise = fetch(
-        apiUrl(`/api/v1/reviews/basket/${encodeURIComponent(basketTargetId)}`)
-      );
-      if (requestPromise && typeof requestPromise.then === "function") {
-        requestPromise
-          .then((res) => (res && res.ok ? (res.json() as Promise<ReviewsApiResponse>) : null))
-          .then((data) => {
-            if (data?.reviews && data.reviews.length > 0) {
-              setDynamicReviews(data.reviews);
-              setReviewSummary(data.summary ?? null);
-            }
-          })
-          .catch(() => {
-            // Preserve fallback sample reviews on network unavailability
-          });
-      }
-    } catch {
-      // Ignore synchronous fetch mock errors
-    }
-  }, [basketTargetId]);
-
-  useEffect(() => {
-    fetchBasketReviews();
-  }, [fetchBasketReviews]);
-
-  const trustCard = basket.trust_card ?? {};
-  const esgScore = basket.portfolio_esg_score ?? 78.4;
-  const esgBadge = basket.portfolio_esg_badge ?? "🟢 Strong ESG";
-  const esgBreakdown: Record<string, number> = basket.portfolio_esg_breakdown ?? {
-    Environmental: 81.2,
-    Social: 75.6,
-    Governance: 78.4,
-  };
-
-  const benchmarks: BenchmarkComparison[] = basket.benchmark_comparisons ?? [
-    { name: "Bank FD (7.0% p.a.)", return_pct: 3.5, label: "Low Risk Fixed" },
-    { name: "NIFTY 50 Benchmark", return_pct: 6.2, label: "Market Index" },
-    { name: "QuantNiti AI Basket", return_pct: 9.8, label: "Regime-Adaptive", highlight: true },
-  ];
-
-  const filteredReviews = SAMPLE_REVIEWS.filter(
-    (rev) => activeReviewCategory === "All" || rev.category === activeReviewCategory
-  );
-
-  const displayedReviews = dynamicReviews.length > 0 ? dynamicReviews : filteredReviews;
-
-  const pillar1Value =
-    trustCard.pillar_1_regime_suitability ??
-    trustCard.regime_context?.summary ??
-    `${basket.active_regime || "Bull"} Adaptive`;
-  const pillar2Value =
-    trustCard.pillar_2_hit_rate ??
-    trustCard.model_reliability?.summary ??
-    "68.4% Backtested Win Rate";
-  const pillar3Value =
-    trustCard.pillar_3_drawdown ??
-    trustCard.drawdown_guardrail?.summary ??
-    "Capped at < 12% Drawdown";
-  const pillar4Value =
-    trustCard.pillar_4_fee_savings ??
-    trustCard.disintermediation_savings?.summary ??
-    "Save ~₹3,200/yr vs Traditional PMS";
+  const pillar1Value = trustCard.regime_context.summary;
+  const pillar2Value = trustCard.model_reliability.summary;
+  const pillar3Value = trustCard.drawdown_guardrail.summary;
+  const pillar4Value = trustCard.disintermediation_savings.summary;
 
   return (
     <div className="space-y-6">
@@ -283,18 +169,18 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-accent" aria-hidden="true" />
           <h3 className="font-display text-xs font-semibold text-ink">
-            Benchmark comparison ({basket.horizon || "6M"})
+            Benchmark comparison ({basket.horizon})
           </h3>
         </div>
 
         <div className="space-y-2">
-          {benchmarks.map((bm, i) => {
-            const isHighlight = Boolean(bm.highlight || bm.name.includes("QuantNiti") || bm.name.includes("AI Optimized"));
-            const pct = bm.return_pct ?? bm.projected_return_pct ?? 0;
-            const subtitle = bm.label ?? bm.drawdown_risk_label ?? bm.summary ?? "";
+          {benchmarks.map((bm) => {
+            const isHighlight = bm.name.includes("AI Optimized");
+            const pct = bm.projected_return_pct;
+            const subtitle = bm.drawdown_risk_label;
             return (
               <div
-                key={bm.name || i}
+                key={bm.name}
                 className={`flex items-center justify-between p-3 rounded-card border ${
                   isHighlight
                     ? "bg-accent-dim border-accent/40 text-ink"
@@ -333,20 +219,20 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
             </h3>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 font-mono font-tabular text-xs font-bold text-warning">
-              <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              <span>{reviewSummary?.average_rating?.toFixed(1) || "4.9"}</span>
-              <span className="text-ink-muted font-normal">
-                ({reviewSummary?.total_reviews || dynamicReviews.length || "3"})
-              </span>
-            </div>
+            {reviews.data && reviews.data.summary.total_reviews > 0 && (
+              <div className="flex items-center gap-1 font-mono font-tabular text-xs font-bold text-warning">
+                <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                <span>{reviews.data.summary.average_rating.toFixed(1)}</span>
+                <span className="text-ink-muted font-normal">({reviews.data.summary.total_reviews})</span>
+              </div>
+            )}
             <button
               type="button"
               onClick={() =>
                 openModal("review", {
                   targetType: "basket",
-                  targetId: basketTargetId,
-                  onSuccess: fetchBasketReviews,
+                  targetId: basket.basket_id,
+                  onSuccess: reviews.refetch,
                 })
               }
               className="flex items-center gap-1 px-2.5 py-1 rounded-input bg-accent-dim hover:bg-accent/15 active:bg-accent/20 text-accent font-display text-xs font-medium border border-accent/25 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
@@ -357,57 +243,43 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
           </div>
         </div>
 
-        {/* Filter tabs */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {REVIEW_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setActiveReviewCategory(cat)}
-              className={`px-3 py-1 rounded-full font-display text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
-                activeReviewCategory === cat
-                  ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink shadow-card"
-                  : "bg-paper-2 border border-rule text-ink-muted hover:text-ink hover:border-rule-strong"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
         {/* Reviews list */}
-        <div className="space-y-2">
-          {displayedReviews.map((rev) => (
-            <div
-              key={rev.id}
-              className="p-3.5 rounded-card bg-paper-2 border border-rule space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-xs font-bold text-ink">
-                  {rev.user_name || rev.author}
-                </span>
-                <div className="flex items-center gap-0.5 text-warning">
-                  {Array.from({ length: rev.rating || 5 }).map((_, idx) => (
-                    <Star key={idx} className="w-3 h-3 fill-current" aria-hidden="true" />
-                  ))}
+        <AsyncState
+          loading={reviews.loading}
+          error={reviews.error}
+          onRetry={reviews.refetch}
+          isEmpty={reviews.data?.reviews.length === 0}
+          emptyTitle="No reviews for this basket yet"
+          emptyMessage="Be the first to share your experience."
+          compact
+        >
+          <div className="space-y-2">
+            {reviews.data?.reviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="p-3.5 rounded-card bg-paper-2 border border-rule space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-xs font-bold text-ink">{rev.user_name}</span>
+                  <div className="flex items-center gap-0.5 text-warning">
+                    {Array.from({ length: rev.rating }).map((_, idx) => (
+                      <Star key={idx} className="w-3 h-3 fill-current" aria-hidden="true" />
+                    ))}
+                  </div>
                 </div>
+                {rev.verification_badge && (
+                  <div className="inline-block px-2 py-0.5 rounded-input bg-profit-dim text-xs font-display font-medium text-profit">
+                    {rev.verification_badge}
+                  </div>
+                )}
+                {rev.title && (
+                  <p className="font-display text-xs font-semibold text-accent">{rev.title}</p>
+                )}
+                <p className="font-body text-xs text-ink-muted leading-relaxed">{rev.review_text}</p>
               </div>
-              {rev.verification_badge && (
-                <div className="inline-block px-2 py-0.5 rounded-input bg-profit-dim text-xs font-display font-medium text-profit">
-                  {rev.verification_badge}
-                </div>
-              )}
-              {rev.title && (
-                <p className="font-display text-xs font-semibold text-accent">
-                  {rev.title}
-                </p>
-              )}
-              <p className="font-body text-xs text-ink-muted leading-relaxed">
-                {rev.review_text || rev.comment}
-              </p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </AsyncState>
       </div>
 
       {/* Action Footer */}

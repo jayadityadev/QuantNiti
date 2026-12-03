@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
-import type { PortfolioState } from "../api/types";
+import type { BasketRecommendationResponse, PortfolioState } from "../api/types";
 
 export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
@@ -11,7 +11,7 @@ export interface AppStoreState {
   capital: number;
   horizon: TimeHorizon;
   riskPersona: RiskPersona;
-  currentBasket: any;
+  currentBasket: BasketRecommendationResponse | null;
   activePortfolioId: string | null;
   activePortfolio: any;
   portfolios: any[];
@@ -36,7 +36,7 @@ export interface AppStoreState {
   setIsOnboarded: (onboarded: boolean) => void;
   setSession: (session: AuthSession | null) => void;
   logout: () => void;
-  setCurrentBasket: (basket: any) => void;
+  setCurrentBasket: (basket: BasketRecommendationResponse | null) => void;
   setActivePortfolioId: (id: string | null) => void;
   setActivePortfolio: (portfolio: any) => void;
   setPortfolios: (portfolios: any[]) => void;
