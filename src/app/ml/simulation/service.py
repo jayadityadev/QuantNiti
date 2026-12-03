@@ -100,8 +100,8 @@ class PortfolioService:
             active_regime=active_regime,
         )
 
-        self.repository.save_portfolio(portfolio, owner_id)
-        return portfolio
+        drawdown = self.repository.save_portfolio(portfolio, owner_id)
+        return portfolio.model_copy(update={"max_drawdown_pct": drawdown})
 
     @_serialised
     def get_portfolio(self, portfolio_id: str, owner_id: str) -> PortfolioState:
@@ -157,8 +157,8 @@ class PortfolioService:
             current_regime=current_regime,
         )
 
-        self.repository.save_portfolio(updated, owner_id)
-        return updated
+        drawdown = self.repository.save_portfolio(updated, owner_id)
+        return updated.model_copy(update={"max_drawdown_pct": drawdown})
 
     def get_rebalance_diff(self, portfolio_id: str, owner_id: str) -> RebalanceAlert:
         """Evaluate and return regime-shift rebalance recommendations."""
@@ -204,8 +204,8 @@ class PortfolioService:
         portfolio = self.get_portfolio(portfolio_id, owner_id)
 
         rebalanced = execute_rebalance(portfolio=portfolio, rebalance_alert=diff_alert)
-        self.repository.save_portfolio(rebalanced, owner_id)
-        return rebalanced
+        drawdown = self.repository.save_portfolio(rebalanced, owner_id)
+        return rebalanced.model_copy(update={"max_drawdown_pct": drawdown})
 
     def get_order_sheet(self, portfolio_id: str, owner_id: str) -> BrokerOrderSheet:
         """Export 1-click broker order sheet."""

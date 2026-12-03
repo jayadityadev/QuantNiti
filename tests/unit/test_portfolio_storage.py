@@ -193,3 +193,32 @@ def test_max_drawdown_of_a_rising_portfolio_is_zero(repo, sample_portfolio_state
     for day, value in [("2026-09-01", 100.0), ("2026-09-02", 101.0)]:
         repo.save_portfolio(sample_portfolio_state.model_copy(update={"as_of_date": day, "current_value": value}), OWNER)
     assert repo.get_portfolio("port_test_001", OWNER).max_drawdown_pct == 0.0
+
+
+def test_a_same_day_recovery_does_not_erase_a_recorded_drawdown(repo, sample_portfolio_state):
+    """The day's snapshot is overwritten on every save, so the stored worst fall must be kept."""
+    for day, value in [("2026-09-01", 100000.0), ("2026-09-02", 80000.0), ("2026-09-02", 100000.0)]:
+        repo.save_portfolio(sample_portfolio_state.model_copy(update={"as_of_date": day, "current_value": value}), OWNER)
+    assert repo.get_portfolio("port_test_001", OWNER).max_drawdown_pct == pytest.approx(-0.2)
+
+
+def test_a_refreshed_portfolio_returns_and_keeps_its_stored_drawdown(session_factory):
+    """GET /portfolios/{id} refreshes prices; the result must carry the persisted drawdown, not 0."""
+    from sqlalchemy import update
+
+    from app.data.provider import MockDataProvider
+    from app.data.service import MarketDataService
+    from app.db.models import PortfolioRecord
+    from app.ml.simulation.service import PortfolioService
+    from app.schemas.portfolio import CreatePortfolioRequest
+
+    service = PortfolioService(
+        market_service=MarketDataService(provider=MockDataProvider()), repository=PortfolioRepository(session_factory)
+    )
+    pid = service.create_portfolio(CreatePortfolioRequest(name="G", capital=50000.0), OWNER).portfolio_id
+    with session_factory() as session:
+        session.execute(update(PortfolioRecord).where(PortfolioRecord.id == pid).values(max_drawdown_pct=-0.3))
+        session.commit()
+
+    assert service.get_portfolio(pid, OWNER).max_drawdown_pct == pytest.approx(-0.3)
+    assert service.list_portfolios(OWNER)[0].max_drawdown_pct == pytest.approx(-0.3)

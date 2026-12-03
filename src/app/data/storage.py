@@ -43,8 +43,11 @@ class PortfolioRepository:
         record = session.get(PortfolioRecord, portfolio_id)
         return record if record is not None and record.owner_id == owner_id else None
 
-    def save_portfolio(self, portfolio: PortfolioState, owner_id: str) -> None:
-        """Persist or update a portfolio of `owner_id`: record, holdings, transactions, daily snapshot."""
+    def save_portfolio(self, portfolio: PortfolioState, owner_id: str) -> float:
+        """Persist or update a portfolio of `owner_id`: record, holdings, transactions, daily snapshot.
+
+        Returns the stored max drawdown (see below), which the caller's state may not carry.
+        """
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         date_str = portfolio.as_of_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
@@ -173,8 +176,9 @@ class PortfolioRepository:
                 )
                 session.add(snap)
 
-            # The stored max drawdown is the worse of what the caller reported and what the daily
-            # value history shows, so a portfolio that has fallen can raise a drawdown alert later.
+            # The stored max drawdown is the worst of what the caller reported, what was stored before
+            # (the day's snapshot is overwritten, so a same-day recovery would hide an earlier fall)
+            # and what the daily value history shows, so a fallen portfolio can raise a drawdown alert.
             session.flush()
             history = [
                 value
@@ -182,9 +186,13 @@ class PortfolioRepository:
                 .filter_by(portfolio_id=portfolio.portfolio_id)
                 .order_by(DailySnapshotRecord.date)
             ]
-            record.max_drawdown_pct = min(portfolio.max_drawdown_pct, max_drawdown(history))
+            record.max_drawdown_pct = min(
+                portfolio.max_drawdown_pct, record.max_drawdown_pct or 0.0, max_drawdown(history)
+            )
+            stored_drawdown = record.max_drawdown_pct
 
             session.commit()
+            return stored_drawdown
 
     def _build_portfolio_state(self, session: Session, record: PortfolioRecord) -> PortfolioState:
         """Helper to construct PortfolioState from record within an existing session."""
