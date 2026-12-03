@@ -3,6 +3,7 @@ import { Bell, ShieldAlert, AlertTriangle, Info, CheckCheck } from "lucide-react
 import { ModalSheet } from "../ui/ModalSheet";
 import { AsyncState } from "../ui/AsyncState";
 import { getAlerts } from "../../api/endpoints";
+import type { SmartAlertType } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
 
@@ -18,14 +19,23 @@ function formatWhen(timestamp: string): string {
   return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
 }
 
-const CATEGORIES = ["All", "Regime", "Drift", "Technicals", "Risk"];
+/** Each filter pill and the backend alert types it shows */
+const CATEGORY_TYPES: Record<string, SmartAlertType[] | null> = {
+  All: null,
+  Regime: ["REGIME_TRANSITION"],
+  Drift: ["PORTFOLIO_DRIFT"],
+  Technicals: ["RSI_EXTREME", "WEEK_52_HIGH", "FACTOR_ANOMALY"],
+  Risk: ["DRAWDOWN_BREACH"],
+};
+const CATEGORIES = Object.keys(CATEGORY_TYPES);
 
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   isOpen,
   onClose,
 }) => {
   const [activeCategory, setActiveCategory] = useState("All");
-  const [allMarkedRead, setAllMarkedRead] = useState(false);
+  // Read on this device: the server's alert list is shared by every visitor, so its read flags are not changed
+  const [acknowledgedIds, setAcknowledgedIds] = useState<ReadonlySet<string>>(new Set());
   const [pushState, setPushState] = useState<"idle" | "subscribed" | "failed">("idle");
   const alerts = useApi(getAlerts, [isOpen], { enabled: isOpen });
   const { refetch } = alerts;
@@ -38,10 +48,8 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   }, [isOpen, refetch]);
 
   const notifications = alerts.data?.alerts ?? [];
-  const filtered = notifications.filter((item) => {
-    if (activeCategory === "All") return true;
-    return item.type.toLowerCase().includes(activeCategory.toLowerCase());
-  });
+  const categoryTypes = CATEGORY_TYPES[activeCategory];
+  const filtered = categoryTypes ? notifications.filter((item) => categoryTypes.includes(item.type)) : notifications;
 
   const handleSubscribePush = async () => {
     setPushState((await subscribeUserToPush()) ? "subscribed" : "failed");
@@ -85,7 +93,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
           <button
             type="button"
-            onClick={() => setAllMarkedRead(true)}
+            onClick={() => setAcknowledgedIds((prev) => new Set([...prev, ...notifications.map((item) => item.id)]))}
             className="text-xs text-accent hover:text-accent-hover active:scale-[0.985] font-medium flex items-center gap-1 shrink-0 whitespace-nowrap rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -138,7 +146,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               filtered.map((item) => {
                 const isCrit = item.severity === "CRITICAL" || item.severity === "HIGH";
                 const isWarn = item.severity === "MEDIUM";
-                const isRead = item.read || allMarkedRead;
+                const isRead = item.read || acknowledgedIds.has(item.id);
 
                 return (
                   <div

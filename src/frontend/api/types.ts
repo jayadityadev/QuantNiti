@@ -546,9 +546,17 @@ export interface LiteracyListResponse {
 
 export type AlertSeverity = "INFO" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
+export type SmartAlertType =
+  | "REGIME_TRANSITION"
+  | "PORTFOLIO_DRIFT"
+  | "RSI_EXTREME"
+  | "DRAWDOWN_BREACH"
+  | "WEEK_52_HIGH"
+  | "FACTOR_ANOMALY";
+
 export interface SmartAlert {
   id: string;
-  type: string;
+  type: SmartAlertType;
   severity: AlertSeverity;
   title: string;
   message: string;

@@ -10,7 +10,7 @@ const ALERTS: SmartAlertsResponse = {
   alerts: [
     {
       id: "a1",
-      type: "Regime",
+      type: "REGIME_TRANSITION",
       severity: "INFO",
       title: "Regime changed to Sideways",
       message: "The model moved to Sideways Consolidation.",
@@ -19,7 +19,7 @@ const ALERTS: SmartAlertsResponse = {
     },
     {
       id: "a2",
-      type: "Drift",
+      type: "PORTFOLIO_DRIFT",
       severity: "MEDIUM",
       title: "Allocation drift on IT",
       message: "IT weight is above target.",
@@ -89,5 +89,61 @@ describe("NotificationDrawer", () => {
       vi.advanceTimersByTime(90000);
     });
     expect(callsTo(fetchMock, "GET /api/alerts")).toHaveLength(2);
+  });
+
+  it("Technicals and Risk show the backend's RSI, 52-week, factor and drawdown alerts", async () => {
+    const alert = (id: string, type: SmartAlertsResponse["alerts"][number]["type"], title: string) => ({
+      ...ALERTS.alerts[0],
+      id,
+      type,
+      title,
+    });
+    mockApi({
+      "GET /api/alerts": {
+        total: 3,
+        unread_count: 3,
+        alerts: [
+          alert("t1", "RSI_EXTREME", "RSI overbought on TCS"),
+          alert("t2", "WEEK_52_HIGH", "INFY at a 52-week high"),
+          alert("r1", "DRAWDOWN_BREACH", "Drawdown limit breached"),
+        ],
+      },
+    });
+    render(<NotificationDrawer isOpen={true} onClose={() => {}} />);
+    await screen.findByText("RSI overbought on TCS");
+
+    fireEvent.click(screen.getByRole("button", { name: "Technicals" }));
+    expect(screen.getByText("RSI overbought on TCS")).toBeInTheDocument();
+    expect(screen.getByText("INFY at a 52-week high")).toBeInTheDocument();
+    expect(screen.queryByText("Drawdown limit breached")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Risk" }));
+    expect(screen.getByText("Drawdown limit breached")).toBeInTheDocument();
+    expect(screen.queryByText("RSI overbought on TCS")).not.toBeInTheDocument();
+  });
+
+  it("Mark read covers the alerts on screen, not ones that arrive later", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let alerts = ALERTS;
+    mockApi({ "GET /api/alerts": () => alerts });
+    render(<NotificationDrawer isOpen={true} onClose={() => {}} />);
+    await screen.findByText("Regime changed to Sideways");
+    const unreadDot = (title: string) =>
+      screen.getByText(title).closest("div.p-3\\.5")!.querySelector("span.bg-accent");
+
+    expect(unreadDot("Regime changed to Sideways")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Mark read/i }));
+    expect(unreadDot("Regime changed to Sideways")).toBeNull();
+
+    alerts = {
+      ...ALERTS,
+      alerts: [{ ...ALERTS.alerts[0], id: "a3", title: "New drift alert", type: "PORTFOLIO_DRIFT" }, ...ALERTS.alerts],
+    };
+    await act(async () => {
+      vi.advanceTimersByTime(45000);
+    });
+    await screen.findByText("New drift alert");
+    expect(unreadDot("New drift alert")).not.toBeNull();
+    expect(unreadDot("Regime changed to Sideways")).toBeNull();
   });
 });
