@@ -30,10 +30,9 @@ export class MarketStreamClient {
     this.endpoint = endpoint;
   }
 
+  /** Opens the stream unless it is already open or a reconnect is pending, so each new subscriber shares one connection. */
   connect(): void {
-    if (this.eventSource) {
-      this.disconnect();
-    }
+    if (this.eventSource || this.reconnectTimer) return;
 
     try {
       this.eventSource = new EventSource(this.endpoint);
@@ -76,6 +75,7 @@ export class MarketStreamClient {
         this.reconnectAttempts++;
 
         this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
           this.connect();
         }, delay);
       };
@@ -124,6 +124,11 @@ export class MarketStreamClient {
       this.eventSource = null;
     }
     this.isConnected = false;
+    // With the stream closed nothing is live or resyncing any more
+    try {
+      useAppStore.getState().setLastTickTimestamp(null);
+      useAppStore.getState().setIsResyncing(false);
+    } catch {}
   }
 }
 
