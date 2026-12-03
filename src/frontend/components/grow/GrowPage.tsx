@@ -19,19 +19,17 @@ import { useAction } from "../../hooks/useAction";
 export function GrowPage() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
-  const {
-    capital,
-    setCapital,
-    horizon,
-    setHorizon,
-    riskPersona,
-    setRiskPersona,
-    currentBasket,
-    setCurrentBasket,
-    portfolios,
-    setPortfolios,
-    setActivePortfolioId,
-  } = useAppStore();
+  const capital = useAppStore((s) => s.capital);
+  const setCapital = useAppStore((s) => s.setCapital);
+  const horizon = useAppStore((s) => s.horizon);
+  const setHorizon = useAppStore((s) => s.setHorizon);
+  const riskPersona = useAppStore((s) => s.riskPersona);
+  const setRiskPersona = useAppStore((s) => s.setRiskPersona);
+  const currentBasket = useAppStore((s) => s.currentBasket);
+  const setCurrentBasket = useAppStore((s) => s.setCurrentBasket);
+  const portfolios = useAppStore((s) => s.portfolios);
+  const setPortfolios = useAppStore((s) => s.setPortfolios);
+  const setActivePortfolioId = useAppStore((s) => s.setActivePortfolioId);
 
   const activeBasket = currentBasket;
 

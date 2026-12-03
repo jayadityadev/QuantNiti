@@ -75,7 +75,8 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
 export const DesktopSidebar: React.FC = () => {
   const activeTab = useActiveTab();
   const { theme, toggleTheme } = useTheme();
-  const { openModal, riskPersona } = useAppStore();
+  const openModal = useAppStore((s) => s.openModal);
+  const riskPersona = useAppStore((s) => s.riskPersona);
   const { regime } = useRegime();
 
   const regimeName = regime?.regime ?? "Regime unavailable";

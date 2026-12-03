@@ -114,4 +114,17 @@ describe("MarketStreamClient Service Seam", () => {
     vi.advanceTimersByTime(10000);
     expect(MockEventSource.instances.length).toBe(1);
   });
+
+  it("closes the connection once the last subscriber leaves", () => {
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    const unsubscribeA = client.subscribe(vi.fn());
+    const unsubscribeB = client.subscribe(vi.fn());
+    client.connect();
+    const es = MockEventSource.instances[0];
+
+    unsubscribeA();
+    expect(es.closed).toBe(false);
+    unsubscribeB();
+    expect(es.closed).toBe(true);
+  });
 });

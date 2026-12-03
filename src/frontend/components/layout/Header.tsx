@@ -11,7 +11,10 @@ import { promptPWAInstall } from "../../services/pwaService";
 export function Header() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const { openModal, user, isAuthenticated, logout } = useAppStore();
+  const openModal = useAppStore((s) => s.openModal);
+  const user = useAppStore((s) => s.user);
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const logout = useAppStore((s) => s.logout);
   const { regime } = useRegime();
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);

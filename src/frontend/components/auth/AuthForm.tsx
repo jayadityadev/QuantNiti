@@ -82,7 +82,8 @@ const TextField: React.FC<{
 /** Sign-up and log-in form. On success it stores the session and moves the visitor on: sign-up to the quiz, log-in to the app. */
 export const AuthForm: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const navigate = useNavigate();
-  const { setSession, setIsOnboarded } = useAppStore();
+  const setSession = useAppStore((s) => s.setSession);
+  const setIsOnboarded = useAppStore((s) => s.setIsOnboarded);
   const isSignup = mode === "signup";
   const [values, setValues] = useState<Record<Field, string>>({ fullName: "", email: "", password: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});

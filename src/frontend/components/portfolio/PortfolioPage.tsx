@@ -20,7 +20,11 @@ const LOCAL_PORTFOLIO_PREFIX = "local_";
 
 export const PortfolioPage: React.FC = () => {
   const navigate = useNavigate();
-  const { portfolios, activePortfolioId, setActivePortfolioId, setPortfolios, openModal } = useAppStore();
+  const portfolios = useAppStore((s) => s.portfolios);
+  const activePortfolioId = useAppStore((s) => s.activePortfolioId);
+  const setActivePortfolioId = useAppStore((s) => s.setActivePortfolioId);
+  const setPortfolios = useAppStore((s) => s.setPortfolios);
+  const openModal = useAppStore((s) => s.openModal);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
@@ -60,8 +64,9 @@ export const PortfolioPage: React.FC = () => {
         return;
       }
 
-      setPortfolios(
-        typedPortfolios.map((p) => {
+      // Prices are live-only, so they go into the store without writing the device copy on every tick
+      useAppStore.setState((state) => ({
+        portfolios: state.portfolios.map((p) => {
           if (p.portfolio_id !== activePortfolio.portfolio_id) return p;
 
           const updatedHoldings: PortfolioHoldingItem[] = p.holdings.map((h) => {
@@ -97,8 +102,8 @@ export const PortfolioPage: React.FC = () => {
             total_pnl: totalPnl,
             total_pnl_pct: parseFloat(totalPnlPct.toFixed(2)),
           };
-        })
-      );
+        }),
+      }));
     });
 
     marketStream.connect();

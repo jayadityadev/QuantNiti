@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { PortfolioPage } from "../../../src/frontend/components/portfolio/PortfolioPage";
@@ -186,5 +186,26 @@ describe("PortfolioPage", () => {
       expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
     });
     vi.restoreAllMocks();
+  });
+
+  it("applies live ticks to the latest portfolios without rewriting the device copy on every tick", async () => {
+    const { marketStream } = await import("../../../src/frontend/services/marketStream");
+    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
+    localStorage.clear();
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    renderPage();
+
+    // A change made after the page mounted must survive the next tick (no stale snapshot)
+    useAppStore.setState((st) => ({ portfolios: st.portfolios.map((p) => ({ ...p, name: "Renamed Goal" })) }));
+    const price = 4321;
+    act(() => {
+      marketStream.handleTick({ symbol: realPortfolio.holdings[0].symbol, price });
+    });
+
+    const updated = useAppStore.getState().portfolios[0];
+    expect(updated.name).toBe("Renamed Goal");
+    expect(updated.holdings[0].current_price).toBe(price);
+    expect(setItem.mock.calls.filter(([key]) => key === "quantniti_portfolios")).toHaveLength(0);
+    setItem.mockRestore();
   });
 });

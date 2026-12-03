@@ -110,6 +110,7 @@ export class MarketStreamClient {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.disconnect();
     };
   }
 
