@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter, Path
 
-from app.api.deps import CurrentUserDep, ReviewServiceDep
+from app.api.deps import CurrentUserDep, PortfolioServiceDep, ReviewServiceDep
+from app.db.models import User
+from app.ml.simulation.service import PortfolioNotFoundError, PortfolioService
 from app.schemas.reviews import (
     ReviewsListResponse,
     ReviewSubmissionRequest,
@@ -14,9 +16,18 @@ from app.schemas.reviews import (
 router = APIRouter(prefix="/reviews", tags=["Reviews & Testimonials"])
 
 
+def _require_own_portfolio(payload: ReviewSubmissionRequest, user: User, portfolios: PortfolioService) -> None:
+    """A portfolio review is about the author's own portfolio: another user's is a 404, like a missing one."""
+    if payload.target_type == ReviewTargetType.PORTFOLIO and not portfolios.owns(payload.target_id, user.id):
+        raise PortfolioNotFoundError(payload.target_id)
+
+
 @router.post("/submit", response_model=ReviewSubmissionResponse)
-def submit_review(payload: ReviewSubmissionRequest, service: ReviewServiceDep, user: CurrentUserDep):
+def submit_review(
+    payload: ReviewSubmissionRequest, service: ReviewServiceDep, user: CurrentUserDep, portfolios: PortfolioServiceDep
+):
     """Submit a review as the signed-in user for automated 3-tier AI fact-checking and publication."""
+    _require_own_portfolio(payload, user, portfolios)
     return service.submit_review(payload, user.id)
 
 
@@ -36,6 +47,9 @@ def get_target_reviews(
 
 
 @router.post("/verify-preview", response_model=ReviewVerificationResult)
-def preview_verification(payload: ReviewSubmissionRequest, service: ReviewServiceDep, user: CurrentUserDep):
+def preview_verification(
+    payload: ReviewSubmissionRequest, service: ReviewServiceDep, user: CurrentUserDep, portfolios: PortfolioServiceDep
+):
     """Run real-time fact-checking audit without persisting the review (signed-in users only)."""
+    _require_own_portfolio(payload, user, portfolios)
     return service.agent.verify_review(payload, author_id=user.id)

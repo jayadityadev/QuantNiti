@@ -210,13 +210,12 @@ def test_portfolio_review_is_checked_only_against_the_authors_own_portfolio(clie
     portfolio_return = client.get(f"/api/portfolios/{pid}", headers=alice[1]).json()["total_pnl_pct"]
 
     own = client.post("/api/reviews/verify-preview", json={**body, "user_name": "Alice A."}, headers=alice[1]).json()
-    other = client.post("/api/reviews/verify-preview", json=body, headers=bob[1]).json()
+    other = client.post("/api/reviews/verify-preview", json=body, headers=bob[1])
 
     assert own["actual_return_pct"] == round(portfolio_return, 2)
-    # For Bob the portfolio does not exist: the audit falls back to the platform-level figure and
-    # never reads Alice's holdings.
-    assert other["actual_return_pct"] == 13.2
-    assert other["actual_return_pct"] != own["actual_return_pct"]
+    # For Bob the portfolio does not exist: no audit of it and nothing about Alice's holdings.
+    assert other.status_code == 404
+    assert str(portfolio_return) not in other.text
 
 
 # ---------------------------------------------------------------- operator routes

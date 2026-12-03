@@ -212,6 +212,10 @@ class PortfolioService:
         portfolio = self.get_portfolio(portfolio_id, owner_id)
         return generate_broker_order_sheet(portfolio=portfolio)
 
+    def owns(self, portfolio_id: str, owner_id: str) -> bool:
+        """True when `owner_id` owns a stored portfolio with this id (no price refresh)."""
+        return self.repository.get_portfolio(portfolio_id, owner_id) is not None
+
     @_serialised
     def list_portfolios(self, owner_id: str) -> List[PortfolioState]:
         """List the stored portfolios of `owner_id`."""

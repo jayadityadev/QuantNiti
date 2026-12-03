@@ -51,6 +51,8 @@ class ReviewRepository:
             stmt = select(ReviewRecord).where(
                 ReviewRecord.target_type == target_type,
                 ReviewRecord.target_id == target_id,
+                # Rows without an author predate accounts (the old seeded demo reviews): kept, never shown.
+                ReviewRecord.author_id.is_not(None),
             )
             if not include_rejected:
                 stmt = stmt.where(ReviewRecord.status != ReviewStatus.REJECTED.value)
