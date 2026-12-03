@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { BookOpen, CheckCircle, ChevronRight, Lightbulb, Video, Tag } from "lucide-react";
-import { GlassCard, ChipButton, ModalSheet, PrimaryButton, AsyncState } from "../ui";
+import { AsyncState, ChipButton, GlassCard, IconTile, ModalSheet, PrimaryButton } from "../ui";
 import { useAppStore } from "../../store/useAppStore";
 import { getLiteracyCards } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
@@ -33,9 +33,9 @@ export const LearningHub: React.FC<LearningHubProps> = ({ className = "" }) => {
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <BookOpen className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Financial Learning Hub

@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, Compass, TrendingUp, PieChart, ArrowUpRight } from "lucide-react";
-import { GlassCard, PrimaryButton, GhostButton, AnimatedNumber } from "../ui";
+import { AnimatedNumber, GhostButton, GlassCard, IconTile, PrimaryButton } from "../ui";
 import { useAppStore, selectActivePortfolio } from "../../store/useAppStore";
 import { NOT_AVAILABLE, formatIndianNumber, formatPercent, formatRupees } from "../../utils/formatters";
 
@@ -28,9 +28,9 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+            <IconTile>
               <PieChart className="w-4 h-4" />
-            </div>
+            </IconTile>
             <div className="min-w-0">
               <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
                 Portfolio Snapshot

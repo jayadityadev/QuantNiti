@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Video, Clock, CheckCircle2, ExternalLink, Sparkles } from "lucide-react";
-import { GlassCard, PrimaryButton } from "../ui";
+import { GlassCard, IconTile, PrimaryButton } from "../ui";
 
 export interface VideoFacadeItem {
   id: string;
@@ -86,9 +86,9 @@ export const VideoFacades: React.FC<VideoFacadesProps> = ({ className = "" }) =>
     <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Video className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Video Explainers & Masterclasses

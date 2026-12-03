@@ -4,6 +4,7 @@ import { getShootout } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { AsyncState } from "../ui/AsyncState";
 import { formatPercent, formatSignedPercent } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface ShootoutCurvePoint {
   date: string;
@@ -143,9 +144,9 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
       {/* Header and Toggle Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rule">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Layers className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Multi-Strategy Shootout

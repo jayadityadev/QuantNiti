@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Radar, Sparkles, ChevronDown, ChevronUp, Clock } from "lucide-react";
-import { GlassCard, RegimeBadge, AsyncState } from "../ui";
+import { AsyncState, GlassCard, IconTile, RegimeBadge } from "../ui";
 import { useRegime } from "../../context/RegimeContext";
 import type { CurrentRegimeResponse, MarketRegime } from "../../api/types";
 import { NOT_AVAILABLE } from "../../utils/formatters";
@@ -51,9 +51,9 @@ export const RegimeRadar: React.FC<RegimeRadarProps> = ({ className = "" }) => {
     <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Radar className="w-4 h-4" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Market regime radar

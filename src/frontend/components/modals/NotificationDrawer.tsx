@@ -7,6 +7,7 @@ import type { SmartAlertType } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
 import { formatDateTime } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface NotificationDrawerProps {
   isOpen: boolean;
@@ -57,9 +58,9 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Bell className="w-4 h-4" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-semibold text-ink text-base">Smart Notifications</h3>
             <p className="text-[11px] text-ink-muted">Quantitative Risk &amp; Regime Monitor</p>

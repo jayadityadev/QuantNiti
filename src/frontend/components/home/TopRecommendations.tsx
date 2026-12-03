@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Flame, ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
-import { GlassCard, AsyncState } from "../ui";
+import { AsyncState, GlassCard, IconTile } from "../ui";
 import { getExploreStocks } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { formatPercent, formatRupees } from "../../utils/formatters";
@@ -23,9 +23,9 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
     <GlassCard className={`p-5 flex flex-col gap-4 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Flame className="w-4 h-4 text-accent" />
-          </div>
+          </IconTile>
           <div className="min-w-0">
             <h3 className="font-display font-semibold text-sm tracking-tight text-ink">
               Top Regime Picks

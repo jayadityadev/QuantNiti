@@ -3,6 +3,7 @@ import { Check, X, Layers, Calculator, ArrowRight } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { formatRupees } from "../../utils/formatters";
+import { IconTile } from "../ui";
 
 interface CompetitorBenchmarkModalProps {
   isOpen: boolean;
@@ -73,9 +74,9 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
       onClose={onClose}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Layers className="w-4 h-4" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-semibold text-ink text-base">
               QuantNiti vs Competitors

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Calculator, ArrowUpRight } from "lucide-react";
-import { GlassCard, AnimatedNumber } from "../ui";
+import { AnimatedNumber, GlassCard, IconTile } from "../ui";
 import { formatIndianNumber, formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface CompoundingVisualizerProps {
@@ -46,9 +46,9 @@ export const CompoundingVisualizer: React.FC<CompoundingVisualizerProps> = ({ cl
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+          <IconTile>
             <Calculator className="w-4 h-4 text-accent" aria-hidden="true" />
-          </div>
+          </IconTile>
           <div>
             <h3 className="font-display font-bold text-sm tracking-tight text-ink">
               Compounding Visualizer

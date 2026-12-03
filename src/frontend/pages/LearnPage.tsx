@@ -16,6 +16,7 @@ import { compareStrategies, getExploreStocks } from "../api/endpoints";
 import { useApi } from "../hooks/useApi";
 import { useNavigate } from "react-router-dom";
 import { NOT_AVAILABLE, formatPercent, formatSignedPercent } from "../utils/formatters";
+import { IconTile } from "../components/ui";
 
 export const LearnPage: React.FC = () => {
   const navigate = useNavigate();
@@ -56,9 +57,9 @@ export const LearnPage: React.FC = () => {
           <GlassCard className="p-5 sm:p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-input bg-accent-dim flex items-center justify-center text-accent shrink-0">
+                <IconTile>
                   <Wrench className="w-4 h-4" />
-                </div>
+                </IconTile>
                 <div className="min-w-0">
                   <h2 className="font-display font-semibold text-base tracking-tight text-ink">
                     Algorithmic Strategy Lab
