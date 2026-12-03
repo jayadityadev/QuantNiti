@@ -7,6 +7,7 @@ import { useApi } from "../../hooks/useApi";
 import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { useRegime } from "../../context/RegimeContext";
 import { IconTile } from "../ui";
+import { ChatMarkdown } from "./ChatMarkdown";
 
 interface ChatMessage {
   id: string;
@@ -145,7 +146,7 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
                     : "bg-paper-2 text-ink rounded-bl-none"
                 }`}
               >
-                <p className="whitespace-pre-wrap">{msg.text}</p>
+                {msg.sender === "bot" ? <ChatMarkdown text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
 
                 {/* Grounding citations */}
                 {msg.sources && msg.sources.length > 0 && (

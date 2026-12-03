@@ -74,6 +74,21 @@ describe("NitiBotModal", () => {
     expect(callsTo(fetchMock, "POST /api/chat")[0].body).toMatchObject({ message: "Tell me about my risk" });
   });
 
+  it("shows the reply's markdown as formatted text, not raw asterisks", async () => {
+    mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/chat/status": STATUS,
+      "POST /api/chat": { ...REPLY, reply: "The **market regime** is *Sideways*.\n\n- low drift\n- calm VIX" },
+    });
+    renderBot();
+    ask("What is the regime?");
+    const strong = await screen.findByText("market regime");
+    expect(strong.tagName).toBe("STRONG");
+    expect(screen.getByText("Sideways").tagName).toBe("EM");
+    expect(screen.getByText("low drift").tagName).toBe("LI");
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+  });
+
   it("shows why the question failed, without blaming a missing API key, when the server is down", async () => {
     mockApi({
       "GET /api/regime/current": REGIME,
