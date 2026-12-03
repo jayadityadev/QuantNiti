@@ -1,7 +1,7 @@
-import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { mockApi, mockApiOffline } from "../../support/mockApi";
 import { StrategyShootout } from "../../../../src/frontend/components/explore/StrategyShootout";
 
 describe("StrategyShootout Component Seam", () => {
@@ -81,13 +81,17 @@ describe("StrategyShootout Component Seam", () => {
   };
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => mockShootoutData,
-      })
-    );
+    mockApi({ "GET /api/backtest/shootout": mockShootoutData });
+  });
+
+  it("shows the offline state with a retry, and no metrics, when the server is down", async () => {
+    mockApiOffline();
+    render(<StrategyShootout symbol="RELIANCE" />);
+    expect(await screen.findByText("Can't reach the QuantNiti server")).toBeInTheDocument();
+    expect(screen.queryByText(/Multi-Strategy Shootout/i)).toBeNull();
+    mockApi({ "GET /api/backtest/shootout": mockShootoutData });
+    await userEvent.setup().click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText(/Multi-Strategy Shootout/i)).toBeInTheDocument();
   });
 
   it("renders multi-strategy comparison header and active runs selector", async () => {

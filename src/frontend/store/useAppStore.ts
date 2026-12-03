@@ -1,31 +1,20 @@
 import { create } from "zustand";
-import { AuthSession, loadAuthSession, saveAuthSession } from "../services/authSession";
+import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
+import type { BasketRecommendationResponse } from "../api/types";
+import type { PortfolioData } from "../components/portfolio/demoPortfolioData";
 
-export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
 export type RiskPersona = "Conservative" | "Balanced" | "Aggressive" | "ESG-Conscious";
 
 export interface AppStoreState {
-  activeTab: NavTab;
-  theme: "light" | "dark";
   capital: number;
   horizon: TimeHorizon;
   riskPersona: RiskPersona;
-  activeRegime: any;
-  currentBasket: any;
+  currentBasket: BasketRecommendationResponse | null;
   activePortfolioId: string | null;
-  activePortfolio: any;
-  portfolios: any[];
-  allExploreStocks: any[];
-  selectedStockSymbol: string | null;
-  activeBacktest: any;
+  portfolios: PortfolioData[];
   nitibotSessionId: string;
-  charts: Record<string, any>;
-  literacyCards: any[];
   learnedConcepts: Set<string>;
-  selectedLiteracyCategory: string;
-  activeConceptKey: string | null;
-  activeAsyncKeys: Set<string>;
   isOnboarded: boolean;
   user: any | null;
   token: string | null;
@@ -37,33 +26,18 @@ export interface AppStoreState {
   isResyncing: boolean;
 
   // Actions
-  setActiveTab: (tab: NavTab) => void;
-  setTheme: (theme: "light" | "dark") => void;
   setCapital: (capital: number) => void;
   setHorizon: (horizon: TimeHorizon) => void;
   setRiskPersona: (persona: RiskPersona) => void;
   setIsOnboarded: (onboarded: boolean) => void;
-  setUser: (user: any | null) => void;
-  setToken: (token: string | null) => void;
   setSession: (session: AuthSession | null) => void;
   logout: () => void;
-  setActiveRegime: (regime: any) => void;
-  setCurrentBasket: (basket: any) => void;
+  setCurrentBasket: (basket: BasketRecommendationResponse | null) => void;
   setActivePortfolioId: (id: string | null) => void;
-  setActivePortfolio: (portfolio: any) => void;
-  setPortfolios: (portfolios: any[]) => void;
-  setAllExploreStocks: (stocks: any[]) => void;
-  setSelectedStockSymbol: (symbol: string | null) => void;
-  setActiveBacktest: (backtest: any) => void;
-  setLiteracyCards: (cards: any[]) => void;
-  setSelectedLiteracyCategory: (category: string) => void;
-  setActiveConceptKey: (key: string | null) => void;
+  setPortfolios: (portfolios: PortfolioData[]) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
-  addActiveAsyncKey: (key: string) => void;
-  removeActiveAsyncKey: (key: string) => void;
-  clearActiveAsyncKeys: () => void;
   setLastTickTimestamp: (timestamp: number | null) => void;
   setIsResyncing: (resyncing: boolean) => void;
 }
@@ -74,13 +48,39 @@ export const RISK_PERSONA_STORAGE_KEY = "quantniti_risk_persona";
 export const PORTFOLIOS_STORAGE_KEY = "quantniti_portfolios";
 export const ACTIVE_PORTFOLIO_ID_STORAGE_KEY = "quantniti_active_portfolio_id";
 
-function loadPortfolios(): any[] {
+/**
+ * Earlier builds invented portfolios on the device: a Grow fallback when activation failed and goals filled with
+ * demo-priced holdings. Both used `port_<Date.now()>` ids (the server's are `port_<8 hex>`) and are dropped,
+ * as is any record missing a figure the screens read.
+ */
+const LEGACY_INVENTED_PORTFOLIO_ID = /^port_\d{12,}$/;
+const REQUIRED_PORTFOLIO_NUMBERS = [
+  "initial_capital",
+  "cash",
+  "current_value",
+  "total_pnl",
+  "total_pnl_pct",
+  "pnl_1d",
+  "pnl_1d_pct",
+] as const;
+
+function isUsablePortfolio(record: any): record is PortfolioData {
+  return (
+    typeof record?.portfolio_id === "string" &&
+    !LEGACY_INVENTED_PORTFOLIO_ID.test(record.portfolio_id) &&
+    typeof record.name === "string" &&
+    Array.isArray(record.holdings) &&
+    REQUIRED_PORTFOLIO_NUMBERS.every((key) => typeof record[key] === "number" && Number.isFinite(record[key]))
+  );
+}
+
+function loadPortfolios(): PortfolioData[] {
   if (typeof window !== "undefined" && window.localStorage) {
     try {
       const saved = window.localStorage.getItem(PORTFOLIOS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? parsed.filter(isUsablePortfolio) : [];
       }
     } catch {
       // Ignore JSON parse errors
@@ -155,11 +155,13 @@ function loadRiskPersona(): RiskPersona {
   return "Balanced";
 }
 
+/** The portfolio the user has selected, or null when there is none. */
+export const selectActivePortfolio = (state: AppStoreState): PortfolioData | null =>
+  state.portfolios.find((p) => p.portfolio_id === state.activePortfolioId) ?? null;
+
 const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 
 export const useAppStore = create<AppStoreState>((set) => ({
-  activeTab: "home",
-  theme: "light",
   capital: 50000,
   horizon: "6M",
   riskPersona: loadRiskPersona(),
@@ -168,28 +170,16 @@ export const useAppStore = create<AppStoreState>((set) => ({
   token: initialSession?.accessToken ?? null,
   refreshToken: initialSession?.refreshToken ?? null,
   isAuthenticated: !!initialSession,
-  activeRegime: null,
   currentBasket: null,
   activePortfolioId: loadActivePortfolioId(),
-  activePortfolio: null,
   portfolios: loadPortfolios(),
-  allExploreStocks: [],
-  selectedStockSymbol: null,
-  activeBacktest: null,
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
-  charts: {},
-  literacyCards: [],
   learnedConcepts: loadLearnedConcepts(),
-  selectedLiteracyCategory: "all",
-  activeConceptKey: null,
-  activeAsyncKeys: new Set(),
   activeModal: null,
   modalPayload: null,
   lastTickTimestamp: null,
   isResyncing: false,
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
-  setTheme: (theme) => set({ theme }),
   setCapital: (capital) => set({ capital }),
   setHorizon: (horizon) => set({ horizon }),
   setRiskPersona: (riskPersona) => {
@@ -202,8 +192,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     persistOnboarded(isOnboarded);
     set({ isOnboarded });
   },
-  setUser: (user) => set({ user, isAuthenticated: !!user }),
-  setToken: (token) => set({ token, isAuthenticated: !!token }),
   setSession: (session) => {
     saveAuthSession(session);
     set({
@@ -219,7 +207,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     persistOnboarded(false);
     set({ user: null, token: null, refreshToken: null, isAuthenticated: false, isOnboarded: false });
   },
-  setActiveRegime: (activeRegime) => set({ activeRegime }),
   setCurrentBasket: (currentBasket) => set({ currentBasket }),
   setActivePortfolioId: (activePortfolioId) => {
     if (typeof window !== "undefined" && window.localStorage) {
@@ -231,7 +218,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     }
     set({ activePortfolioId });
   },
-  setActivePortfolio: (activePortfolio) => set({ activePortfolio }),
   setPortfolios: (portfolios) => {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(PORTFOLIOS_STORAGE_KEY, JSON.stringify(portfolios));
@@ -253,32 +239,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
       return { portfolios, activePortfolioId: nextActiveId };
     });
   },
-  setAllExploreStocks: (allExploreStocks) => set({ allExploreStocks }),
-  setSelectedStockSymbol: (selectedStockSymbol) => set({ selectedStockSymbol }),
-  setActiveBacktest: (activeBacktest) => set({ activeBacktest }),
-  setLiteracyCards: (literacyCards) => set({ literacyCards }),
-  setSelectedLiteracyCategory: (selectedLiteracyCategory) => set({ selectedLiteracyCategory }),
-  setActiveConceptKey: (activeConceptKey) => set({ activeConceptKey }),
 
-  addActiveAsyncKey: (key: string) => {
-    set((state) => {
-      const next = new Set(state.activeAsyncKeys);
-      next.add(key);
-      return { activeAsyncKeys: next };
-    });
-  },
-
-  removeActiveAsyncKey: (key: string) => {
-    set((state) => {
-      const next = new Set(state.activeAsyncKeys);
-      next.delete(key);
-      return { activeAsyncKeys: next };
-    });
-  },
-
-  clearActiveAsyncKeys: () => {
-    set({ activeAsyncKeys: new Set() });
-  },
 
   toggleLearnedConcept: (conceptKey: string) => {
     set((state) => {

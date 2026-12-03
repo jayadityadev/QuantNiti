@@ -1,130 +1,58 @@
 import React, { useState, useEffect } from "react";
 import { Bell, ShieldAlert, AlertTriangle, Info, CheckCheck } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
-import { apiUrl } from "../../config";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { AsyncState } from "../ui/AsyncState";
+import { getAlerts } from "../../api/endpoints";
+import type { SmartAlertType } from "../../api/types";
+import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
-
-interface NotificationItem {
-  id: string;
-  type: string;
-  severity: "CRITICAL" | "WARNING" | "INFO";
-  title: string;
-  message: string;
-  timestamp: string;
-  read: boolean;
-}
-
-interface RawAlertPayload {
-  alert_id?: string;
-  id?: string;
-  alert_type?: string;
-  type?: string;
-  severity?: "CRITICAL" | "WARNING" | "INFO";
-  title?: string;
-  message?: string;
-  summary?: string;
-  read?: boolean;
-}
-
-interface AlertsApiResponse {
-  alerts?: RawAlertPayload[];
-}
 
 interface NotificationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const CATEGORIES = ["All", "Regime", "Drift", "Technicals", "Risk"];
+const POLL_INTERVAL_MS = 45000;
+
+function formatWhen(timestamp: string): string {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
+}
+
+/** Each filter pill and the backend alert types it shows */
+const CATEGORY_TYPES: Record<string, SmartAlertType[] | null> = {
+  All: null,
+  Regime: ["REGIME_TRANSITION"],
+  Drift: ["PORTFOLIO_DRIFT"],
+  Technicals: ["RSI_EXTREME", "WEEK_52_HIGH", "FACTOR_ANOMALY"],
+  Risk: ["DRAWDOWN_BREACH"],
+};
+const CATEGORIES = Object.keys(CATEGORY_TYPES);
 
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { request } = useAbortableRequest();
   const [activeCategory, setActiveCategory] = useState("All");
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: "init_1",
-      type: "Regime",
-      severity: "INFO",
-      title: "Market Regime Active: Bull Market",
-      message: "NIFTY 50 momentum continues above 50-day EMA. Portfolio allocations stable.",
-      timestamp: "10 mins ago",
-      read: false,
-    },
-    {
-      id: "init_2",
-      type: "Drift",
-      severity: "WARNING",
-      title: "Asset Allocation Drift Notice",
-      message: "IT sector weighting has drifted +3.8% above recommended baseline due to rally.",
-      timestamp: "1 hour ago",
-      read: false,
-    },
-    {
-      id: "init_3",
-      type: "Risk",
-      severity: "CRITICAL",
-      title: "Volatility Alert: Midcap Index",
-      message: "Annualized volatility spiked to 19.2%. Risk controls automatically activated.",
-      timestamp: "3 hours ago",
-      read: true,
-    },
-  ]);
-  const [pushSubscribed, setPushSubscribed] = useState(false);
+  // Read on this device: the server's alert list is shared by every visitor, so its read flags are not changed
+  const [acknowledgedIds, setAcknowledgedIds] = useState<ReadonlySet<string>>(new Set());
+  const [pushState, setPushState] = useState<"idle" | "subscribed" | "failed">("idle");
+  const alerts = useApi(getAlerts, [isOpen], { enabled: isOpen });
+  const { refetch } = alerts;
 
-  // 45-second polling interval with clean teardown
+  // Poll while open, with clean teardown
   useEffect(() => {
     if (!isOpen) return;
+    const intervalId = setInterval(refetch, POLL_INTERVAL_MS);
+    return () => clearInterval(intervalId);
+  }, [isOpen, refetch]);
 
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-
-    const fetchAlerts = async () => {
-      try {
-        const response = (await request("fetch-alerts", apiUrl("/api/alerts"))) as AlertsApiResponse | null;
-        if (response?.alerts && Array.isArray(response.alerts) && response.alerts.length > 0) {
-          const mapped: NotificationItem[] = response.alerts.map((a) => ({
-            id: a.alert_id || a.id || `alert_${Math.random()}`,
-            type: a.alert_type || a.type || "Regime",
-            severity: a.severity || "INFO",
-            title: a.title || "Smart Alert",
-            message: a.message || a.summary || "",
-            timestamp: "Just now",
-            read: !!a.read,
-          }));
-          setNotifications(mapped);
-        }
-      } catch {
-        // Retain initial notifications gracefully
-      }
-    };
-
-    fetchAlerts();
-    intervalId = setInterval(fetchAlerts, 45000);
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [isOpen]);
-
-  const filtered = notifications.filter((item) => {
-    if (activeCategory === "All") return true;
-    return item.type.toLowerCase().includes(activeCategory.toLowerCase());
-  });
-
-  const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  };
+  const notifications = alerts.data?.alerts ?? [];
+  const categoryTypes = CATEGORY_TYPES[activeCategory];
+  const filtered = categoryTypes ? notifications.filter((item) => categoryTypes.includes(item.type)) : notifications;
 
   const handleSubscribePush = async () => {
-    setPushSubscribed(true);
-    try {
-      await subscribeUserToPush();
-    } catch {
-      // Handled gracefully
-    }
+    setPushState((await subscribeUserToPush()) ? "subscribed" : "failed");
   };
 
   return (
@@ -165,7 +93,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
           <button
             type="button"
-            onClick={handleMarkAllRead}
+            onClick={() => setAcknowledgedIds((prev) => new Set([...prev, ...notifications.map((item) => item.id)]))}
             className="text-xs text-accent hover:text-accent-hover active:scale-[0.985] font-medium flex items-center gap-1 shrink-0 whitespace-nowrap rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -174,7 +102,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         </div>
 
         {/* Web Push Prompt Well (borderless inside ModalSheet) */}
-        {!pushSubscribed && (
+        {pushState !== "subscribed" && (
           <div className="p-3.5 rounded-card bg-accent-dim flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-xs font-display font-semibold text-ink block">
@@ -193,74 +121,86 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
             </button>
           </div>
         )}
+        {pushState === "failed" && (
+          <p role="alert" className="text-xs text-loss">
+            Could not turn on push alerts. Check that notifications are allowed for this site and the server is reachable.
+          </p>
+        )}
 
         {/* Notification List */}
-        <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
-          {filtered.length === 0 ? (
-            <div className="p-8 text-center text-xs text-ink-muted">
-              No notifications in this category.
-            </div>
-          ) : (
-            filtered.map((item) => {
-              const isCrit = item.severity === "CRITICAL";
-              const isWarn = item.severity === "WARNING";
+        <AsyncState
+          loading={alerts.loading && !alerts.data}
+          error={alerts.error}
+          onRetry={alerts.refetch}
+          isEmpty={notifications.length === 0}
+          emptyTitle="No alerts right now"
+          emptyMessage="Regime shifts, drift and risk alerts show up here."
+          compact
+        >
+          <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+            {filtered.length === 0 ? (
+              <div className="p-8 text-center text-xs text-ink-muted">
+                No notifications in this category.
+              </div>
+            ) : (
+              filtered.map((item) => {
+                const isCrit = item.severity === "CRITICAL" || item.severity === "HIGH";
+                const isWarn = item.severity === "MEDIUM";
+                const isRead = item.read || acknowledgedIds.has(item.id);
 
-              return (
-                <div
-                  key={item.id}
-                  className={`p-3.5 rounded-input transition-colors duration-150 ${
-                    !item.read
-                      ? "bg-paper-2"
-                      : "bg-paper/60 dark:bg-paper/40 text-ink-muted"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-input flex items-center justify-center shrink-0 ${
-                          isCrit
-                            ? "bg-loss-dim text-loss"
-                            : isWarn
-                            ? "bg-warning-subtle text-warning"
-                            : "bg-profit-dim text-profit"
-                        }`}
-                      >
-                        {isCrit ? (
-                          <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : isWarn ? (
-                          <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-3.5 rounded-input transition-colors duration-150 ${
+                      !isRead
+                        ? "bg-paper-2"
+                        : "bg-paper/60 dark:bg-paper/40 text-ink-muted"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-input flex items-center justify-center shrink-0 ${
+                            isCrit
+                              ? "bg-loss-dim text-loss"
+                              : isWarn
+                              ? "bg-warning-subtle text-warning"
+                              : "bg-profit-dim text-profit"
+                          }`}
+                        >
+                          {isCrit ? (
+                            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : isWarn ? (
+                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </span>
+
+                        <h4
+                          className={`text-xs font-display font-semibold truncate ${
+                            !isRead ? "text-ink" : "text-ink-muted"
+                          }`}
+                        >
+                          {item.title}
+                        </h4>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isRead && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                         )}
-                      </span>
-
-                      <h4
-                        className={`text-xs font-display font-semibold truncate ${
-                          !item.read ? "text-ink" : "text-ink-muted"
-                        }`}
-                      >
-                        {item.title}
-                      </h4>
+                        <span className="text-[10px] text-ink-muted">{formatWhen(item.timestamp)}</span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!item.read && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
-                      )}
-                      <span className="text-[10px] text-ink-muted">
-                        {item.timestamp}
-                      </span>
-                    </div>
+                    <p className="text-xs text-ink-2 mt-2 pl-8 leading-relaxed">{item.message}</p>
                   </div>
-
-                  <p className="text-xs text-ink-2 mt-2 pl-8 leading-relaxed">
-                    {item.message}
-                  </p>
-                </div>
-              );
-            })
-          )}
-        </div>
+                );
+              })
+            )}
+          </div>
+        </AsyncState>
       </div>
     </ModalSheet>
   );

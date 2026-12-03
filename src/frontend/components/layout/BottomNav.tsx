@@ -2,12 +2,8 @@ import type { ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, Compass, GraduationCap, TrendingUp, PieChart } from "lucide-react";
 import { motion } from "framer-motion";
-import { NavTab } from "../../store/useAppStore";
+import { NavTab, useActiveTab } from "../../hooks/useActiveTab";
 
-interface BottomNavProps {
-  activeTab: string;
-  onTabChange?: (tab: NavTab) => void;
-}
 
 interface NavItem {
   id: NavTab;
@@ -34,12 +30,12 @@ function triggerHaptic() {
   }
 }
 
-export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
+export function BottomNav() {
   const navigate = useNavigate();
+  const activeTab = useActiveTab();
 
   const handleTabClick = (item: NavItem) => {
     triggerHaptic();
-    onTabChange?.(item.id);
     navigate(item.path);
   };
 

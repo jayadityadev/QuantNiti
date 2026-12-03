@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Compass,
   Briefcase,
@@ -13,12 +13,11 @@ import {
   Activity,
   Cpu,
 } from "lucide-react";
-import { useAppStore, NavTab } from "../../store/useAppStore";
+import { useAppStore } from "../../store/useAppStore";
+import { NavTab, useActiveTab } from "../../hooks/useActiveTab";
 import { useTheme } from "../../context/ThemeContext";
-
-interface DesktopSidebarProps {
-  currentPath?: string;
-}
+import { useRegime } from "../../context/RegimeContext";
+import { useMarketClock } from "../../hooks/useMarketClock";
 
 interface NavItem {
   id: NavTab;
@@ -73,14 +72,15 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
-  currentPath = "",
-}) => {
-  const location = useLocation();
+export const DesktopSidebar: React.FC = () => {
+  const activeTab = useActiveTab();
   const { theme, toggleTheme } = useTheme();
-  const { openModal, activeTab, setActiveTab, activeRegime, riskPersona } = useAppStore();
+  const openModal = useAppStore((s) => s.openModal);
+  const riskPersona = useAppStore((s) => s.riskPersona);
+  const { regime } = useRegime();
 
-  const regimeName = activeRegime?.regime || activeRegime?.current_regime || "Sideways / Range";
+  const regimeName = regime?.regime ?? "Regime unavailable";
+  const marketClock = useMarketClock();
 
   return (
     <aside
@@ -91,7 +91,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       <div className="h-16 shrink-0 flex items-center justify-between px-5 border-b border-rule">
         <Link
           to="/home"
-          onClick={() => setActiveTab("home")}
           className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-input pr-1"
           aria-label="Terminal Home"
         >
@@ -117,16 +116,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           </div>
           {DESKTOP_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive =
-              location.pathname === item.path ||
-              currentPath.includes(item.id) ||
-              activeTab === item.id;
+            const isActive = activeTab === item.id;
 
             return (
               <Link
                 key={item.id}
                 to={item.path}
-                onClick={() => setActiveTab(item.id)}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-input text-xs font-medium transition-colors duration-150 group relative focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   isActive
                     ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink font-semibold"
@@ -166,9 +161,15 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               <Activity className="w-3.5 h-3.5 text-accent" />
               Market regime
             </span>
-            <span className="px-2 py-0.5 rounded-[6px] bg-profit-dim border border-profit/25 text-profit font-display font-medium text-xs">
-              Live
-            </span>
+            {marketClock.state === "LIVE" ? (
+              <span className="px-2 py-0.5 rounded-[6px] bg-profit-dim border border-profit/25 text-profit font-display font-medium text-xs">
+                Live
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-[6px] bg-paper-3 text-ink-muted font-display font-medium text-xs">
+                {marketClock.label}
+              </span>
+            )}
           </div>
           <div className="font-display font-semibold text-xs text-ink">
             {regimeName}

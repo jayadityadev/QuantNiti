@@ -3,7 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../../../src/frontend/App";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
-import { API_UNREACHABLE_MESSAGE, AUTH_SESSION_STORAGE_KEY } from "../../../../src/frontend/services/authSession";
+import { UNREACHABLE_MESSAGE } from "../../../../src/frontend/api/client";
+import { AUTH_SESSION_STORAGE_KEY } from "../../../../src/frontend/api/session";
 
 const authOk = {
   access_token: "access-1",
@@ -55,7 +56,7 @@ describe("auth pages", () => {
     render(<App />);
     await fillLogin(user);
     await user.click(screen.getByRole("button", { name: "Log in" }));
-    expect(await screen.findByText(API_UNREACHABLE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(UNREACHABLE_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByText(/JSON/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
@@ -67,7 +68,7 @@ describe("auth pages", () => {
     render(<App />);
     await fillLogin(user);
     await user.click(screen.getByRole("button", { name: "Log in" }));
-    expect(await screen.findByText(API_UNREACHABLE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(UNREACHABLE_MESSAGE)).toBeInTheDocument();
   });
 
   it("validates inline and ties the message to the field with aria-describedby", async () => {

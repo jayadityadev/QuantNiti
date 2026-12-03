@@ -1,13 +1,14 @@
 import React, { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bot } from "lucide-react";
-import { useAppStore } from "../../store/useAppStore";
+import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { NitiBotModal } from "./NitiBotModal";
 import { NotificationDrawer } from "./NotificationDrawer";
 import { WriteReviewModal } from "./WriteReviewModal";
 import { ConceptDetailModal, ConceptDetailData } from "./ConceptDetailModal";
 import { CompetitorBenchmarkModal } from "./CompetitorBenchmarkModal";
 import { OrderSheetModal } from "./OrderSheetModal";
-import { getDemoPortfolio, PortfolioData } from "../portfolio/demoPortfolioData";
+import type { PortfolioData } from "../portfolio/demoPortfolioData";
 
 const PortfolioReportCard = React.lazy(() =>
   import("./PortfolioReportCard").then((mod) => ({
@@ -24,15 +25,13 @@ interface ModalPayloadShape {
 }
 
 export const ModalRoot: React.FC = () => {
-  const {
-    activeModal,
-    modalPayload,
-    closeModal,
-    openModal,
-    activePortfolio,
-    portfolios,
-    setActiveTab,
-  } = useAppStore();
+  const activeModal = useAppStore((state) => state.activeModal);
+  const modalPayload = useAppStore((state) => state.modalPayload);
+  const closeModal = useAppStore((state) => state.closeModal);
+  const openModal = useAppStore((state) => state.openModal);
+  const activePortfolio = useAppStore(selectActivePortfolio);
+  const portfolios = useAppStore((state) => state.portfolios);
+  const navigate = useNavigate();
 
   // Android back gesture (popstate) closes topmost open modal
   useEffect(() => {
@@ -47,11 +46,7 @@ export const ModalRoot: React.FC = () => {
   }, [activeModal, closeModal]);
 
   const payload = (modalPayload ?? null) as ModalPayloadShape | null;
-  const typedPortfolios = portfolios as PortfolioData[];
-  const typedActivePortfolio = (activePortfolio ?? null) as PortfolioData | null;
-  const currentPortfolio =
-    typedActivePortfolio ||
-    (typedPortfolios.length > 0 ? typedPortfolios[0] : getDemoPortfolio());
+  const currentPortfolio = ((activePortfolio ?? portfolios[0] ?? null) as unknown) as PortfolioData | null;
 
   return (
     <>
@@ -87,7 +82,10 @@ export const ModalRoot: React.FC = () => {
       <CompetitorBenchmarkModal
         isOpen={activeModal === "competitors"}
         onClose={closeModal}
-        onNavigateToGrow={() => setActiveTab("grow")}
+        onNavigateToGrow={() => {
+          closeModal();
+          navigate("/grow");
+        }}
       />
 
       {/* 6. 1-Click Broker Order Sheet Modal */}
@@ -119,7 +117,6 @@ export const ModalRoot: React.FC = () => {
             className="w-5 h-5 motion-safe:transition-transform motion-reduce:transition-none motion-safe:group-hover:rotate-6"
             aria-hidden="true"
           />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-profit border-2 border-paper" />
         </button>
       </div>
     </>

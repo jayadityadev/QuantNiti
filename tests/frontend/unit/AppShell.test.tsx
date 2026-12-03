@@ -1,4 +1,3 @@
-import React from "react";
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +8,7 @@ describe("App Shell Integration Seam", () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem("quantniti_onboarded", "true");
-    useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+    useAppStore.setState({ isOnboarded: true });
     document.documentElement.removeAttribute("data-theme");
     window.location.hash = "";
   });

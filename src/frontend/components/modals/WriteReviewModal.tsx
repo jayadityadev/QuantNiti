@@ -2,8 +2,9 @@ import React, { useState, useEffect } from "react";
 import { Star, ShieldCheck, Check, AlertTriangle } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { apiUrl } from "../../config";
+import { submitReview } from "../../api/endpoints";
+import type { ReviewSubmissionRequest } from "../../api/types";
+import { useAction } from "../../hooks/useAction";
 
 export interface WriteReviewModalProps {
   isOpen: boolean;
@@ -13,29 +14,20 @@ export interface WriteReviewModalProps {
   onSuccess?: () => void;
 }
 
-interface ReviewSubmitResponse {
-  is_approved?: boolean;
-  verification_badge?: string;
-  audit_summary?: string;
-  rejection_reason?: string;
-  audit_details?: {
-    audit_notes?: string;
-  };
-}
-
 export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
   isOpen,
   onClose,
-  targetType = "stock",
-  targetId = "RELIANCE",
+  targetType,
+  targetId,
   onSuccess,
 }) => {
-  const { request, isLoading } = useAbortableRequest();
+  const submission = useAction((payload: ReviewSubmissionRequest, signal) => submitReview(payload, signal));
+  const isLoading = submission.loading;
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [authorName, setAuthorName] = useState("");
   const [title, setTitle] = useState("");
-  const [claimedReturn, setClaimedReturn] = useState("+12.4%");
+  const [claimedReturn, setClaimedReturn] = useState("");
   const [comment, setComment] = useState("");
   const [auditBadge, setAuditBadge] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -51,7 +43,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comment.trim() || !authorName.trim() || !title.trim()) return;
+    if (!comment.trim() || !authorName.trim() || !title.trim() || !targetType || !targetId) return;
 
     setErrorMessage(null);
     setAuditBadge(null);
@@ -66,41 +58,21 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
       rating,
       title: title.trim(),
       review_text: comment.trim(),
-      claimed_return_pct: parsedClaim !== null && !Number.isNaN(parsedClaim) ? parsedClaim : null,
+      claimed_return_pct: parsedClaim !== null && !Number.isNaN(parsedClaim) ? parsedClaim : undefined,
       claimed_duration: "6M",
     };
 
-    try {
-      const response = (await request("submit-review", apiUrl("/api/v1/reviews/submit"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })) as ReviewSubmitResponse | null;
-
-      if (response) {
-        if (response.is_approved) {
-          setAuditBadge(
-            response.verification_badge || response.audit_summary || "AI Fact-Checked & Verified"
-          );
-          setIsSuccess(true);
-          setTimeout(() => {
-            onSuccess?.();
-            onClose();
-          }, 1400);
-        } else {
-          setErrorMessage(
-            response.rejection_reason ||
-              response.audit_details?.audit_notes ||
-              "Review rejected by AI Fact-Checking Agent."
-          );
-        }
-      }
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : "Failed to submit review for AI verification.";
-      setErrorMessage(msg);
+    const response = await submission.run(payload);
+    if (!response) return;
+    if (response.is_approved) {
+      setAuditBadge(response.verification_badge || response.audit_summary || "AI Fact-Checked & Verified");
+      setIsSuccess(true);
+      setTimeout(() => {
+        onSuccess?.();
+        onClose();
+      }, 1400);
+    } else {
+      setErrorMessage(response.rejection_reason || "Review rejected by AI Fact-Checking Agent.");
     }
   };
 
@@ -118,7 +90,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
               Write a Verified Review
             </h3>
             <p className="text-[11px] text-ink-muted">
-              Auditing {targetType.toUpperCase()}:{" "}
+              Auditing {targetType?.toUpperCase()}:{" "}
               <span className="font-mono text-accent">{targetId}</span>
             </p>
           </div>
@@ -236,12 +208,12 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
           </div>
         </div>
 
-        {errorMessage && (
+        {(errorMessage || submission.error) && (
           <div role="alert" className="p-3 rounded-card bg-loss-dim text-loss text-xs flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <span className="font-display font-semibold block">AI Verification Rejection</span>
-              <p className="mt-0.5 leading-relaxed">{errorMessage}</p>
+              <p className="mt-0.5 leading-relaxed">{errorMessage ?? submission.error?.message}</p>
             </div>
           </div>
         )}
@@ -261,7 +233,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
           <PrimaryButton
             type="submit"
             fullWidth
-            disabled={isLoading || isSuccess || !comment.trim()}
+            disabled={isLoading || isSuccess || !comment.trim() || !targetId}
           >
             {isLoading
               ? "Auditing with AI…"

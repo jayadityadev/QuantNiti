@@ -27,11 +27,7 @@ export const RebalanceBanner: React.FC<RebalanceBannerProps> = ({
 }) => {
   if (!isRebalanceRecommended) return null;
 
-  const orders = estimatedRebalanceOrders || [
-    { symbol: "RELIANCE", action: "SELL", shares: 4, price: 2840 },
-    { symbol: "TCS", action: "BUY", shares: 3, price: 4120 },
-  ];
-  const friction = calculateIndianStatutoryFriction(orders);
+  const friction = estimatedRebalanceOrders ? calculateIndianStatutoryFriction(estimatedRebalanceOrders) : null;
 
   return (
     <GlassCard className="p-4 bg-warning-subtle border-warning/30 space-y-3">
@@ -50,14 +46,16 @@ export const RebalanceBanner: React.FC<RebalanceBannerProps> = ({
           </p>
 
           {/* Borderless surface well inside GlassCard (Gate 4 compliant) */}
-          <div className="p-3 rounded-input bg-paper dark:bg-paper-3 space-y-1 text-xs">
-            <div className="font-semibold text-ink font-mono num">
-              {friction.frictionSummary}
+          {friction && (
+            <div className="p-3 rounded-input bg-paper dark:bg-paper-3 space-y-1 text-xs">
+              <div className="font-semibold text-ink font-mono num">
+                {friction.frictionSummary}
+              </div>
+              <div className="text-[11px] text-ink-muted">
+                Frequent rebalancing eats retail alpha (<span className="font-mono num font-semibold text-warning">{friction.frictionBps.toFixed(1)}</span> bps non-recoverable statutory drag).
+              </div>
             </div>
-            <div className="text-[11px] text-ink-muted">
-              Frequent rebalancing eats retail alpha (<span className="font-mono num font-semibold text-warning">{friction.frictionBps.toFixed(1)}</span> bps non-recoverable statutory drag).
-            </div>
-          </div>
+          )}
         </div>
       </div>
 

@@ -1,10 +1,11 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../../src/frontend/App";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
-import { abortRegistry } from "../../../src/frontend/services/abortRegistry";
+import { mockApi } from "../support/mockApi";
+import { BASKET, EXPLORE_STOCKS, PORTFOLIO, REGIME } from "../support/fixtures";
 import * as pwaService from "../../../src/frontend/services/pwaService";
 
 // Mock framer-motion for reliable, zero-latency integration testing
@@ -50,41 +51,6 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-const MOCK_BASKET = {
-  basket_id: "basket-test-full-app",
-  capital: 50000,
-  horizon: "6M",
-  risk_persona: "Balanced",
-  active_regime: "Low-Volatility Bull",
-  total_invested: 44250,
-  unallocated_cash: 5750,
-  cash_buffer_pct: 11.5,
-  portfolio_esg_score: 82.5,
-  portfolio_esg_badge: "🟢 Strong ESG",
-  portfolio_esg_breakdown: {
-    Environmental: 85,
-    Social: 78,
-    Governance: 84,
-  },
-  allocations: [
-    { symbol: "RELIANCE", weight: 0.28, shares: 5, allocated_amount: 14000 },
-    { symbol: "TCS", weight: 0.24, shares: 3, allocated_amount: 12000 },
-    { symbol: "GOLDBEES", weight: 0.20, shares: 150, allocated_amount: 10000 },
-    { symbol: "HDFCBANK", weight: 0.16, shares: 5, allocated_amount: 8250 },
-  ],
-  growth_projections: {
-    pessimistic_q10: { return_pct: -3.5, final_value: 48250 },
-    base_q50: { return_pct: 9.4, final_value: 54700 },
-    optimistic_q90: { return_pct: 18.2, final_value: 59100 },
-  },
-  trust_card: {
-    pillar_1_regime_suitability: "Low-Volatility Bull Optimal",
-    pillar_2_hit_rate: "71.2% Backtested Win Rate",
-    pillar_3_drawdown: "Capped at < 10% Max Drawdown",
-    pillar_4_fee_savings: "Save ~₹3,400 vs Traditional Funds",
-  },
-};
-
 describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -108,24 +74,15 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
     });
 
     useAppStore.setState({
-      activeTab: "home",
-      theme: "light",
       isOnboarded: false,
       riskPersona: "Balanced",
       horizon: "6M",
       capital: 50000,
-      activePortfolio: null,
       portfolios: [],
       activePortfolioId: null,
       currentBasket: null,
       activeModal: null,
       modalPayload: null,
-      activeRegime: {
-        regime: "BULL",
-        probabilities: { BULL: 0.7, SIDEWAYS: 0.2, BEAR: 0.1 },
-        confidence: 0.85,
-        description: "Macro momentum strong with positive FII flows.",
-      },
     });
   });
 
@@ -178,7 +135,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       useAppStore.setState({
         isOnboarded: true,
         riskPersona: "Aggressive",
-        activeTab: "home",
       });
 
       render(<App />);
@@ -195,11 +151,11 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("2. Home Tab Intelligence Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("renders Market Pulse, Regime Radar, and switches Adaptive Card based on portfolio state", async () => {
-      useAppStore.setState({ activePortfolio: null });
+      useAppStore.setState({ portfolios: [], activePortfolioId: null });
       const { unmount } = render(<App />);
 
       expect(await screen.findByTestId("market-pulse-card")).toBeInTheDocument();
@@ -211,19 +167,21 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       unmount();
 
       useAppStore.setState({
-        activePortfolio: {
-          id: "port_active_1",
-          name: "Virtual Paper Basket",
-          current_value: 54500,
-          invested_capital: 50000,
-          total_pnl: 4500,
-          total_pnl_pct: 9.0,
-          holdings: [
-            { symbol: "RELIANCE.NS", shares: 10, weight: 0.5 },
-            { symbol: "TCS.NS", shares: 5, weight: 0.5 },
-          ],
-          benchmark_comparison: { alpha_vs_nifty: 4.2 },
-        },
+        portfolios: [
+          {
+            ...PORTFOLIO,
+            portfolio_id: "port_active_1",
+            name: "Virtual Paper Basket",
+            current_value: 54500,
+            invested_capital: 50000,
+            total_pnl: 4500,
+            total_pnl_pct: 9.0,
+            pnl_1d: 250,
+            pnl_1d_pct: 0.5,
+            benchmark_comparison: { portfolio_return_pct: 0, nifty_return_pct: 0, bank_fd_return_pct: 0, alpha_vs_nifty: 4.2, alpha_vs_fd: 0 },
+          },
+        ],
+        activePortfolioId: "port_active_1",
       });
 
       render(<App />);
@@ -239,11 +197,15 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("3. Explore Tab & Pro Tools Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("navigates to Explore tab, renders stock cards, filters by search, and toggles Pro Tools backtester", async () => {
       const user = userEvent.setup();
+      mockApi({
+        "GET /api/regime/current": REGIME,
+        "GET /api/explore/stocks": EXPLORE_STOCKS.map((stock) => ({ ...stock, symbol: `${stock.symbol}.NS` })),
+      });
       render(<App />);
 
       const exploreTab = await screen.findByRole("tab", { name: /explore/i });
@@ -275,24 +237,13 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("4. Grow Tab Guided Builder Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home", capital: 50000 });
+      useAppStore.setState({ isOnboarded: true, capital: 50000 });
     });
 
     it("navigates wizard steps, generates basket, and renders allocation results", async () => {
       const user = userEvent.setup();
 
-      global.fetch = vi.fn().mockImplementation((url) => {
-        if (typeof url === "string" && (url.includes("recommend") || url.includes("generate-basket"))) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => MOCK_BASKET,
-          });
-        }
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({}),
-        });
-      });
+      mockApi({ "GET /api/regime/current": REGIME, "POST /api/grow/recommend": BASKET });
 
       render(<App />);
 
@@ -323,7 +274,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("5. Portfolio Tab Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("displays Demo Portfolio mode initially, then real portfolio when created", async () => {
@@ -333,10 +284,11 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       const portfolioTab = await screen.findByRole("tab", { name: /portfolio/i });
       await user.click(portfolioTab);
 
-      expect(await screen.findByText(/DEMO PREVIEW/i)).toBeInTheDocument();
+      expect((await screen.findAllByText(/DEMO PREVIEW/i)).length).toBeGreaterThan(0);
       expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
 
       const realPortfolio = {
+        ...PORTFOLIO,
         portfolio_id: "port_real_1",
         name: "Retirement 2050",
         initial_capital: 200000,
@@ -347,34 +299,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
         total_pnl_pct: 2.5,
         pnl_1d: 1200,
         pnl_1d_pct: 0.6,
-        max_drawdown_pct: 1.2,
-        holdings: [
-          {
-            symbol: "RELIANCE",
-            shares: 20,
-            avg_price: 2500,
-            current_price: 3000,
-            current_value: 60000,
-            pnl: 10000,
-            pnl_pct: 20.0,
-            weight: 0.3,
-            sector: "Energy",
-            regime_suitability: "BULL",
-          },
-        ],
-        benchmark_comparison: {
-          portfolio_return_pct: 2.5,
-          nifty_return_pct: 1.8,
-          bank_fd_return_pct: 0.8,
-          alpha_vs_nifty: 0.7,
-          alpha_vs_fd: 1.7,
-        },
-        initial_regime: "BULL_TRENDING",
-        current_regime: "BULL_TRENDING",
-        risk_persona: "Balanced",
         horizon: "12M",
-        created_at: new Date().toISOString(),
-        as_of_date: "2026-09-06",
       };
 
       useAppStore.setState({
@@ -388,36 +313,26 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // 6. TAB SWITCHING & ASYNC REQUEST ABORT CLEANUP
+  // 6. TAB SWITCHING
   // ---------------------------------------------------------------------------
-  describe("6. Tab Switching & Async Abort Seam", () => {
+  describe("6. Tab Switching Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
-    it("switching tabs cancels in-flight async operations via abortRegistry.abortAll", async () => {
+    it("switching tabs follows the URL each time", async () => {
       const user = userEvent.setup();
-      const abortSpy = vi.spyOn(abortRegistry, "abortAll");
 
       render(<App />);
 
-      const exploreTab = await screen.findByRole("tab", { name: /explore/i });
-      await user.click(exploreTab);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(await screen.findByRole("tab", { name: /explore/i }));
       expect(window.location.hash).toContain("explore");
 
-      const growTab = screen.getByRole("tab", { name: /grow/i });
-      await user.click(growTab);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(screen.getByRole("tab", { name: /grow/i }));
       expect(window.location.hash).toContain("grow");
 
-      const brandLink = screen.getByRole("link", { name: /quantniti home/i });
-      await user.click(brandLink);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(screen.getByRole("link", { name: /quantniti home/i }));
       expect(window.location.hash).toContain("home");
     });
   });
@@ -428,7 +343,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("7. Theme Toggle Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home", theme: "light" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("toggles light ↔ dark theme, persists in localStorage, and updates document attribute", async () => {
@@ -454,7 +369,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("8. Modals & Overlays Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("opens NitiBot modal via FAB, closes via close button", async () => {

@@ -1,24 +1,10 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { Flame, ArrowRight, TrendingUp } from "lucide-react";
-import { GlassCard } from "../ui";
-import { useAppStore } from "../../store/useAppStore";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { apiUrl } from "../../config";
-
-export interface ExploreStock {
-  symbol: string;
-  name?: string;
-  sector?: string;
-  current_price?: number;
-  growth_6m_base_pct?: number;
-  day_change_pct?: number;
-}
-
-export type ExploreStocksApiResponse =
-  | ExploreStock[]
-  | { stocks: ExploreStock[] };
+import { Flame, ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
+import { GlassCard, AsyncState } from "../ui";
+import { getExploreStocks } from "../../api/endpoints";
+import { useApi } from "../../hooks/useApi";
 
 export interface TopRecommendationsProps {
   className?: string;
@@ -26,35 +12,10 @@ export interface TopRecommendationsProps {
 
 export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ className = "" }) => {
   const shouldReduceMotion = useReducedMotion();
-  const allExploreStocks = useAppStore((state) => state.allExploreStocks) as ExploreStock[];
-  const setAllExploreStocks = useAppStore((state) => state.setAllExploreStocks);
-  const setSelectedStockSymbol = useAppStore((state) => state.setSelectedStockSymbol);
-  const { request } = useAbortableRequest();
+  const { data, loading, error, refetch } = useApi(getExploreStocks, []);
 
-  useEffect(() => {
-    if (!allExploreStocks || allExploreStocks.length === 0) {
-      const fetchStocks = async () => {
-        try {
-          const data = await request<ExploreStocksApiResponse>(
-            "home-stocks",
-            apiUrl("/api/v1/stocks/explore")
-          );
-          if (Array.isArray(data) && data.length > 0) {
-            setAllExploreStocks(data);
-          } else if (data && !Array.isArray(data) && Array.isArray(data.stocks)) {
-            setAllExploreStocks(data.stocks);
-          }
-        } catch (err: unknown) {
-          // Never inject fabricated prices into the shared store on fetch error
-          console.warn("Unable to fetch live explore stocks:", err);
-        }
-      };
-      fetchStocks();
-    }
-  }, [allExploreStocks, setAllExploreStocks, request]);
-
-  const topPicks = [...(allExploreStocks || [])]
-    .sort((a, b) => (b.growth_6m_base_pct ?? 0) - (a.growth_6m_base_pct ?? 0))
+  const topPicks = [...(data ?? [])]
+    .sort((a, b) => b.growth_6m_base_pct - a.growth_6m_base_pct)
     .slice(0, 4);
 
   return (
@@ -76,7 +37,7 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
 
         <Link
           to="/explore"
-          aria-label="View all 50 universe stocks"
+          aria-label="View all universe stocks"
           className="text-xs font-display font-medium text-accent hover:underline active:opacity-80 flex items-center gap-1 rounded-input px-1.5 py-0.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span>Explore All</span>
@@ -84,16 +45,18 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
         </Link>
       </div>
 
-      <div className="flex flex-col divide-y divide-rule">
-        {topPicks.length === 0 ? (
-          <div className="p-4 text-center rounded-input bg-paper-2">
-            <span className="font-body text-xs text-ink-muted">
-              Telemetry syncing with live NSE feeds…
-            </span>
-          </div>
-        ) : (
-          topPicks.map((stock, index) => {
-            const growth = stock.growth_6m_base_pct ?? 12.5;
+      <AsyncState
+        loading={loading}
+        error={error}
+        onRetry={refetch}
+        isEmpty={topPicks.length === 0}
+        emptyTitle="No stocks to show yet"
+        compact
+      >
+        <div className="flex flex-col divide-y divide-rule">
+          {topPicks.map((stock, index) => {
+            const growth = stock.growth_6m_base_pct;
+            const GrowthIcon = growth >= 0 ? TrendingUp : TrendingDown;
 
             return (
               <motion.div
@@ -108,7 +71,6 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
               >
                 <Link
                   to="/explore"
-                  onClick={() => setSelectedStockSymbol(stock.symbol)}
                   className="flex items-center justify-between py-3 px-2 -mx-2 rounded-input hover:bg-paper-2 active:bg-paper-3 transition-colors duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -119,28 +81,33 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
                       <span className="font-mono font-tabular text-xs font-semibold text-ink truncate">
                         {stock.symbol}
                       </span>
-                      <span className="font-body text-xs text-ink-muted truncate">
-                        {stock.sector || "NIFTY 50"}
-                      </span>
+                      <span className="font-body text-xs text-ink-muted truncate">{stock.sector}</span>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-end shrink-0">
                     <span className="text-xs font-semibold font-mono font-tabular text-ink">
-                      ₹{stock.current_price?.toLocaleString("en-IN", { maximumFractionDigits: 1 }) || "0"}
+                      ₹{stock.current_price.toLocaleString("en-IN", { maximumFractionDigits: 1 })}
                     </span>
-                    <span className="text-xs font-medium text-profit font-mono font-tabular flex items-center gap-0.5">
-                      <TrendingUp className="w-3 h-3 shrink-0" />
-                      <span>+{growth.toFixed(1)}%</span>{" "}
+                    <span
+                      className={`text-xs font-medium font-mono font-tabular flex items-center gap-0.5 ${
+                        growth >= 0 ? "text-profit" : "text-loss"
+                      }`}
+                    >
+                      <GrowthIcon className="w-3 h-3 shrink-0" />
+                      <span>
+                        {growth >= 0 ? "+" : ""}
+                        {growth.toFixed(1)}%
+                      </span>{" "}
                       <span className="font-body text-ink-muted">(6M)</span>
                     </span>
                   </div>
                 </Link>
               </motion.div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      </AsyncState>
     </GlassCard>
   );
 };

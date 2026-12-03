@@ -1,26 +1,21 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu, LogIn, LogOut } from "lucide-react";
+import { Sun, Moon, Bell, MoreVertical, Layers, Download, Cpu, LogIn, LogOut } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppStore } from "../../store/useAppStore";
+import { useRegime } from "../../context/RegimeContext";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
 
-interface HeaderProps {
-  onCompareClick?: () => void;
-  onInstallClick?: () => void;
-  onViewportToggle?: () => void;
-}
-
-export function Header({
-  onCompareClick,
-  onInstallClick,
-  onViewportToggle,
-}: HeaderProps) {
+export function Header() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const { activeRegime, openModal, user, isAuthenticated, logout } = useAppStore();
+  const openModal = useAppStore((s) => s.openModal);
+  const user = useAppStore((s) => s.user);
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const logout = useAppStore((s) => s.logout);
+  const { regime } = useRegime();
   const marketClock = useMarketClock();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,15 +41,16 @@ export function Header({
     };
   }, [isMenuOpen]);
 
-  const regimeLabel = activeRegime?.regime || activeRegime?.name || "Bull market";
+  const regimeLabel = regime?.regime ?? "Regime unavailable";
   const normalizedRegime = regimeLabel.toLowerCase();
 
-  const regimeToneClasses =
-    normalizedRegime.includes("sideways") || normalizedRegime.includes("consolidation")
-      ? "bg-warning-subtle border-warning/25 text-warning"
-      : normalizedRegime.includes("bear")
-      ? "bg-loss-dim border-loss/25 text-loss"
-      : "bg-profit-dim border-profit/25 text-profit";
+  const regimeToneClasses = !regime
+    ? "bg-paper-2 border-rule text-ink-muted"
+    : normalizedRegime.includes("sideways") || normalizedRegime.includes("consolidation")
+    ? "bg-warning-subtle border-warning/25 text-warning"
+    : normalizedRegime.includes("bear")
+    ? "bg-loss-dim border-loss/25 text-loss"
+    : "bg-profit-dim border-profit/25 text-profit";
 
   const clockToneClasses =
     marketClock.state === "LIVE"
@@ -122,11 +118,6 @@ export function Header({
             title="Notifications"
           >
             <Bell className="w-4 h-4" />
-            <span
-              data-testid="notification-unread-dot"
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent ring-2 ring-paper"
-            />
           </button>
 
           {/* Theme Toggle */}
@@ -173,8 +164,7 @@ export function Header({
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      if (onCompareClick) onCompareClick();
-                      else openModal("competitors");
+                      openModal("competitors");
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
@@ -189,11 +179,7 @@ export function Header({
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      if (onInstallClick) {
-                        onInstallClick();
-                      } else {
-                        promptPWAInstall();
-                      }
+                      promptPWAInstall();
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
@@ -212,19 +198,6 @@ export function Header({
                   >
                     <Cpu className="w-4 h-4 text-accent shrink-0" />
                     <span>Engine &amp; Architecture</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onViewportToggle?.();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
-                  >
-                    <Maximize2 className="w-4 h-4 text-accent shrink-0" />
-                    <span>Toggle viewport</span>
                   </button>
 
                   <button

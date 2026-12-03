@@ -37,7 +37,9 @@ const Tick: React.FC<{ on: boolean; reduce: boolean }> = ({ on, reduce }) => (
 /** The three-question risk quiz and its result. Answers survive a reload for the tab session. */
 export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onComplete }) => {
   const reduce = useReducedMotion() ?? false;
-  const { setRiskPersona, setHorizon, setIsOnboarded } = useAppStore();
+  const setRiskPersona = useAppStore((s) => s.setRiskPersona);
+  const setHorizon = useAppStore((s) => s.setHorizon);
+  const setIsOnboarded = useAppStore((s) => s.setIsOnboarded);
   const [answers, setAnswers] = useState<QuizAnswers>(loadDraft);
   const [index, setIndex] = useState(() => firstOpenQuestion(answers));
 

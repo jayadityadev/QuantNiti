@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MarketStreamClient } from "../../../../src/frontend/services/marketStream";
+import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 
 // Mock EventSource
 class MockEventSource {
@@ -113,5 +114,72 @@ describe("MarketStreamClient Service Seam", () => {
     // Advance time - should not reconnect
     vi.advanceTimersByTime(10000);
     expect(MockEventSource.instances.length).toBe(1);
+  });
+
+  it("closes the connection once the last subscriber leaves", () => {
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    const unsubscribeA = client.subscribe(vi.fn());
+    const unsubscribeB = client.subscribe(vi.fn());
+    client.connect();
+    const es = MockEventSource.instances[0];
+
+    unsubscribeA();
+    expect(es.closed).toBe(false);
+    unsubscribeB();
+    expect(es.closed).toBe(true);
+  });
+  it("a second subscriber shares the open connection instead of reopening it", () => {
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    client.subscribe(vi.fn());
+    client.connect();
+    client.subscribe(vi.fn());
+    client.connect();
+    expect(MockEventSource.instances).toHaveLength(1);
+    expect(MockEventSource.instances[0].closed).toBe(false);
+    client.disconnect();
+  });
+
+  it("reconnects after an error even when a subscriber calls connect while the retry is pending", () => {
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    client.connect();
+    MockEventSource.instances[0].onerror?.(new Error("drop"));
+    client.connect();
+    expect(MockEventSource.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1100);
+    expect(MockEventSource.instances).toHaveLength(2);
+    client.disconnect();
+  });
+
+  it("clears the live and resyncing flags once the last subscriber leaves", () => {
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    const unsubscribe = client.subscribe(vi.fn());
+    client.connect();
+    MockEventSource.instances[0].emit("tick", { symbol: "RELIANCE", price: 2950.5 });
+    expect(useAppStore.getState().lastTickTimestamp).not.toBeNull();
+    useAppStore.getState().setIsResyncing(true);
+
+    unsubscribe();
+    expect(useAppStore.getState().lastTickTimestamp).toBeNull();
+    expect(useAppStore.getState().isResyncing).toBe(false);
+  });
+  it("drops simulated ticks: no listener sees them and nothing is marked live", () => {
+    useAppStore.getState().setLastTickTimestamp(null);
+    const client = new MarketStreamClient("/api/v1/stream/ticks");
+    const onTick = vi.fn();
+    client.subscribe(onTick);
+    client.connect();
+    MockEventSource.instances[0].emit("tick", {
+      symbol: "^NSEI",
+      price: 25550.84,
+      is_synthetic: true,
+      provenance: "synthetic_brownian_step",
+    });
+    expect(onTick).not.toHaveBeenCalled();
+    expect(useAppStore.getState().lastTickTimestamp).toBeNull();
+
+    MockEventSource.instances[0].emit("tick", { symbol: "^NSEI", price: 25560, is_synthetic: false, provenance: "live_broker" });
+    expect(onTick).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().lastTickTimestamp).not.toBeNull();
+    client.disconnect();
   });
 });

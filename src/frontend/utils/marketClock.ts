@@ -23,7 +23,7 @@ export interface MarketSessionInfo {
 }
 
 // Known National Stock Exchange (NSE) Trading Holidays (2025/2026 standard calendar)
-export const NSE_HOLIDAYS_YYYY_MM_DD = new Set<string>([
+const NSE_HOLIDAYS_YYYY_MM_DD = new Set<string>([
   // 2025
   "2025-01-26", "2025-02-26", "2025-03-14", "2025-03-31", "2025-04-10",
   "2025-04-14", "2025-04-18", "2025-05-01", "2025-08-15", "2025-08-27",
@@ -89,7 +89,7 @@ export function isNSEHoliday(dateKey: string): boolean {
 /**
  * Calculates next NSE trading day string.
  */
-export function getNextTradingDay(startDate: Date): { dayName: string; dateKey: string } {
+function getNextTradingDay(startDate: Date): { dayName: string; dateKey: string } {
   const cur = new Date(startDate.getTime());
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -163,7 +163,19 @@ export function evaluateMarketSession(
 
   // 3. Trading Day During 09:15 - 15:30 IST
   if (isMarketHours) {
-    if (lastTickAge !== undefined && lastTickAge > 15.0) {
+    // Open market but no tick received: the feed is not connected, so nothing on screen is live
+    if (lastTickAge === undefined) {
+      return {
+        state: "SNAPSHOT",
+        label: "Market Open",
+        statusText: "NSE Open · No live feed connected",
+        istTimeStr: ist.istTimeStr,
+        isTradingDay: true,
+        isMarketHours: true,
+        lastTickAgeSeconds: lastTickAge,
+      };
+    }
+    if (lastTickAge > 15.0) {
       return {
         state: "STALE",
         label: "Feed Stale",

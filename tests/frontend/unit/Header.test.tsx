@@ -1,17 +1,17 @@
-import React from "react";
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter } from "react-router-dom";
 import { ThemeProvider } from "../../../src/frontend/context/ThemeContext";
 import { Header } from "../../../src/frontend/components/layout/Header";
+import { mockApi, mockApiOffline } from "../support/mockApi";
+import { REGIME } from "../support/fixtures";
+import { withRegime } from "../support/withRegime";
 
-function renderHeader(props = {}) {
+function renderHeader() {
   return render(
     <ThemeProvider>
-      <HashRouter>
-        <Header {...props} />
-      </HashRouter>
+      <HashRouter>{withRegime(<Header />)}</HashRouter>
     </ThemeProvider>
   );
 }
@@ -20,6 +20,7 @@ describe("Header Component Seam", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
+    mockApi({ "GET /api/regime/current": REGIME });
   });
 
   it("renders brand badge with title, clicking it triggers navigation to #home", async () => {
@@ -36,18 +37,24 @@ describe("Header Component Seam", () => {
     expect(window.location.hash).toBe("#/home");
   });
 
-  it("displays regime pill badge with active regime indicator", () => {
+  it("shows the regime the API reports in the regime pill", async () => {
     renderHeader();
     const regimeBadge = screen.getByTestId("regime-pill-badge");
-    expect(regimeBadge).toBeInTheDocument();
+    await waitFor(() => expect(regimeBadge).toHaveTextContent("Low-Volatility Bull"));
   });
 
-  it("renders notification bell with unread dot indicator", () => {
+  it("says the regime is unavailable instead of guessing one when the API is down", async () => {
+    mockApiOffline();
     renderHeader();
-    const bellBtn = screen.getByTestId("notification-bell-btn");
-    expect(bellBtn).toBeInTheDocument();
-    const unreadDot = screen.getByTestId("notification-unread-dot");
-    expect(unreadDot).toBeInTheDocument();
+    const regimeBadge = screen.getByTestId("regime-pill-badge");
+    await waitFor(() => expect(regimeBadge).toHaveTextContent("Regime unavailable"));
+    expect(regimeBadge).not.toHaveTextContent(/bull/i);
+  });
+
+  it("renders the notification bell without a fake unread dot", () => {
+    renderHeader();
+    expect(screen.getByTestId("notification-bell-btn")).toBeInTheDocument();
+    expect(screen.queryByTestId("notification-unread-dot")).not.toBeInTheDocument();
   });
 
   it("toggles theme when clicking theme toggle button", async () => {
@@ -64,7 +71,7 @@ describe("Header Component Seam", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
-  it("opens overflow menu containing Compare, Install PWA, and Viewport toggle", async () => {
+  it("opens overflow menu containing Compare and Install PWA, with no dead viewport item", async () => {
     const user = userEvent.setup();
     renderHeader();
 
@@ -82,7 +89,7 @@ describe("Header Component Seam", () => {
     // Verify items
     expect(screen.getByText(/compare vs competitors/i)).toBeInTheDocument();
     expect(screen.getByText(/install pwa/i)).toBeInTheDocument();
-    expect(screen.getByText(/toggle viewport/i)).toBeInTheDocument();
+    expect(screen.queryByText(/toggle viewport/i)).not.toBeInTheDocument();
 
     // Close menu when clicking outside or item
     await user.click(screen.getByText(/compare vs competitors/i));

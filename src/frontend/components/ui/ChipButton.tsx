@@ -27,9 +27,10 @@ export const ChipButton: React.FC<ChipButtonProps> = ({
       whileTap={disabled ? undefined : { scale: 0.975 }}
       disabled={disabled}
       type={type}
+      aria-pressed={isSelected}
       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-full font-display text-xs font-medium whitespace-nowrap transition-colors transition-transform duration-150 border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         isSelected
-          ? "bg-slate-900 text-paper border-ink dark:bg-accent dark:text-accent-ink dark:border-accent shadow-card"
+          ? "bg-ink text-paper border-ink dark:bg-accent dark:text-accent-ink dark:border-accent shadow-card"
           : "bg-paper-2 text-ink border-rule hover:border-rule-strong hover:bg-paper-3"
       } ${className}`}
       {...props}

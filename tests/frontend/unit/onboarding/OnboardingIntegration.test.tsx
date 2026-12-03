@@ -1,6 +1,5 @@
-import React from "react";
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../../../src/frontend/App";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
@@ -12,8 +11,6 @@ describe("Onboarding Integration Seam", () => {
     document.documentElement.removeAttribute("data-theme");
     window.location.hash = "";
     useAppStore.setState({
-      activeTab: "home",
-      theme: "light",
       isOnboarded: false,
       riskPersona: "Balanced",
       horizon: "6M",

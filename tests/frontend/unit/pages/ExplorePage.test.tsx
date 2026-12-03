@@ -1,8 +1,9 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ExplorePage } from "../../../../src/frontend/pages/ExplorePage";
-import { useAppStore } from "../../../../src/frontend/store/useAppStore";
+import { apiError, mockApi, mockApiOffline } from "../../support/mockApi";
+import type { ExploreStockSummary, StockIntelligenceProfile } from "../../../../src/frontend/api/types";
 
 // Mock framer-motion to simplify DOM testing
 vi.mock("framer-motion", async () => {
@@ -30,7 +31,7 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-const MOCK_STOCKS = [
+const MOCK_STOCKS: ExploreStockSummary[] = [
   {
     symbol: "RELIANCE.NS",
     name: "Reliance Industries",
@@ -101,7 +102,7 @@ const MOCK_STOCKS = [
   },
 ];
 
-const MOCK_PROFILE_RELIANCE = {
+const MOCK_PROFILE_RELIANCE: StockIntelligenceProfile = {
   symbol: "RELIANCE.NS",
   name: "Reliance Industries",
   sector: "Energy",
@@ -162,7 +163,7 @@ const MOCK_PROFILE_RELIANCE = {
   suitability: {
     score: 88.5,
     badge: "Strong Buy",
-    primary_regime: "Bullish Momentum",
+    primary_regime: "Low-Volatility Bull",
     description: "High relative strength and strong upward momentum in current trending regime.",
   },
   factors: {
@@ -213,7 +214,7 @@ const MOCK_PROFILE_RELIANCE = {
   },
 };
 
-const MOCK_PROFILE_TCS = {
+const MOCK_PROFILE_TCS: StockIntelligenceProfile = {
   ...MOCK_PROFILE_RELIANCE,
   symbol: "TCS.NS",
   name: "Tata Consultancy Services",
@@ -222,44 +223,13 @@ const MOCK_PROFILE_TCS = {
   suitability: {
     score: 72.0,
     badge: "Hold",
-    primary_regime: "Range-Bound",
+    primary_regime: "Sideways Consolidation",
     description: "Consolidating near resistance with neutral momentum.",
   },
 };
 
 describe("ExplorePage Component Seam (Ticket 07)", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    useAppStore.setState({
-      allExploreStocks: MOCK_STOCKS,
-      selectedStockSymbol: null,
-    });
-
-    global.fetch = vi.fn((url: string | URL | Request) => {
-      const urlStr = url.toString();
-      if (urlStr.includes("/api/explore/stocks")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(MOCK_STOCKS),
-        } as Response);
-      }
-      if (urlStr.includes("/api/explore/profile/RELIANCE.NS")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(MOCK_PROFILE_RELIANCE),
-        } as Response);
-      }
-      if (urlStr.includes("/api/explore/profile/TCS.NS")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(MOCK_PROFILE_TCS),
-        } as Response);
-      }
-      if (urlStr.includes("/api/backtest/run") || urlStr.includes("/quant-lab/backtest")) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
+  const BACKTEST = {
               backtest_id: "bt-test-123",
               symbol: "RELIANCE.NS",
               name: "Reliance Industries",
@@ -285,6 +255,9 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
                 avg_trade_return_pct: 2.1,
                 benchmark_total_return_pct: 32.0,
                 benchmark_cagr: 11.4,
+                benchmark_max_drawdown_pct: -9.1,
+                alpha: 3.1,
+                beta: 0.9,
               },
               equity_curve: [
                 {
@@ -317,14 +290,21 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
                 },
               ],
               parameters_used: { fast_period: 20, slow_period: 50 },
-            }),
-        } as Response);
-      }
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({}),
-      } as Response);
-    });
+            };
+
+  const emptyReviews = { summary: { average_rating: 0, total_reviews: 0, verified_reviews_count: 0 }, reviews: [] };
+
+  const routes = () => ({
+    "GET /api/explore/stocks": MOCK_STOCKS,
+    "GET /api/explore/profile/RELIANCE.NS": MOCK_PROFILE_RELIANCE,
+    "GET /api/explore/profile/TCS.NS": MOCK_PROFILE_TCS,
+    "GET /api/reviews/stock/RELIANCE.NS": emptyReviews,
+    "GET /api/reviews/stock/TCS.NS": emptyReviews,
+    "POST /api/backtest/run": BACKTEST,
+  });
+
+  beforeEach(() => {
+    mockApi(routes());
   });
 
   afterEach(() => {
@@ -441,24 +421,10 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
       resolveSecond = resolve;
     });
 
-    global.fetch = vi.fn((url: string | URL | Request) => {
-      const urlStr = url.toString();
-      if (urlStr.includes("/api/explore/profile/RELIANCE.NS")) {
-        return firstPromise as any;
-      }
-      if (urlStr.includes("/api/explore/profile/TCS.NS")) {
-        return secondPromise as any;
-      }
-      if (urlStr.includes("/api/explore/stocks")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(MOCK_STOCKS),
-        } as Response);
-      }
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({}),
-      } as Response);
+    mockApi({
+      ...routes(),
+      "GET /api/explore/profile/RELIANCE.NS": () => firstPromise,
+      "GET /api/explore/profile/TCS.NS": () => secondPromise,
     });
 
     render(<ExplorePage />);
@@ -472,21 +438,15 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
     fireEvent.click(screen.getByTestId("stock-card-TCS.NS"));
 
     // Now resolve first promise (Reliance) after TCS was clicked
-    resolveFirst!({
-      ok: true,
-      json: () => Promise.resolve(MOCK_PROFILE_RELIANCE),
-    });
+    resolveFirst!(MOCK_PROFILE_RELIANCE);
 
     // Resolve second promise (TCS)
-    resolveSecond!({
-      ok: true,
-      json: () => Promise.resolve(MOCK_PROFILE_TCS),
-    });
+    resolveSecond!(MOCK_PROFILE_TCS);
 
     // The modal should display TCS profile data, NOT stale Reliance data
     await waitFor(() => {
       expect(screen.getByTestId("stock-profile-modal")).toBeDefined();
-      expect(screen.getByText("TCS.NS")).toBeDefined();
+      expect(screen.getAllByText("TCS.NS").length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -521,5 +481,49 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
       expect(screen.getByText(/sharpe ratio/i)).toBeDefined();
       expect(screen.getByTestId("backtest-equity-chart")).toBeDefined();
     });
+  });
+
+  it("shows the offline state with a retry, and no stock cards, when the server is down", async () => {
+    mockApiOffline();
+    render(<ExplorePage />);
+    expect(await screen.findByText("Can't reach the QuantNiti server")).toBeInTheDocument();
+    expect(screen.queryByTestId("stock-card-RELIANCE.NS")).toBeNull();
+    expect(screen.queryByText(/Assets$/)).toBeNull();
+
+    mockApi(routes());
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Reliance Industries")).toBeInTheDocument();
+  });
+
+  it("shows an empty state when the server returns no stocks", async () => {
+    mockApi({ ...routes(), "GET /api/explore/stocks": [] });
+    render(<ExplorePage />);
+    expect(await screen.findByText("No assets available")).toBeInTheDocument();
+  });
+
+  it("profile modal shows the API's error instead of invented values when the profile request fails", async () => {
+    mockApi({ ...routes(), "GET /api/explore/profile/RELIANCE.NS": apiError(404, "Stock 'RELIANCE.NS' not found.") });
+    render(<ExplorePage />);
+    fireEvent.click(await screen.findByTestId("stock-card-RELIANCE.NS"));
+    expect(await screen.findByText("Stock 'RELIANCE.NS' not found.")).toBeInTheDocument();
+    expect(screen.queryByText(/forecast return cones/i)).toBeNull();
+    expect(screen.queryByText("55.0")).toBeNull();
+  });
+
+  it("profile modal shows ESG as not available when the API sends none", async () => {
+    mockApi({ ...routes(), "GET /api/explore/profile/RELIANCE.NS": { ...MOCK_PROFILE_RELIANCE, esg: null } });
+    render(<ExplorePage />);
+    fireEvent.click(await screen.findByTestId("stock-card-RELIANCE.NS"));
+    expect(await screen.findByText(/ESG scores: Not available/i)).toBeInTheDocument();
+    expect(screen.queryByText("75/100")).toBeNull();
+  });
+
+  it("backtester shows the error instead of results when the backtest fails", async () => {
+    mockApi({ ...routes(), "POST /api/backtest/run": apiError(422, "Not enough price history.") });
+    render(<ExplorePage />);
+    fireEvent.click(screen.getByRole("button", { name: /pro tools: quant lab backtester/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /run backtest/i }));
+    expect(await screen.findByText("Not enough price history.")).toBeInTheDocument();
+    expect(screen.queryByTestId("backtest-equity-chart")).toBeNull();
   });
 });

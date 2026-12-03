@@ -25,7 +25,8 @@ export const ConceptDetailModal: React.FC<ConceptDetailModalProps> = ({
   onClose,
   concept,
 }) => {
-  const { learnedConcepts, toggleLearnedConcept } = useAppStore();
+  const learnedConcepts = useAppStore((s) => s.learnedConcepts);
+  const toggleLearnedConcept = useAppStore((s) => s.toggleLearnedConcept);
 
   if (!concept) return null;
 

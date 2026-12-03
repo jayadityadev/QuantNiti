@@ -1,84 +1,49 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Sparkles, Wand2 } from "lucide-react";
-import { useAppStore, RiskPersona, TimeHorizon } from "../../store/useAppStore";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useAppStore } from "../../store/useAppStore";
 import { ProgressBar } from "../ui/ProgressBar";
 import { PrimaryButton } from "../ui/PrimaryButton";
+import { AsyncState } from "../ui/AsyncState";
 import { SummaryPills } from "./SummaryPills";
 import { Step1Capital } from "./Step1Capital";
 import { Step2Horizon } from "./Step2Horizon";
 import { Step3Persona } from "./Step3Persona";
-import {
-  Step4ResultsOverview,
-  GrowBasketResponse,
-  BasketHoldingRef,
-} from "./Step4ResultsOverview";
+import { Step4ResultsOverview } from "./Step4ResultsOverview";
 import { Step5DeepDive } from "./Step5DeepDive";
 import { GrowSkeleton } from "./GrowSkeleton";
-import { apiUrl } from "../../config";
-
-export interface ActivatedPortfolioPayload {
-  portfolio_id: string;
-  name: string;
-  initial_capital: number;
-  current_value: number;
-  total_pnl: number;
-  total_pnl_pct: number;
-  day_pnl: number;
-  day_pnl_pct: number;
-  holdings: BasketHoldingRef[];
-  risk_persona: RiskPersona;
-  horizon: TimeHorizon;
-  created_at: string;
-}
-
-function createFallbackPortfolio(
-  basket: GrowBasketResponse,
-  capital: number,
-  horizon: TimeHorizon,
-  riskPersona: RiskPersona
-): ActivatedPortfolioPayload {
-  const initialCapital = capital || 100000;
-  return {
-    portfolio_id: `port_${Date.now()}`,
-    name: `AI Basket (${riskPersona})`,
-    initial_capital: initialCapital,
-    current_value: initialCapital,
-    total_pnl: 0,
-    total_pnl_pct: 0,
-    day_pnl: 0,
-    day_pnl_pct: 0,
-    holdings: basket.holdings ?? [],
-    risk_persona: riskPersona,
-    horizon: horizon || "6M",
-    created_at: new Date().toISOString(),
-  };
-}
+import { activatePortfolio, recommendBasket } from "../../api/endpoints";
+import { useAction } from "../../hooks/useAction";
 
 export function GrowPage() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
-  const {
-    capital,
-    setCapital,
-    horizon,
-    setHorizon,
-    riskPersona,
-    setRiskPersona,
-    currentBasket,
-    setCurrentBasket,
-    setActiveTab,
-    portfolios,
-    setPortfolios,
-    setActivePortfolioId,
-    setActivePortfolio,
-  } = useAppStore();
+  const capital = useAppStore((s) => s.capital);
+  const setCapital = useAppStore((s) => s.setCapital);
+  const horizon = useAppStore((s) => s.horizon);
+  const setHorizon = useAppStore((s) => s.setHorizon);
+  const riskPersona = useAppStore((s) => s.riskPersona);
+  const setRiskPersona = useAppStore((s) => s.setRiskPersona);
+  const currentBasket = useAppStore((s) => s.currentBasket);
+  const setCurrentBasket = useAppStore((s) => s.setCurrentBasket);
+  const portfolios = useAppStore((s) => s.portfolios);
+  const setPortfolios = useAppStore((s) => s.setPortfolios);
+  const setActivePortfolioId = useAppStore((s) => s.setActivePortfolioId);
 
-  const activeBasket: GrowBasketResponse | null = currentBasket ?? null;
+  const activeBasket = currentBasket;
 
-  const { request, isLoading, error } = useAbortableRequest();
+  const generation = useAction((_: void, signal) =>
+    recommendBasket({ capital, horizon, risk_persona: riskPersona }, signal)
+  );
+  const activation = useAction((basketId: string, signal) =>
+    activatePortfolio(
+      { basket_id: basketId, name: `AI Basket (${riskPersona})`, capital, horizon, risk_persona: riskPersona },
+      signal
+    )
+  );
+  const isLoading = generation.loading;
+  const error = generation.error ?? activation.error;
 
   // Guided flow state: 1 (Capital) -> 2 (Horizon) -> 3 (Persona) -> 4 (Results) -> 5 (Deep Dive)
   const [step, setStep] = useState<number>(activeBasket ? 4 : 1);
@@ -91,72 +56,24 @@ export function GrowPage() {
 
   const handleGenerateBasket = async () => {
     setSlideDirection("forward");
-    try {
-      const response = await request<GrowBasketResponse>(
-        "basket-generation",
-        apiUrl("/api/v1/grow/recommend"),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            capital,
-            horizon,
-            risk_persona: riskPersona,
-          }),
-        }
-      );
-
-      if (response) {
-        setCurrentBasket(response);
-        setStep(4);
-      }
-    } catch (err) {
-      console.error("Failed to generate AI basket:", err);
+    const basket = await generation.run();
+    if (basket) {
+      setCurrentBasket(basket);
+      setStep(4);
     }
   };
 
-  const activateFallbackPortfolio = (basket: GrowBasketResponse) => {
-    const fallbackPortfolio = createFallbackPortfolio(basket, capital, horizon, riskPersona);
-    setPortfolios([fallbackPortfolio, ...portfolios]);
-    setActivePortfolioId(fallbackPortfolio.portfolio_id);
-    setActivePortfolio(fallbackPortfolio);
-  };
-
+  // The server creates a portfolio per call, so a second press while one is pending must not send another
+  const activationPending = useRef(false);
   const handleTrackInPortfolio = async () => {
-    if (activeBasket) {
-      try {
-        const response = await request<ActivatedPortfolioPayload>(
-          "portfolio-activation",
-          apiUrl("/api/v1/portfolios/activate"),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              basket_id: activeBasket.basket_id,
-              name: `AI Basket (${riskPersona})`,
-              capital: capital || 100000,
-              horizon: horizon || "6M",
-              risk_persona: riskPersona,
-            }),
-          }
-        );
-
-        if (response && response.portfolio_id) {
-          const updated = [
-            response,
-            ...portfolios.filter((p) => p.portfolio_id !== response.portfolio_id),
-          ];
-          setPortfolios(updated);
-          setActivePortfolioId(response.portfolio_id);
-          setActivePortfolio(response);
-        } else {
-          activateFallbackPortfolio(activeBasket);
-        }
-      } catch {
-        activateFallbackPortfolio(activeBasket);
-      }
-    }
-    setActiveTab("portfolio");
+    if (!activeBasket || activationPending.current) return;
+    activationPending.current = true;
+    const portfolio = await activation.run(activeBasket.basket_id).finally(() => {
+      activationPending.current = false;
+    });
+    if (!portfolio) return;
+    setPortfolios([portfolio, ...portfolios.filter((p) => p.portfolio_id !== portfolio.portfolio_id)]);
+    setActivePortfolioId(portfolio.portfolio_id);
     navigate("/portfolio");
   };
 
@@ -321,6 +238,7 @@ export function GrowPage() {
                 <Step4ResultsOverview
                   basket={activeBasket}
                   onTrackInPortfolio={handleTrackInPortfolio}
+                  isTracking={activation.loading}
                   onSeeDeepDive={() => goToStep(5)}
                   onBackToWizard={() => goToStep(1)}
                 />
@@ -341,6 +259,7 @@ export function GrowPage() {
                   basket={activeBasket}
                   onBackToResults={() => goToStep(4)}
                   onTrackInPortfolio={handleTrackInPortfolio}
+                  isTracking={activation.loading}
                 />
               </motion.div>
             )}
@@ -364,9 +283,12 @@ export function GrowPage() {
       )}
 
       {error && (
-        <div className="p-3 rounded-input bg-loss-dim border border-loss/30 text-loss font-body text-xs">
-          {error.message || "Failed to generate basket. Please retry."}
-        </div>
+        <AsyncState
+          loading={false}
+          error={error}
+          onRetry={generation.error ? handleGenerateBasket : handleTrackInPortfolio}
+          compact
+        />
       )}
     </div>
   );

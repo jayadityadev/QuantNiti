@@ -15,7 +15,7 @@ export interface AllocationItem {
   target_amount?: number;
   shares?: number;
   shares_approx?: number;
-  asset_class?: string;
+  asset_class?: string | null;
 }
 
 export interface AllocationDonutProps {

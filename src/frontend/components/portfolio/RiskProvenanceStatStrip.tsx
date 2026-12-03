@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { PortfolioHolding } from "./demoPortfolioData";
 import { useMarketClock } from "../../hooks/useMarketClock";
 
+const NOT_AVAILABLE = "Not available";
+
 export interface RiskProvenanceMetrics {
   syncStatus?: string;
   isLive?: boolean;
@@ -19,14 +21,12 @@ export interface RiskProvenanceMetrics {
 export interface RiskProvenanceStatStripProps {
   metrics?: Partial<RiskProvenanceMetrics>;
   holdings?: PortfolioHolding[];
-  isDemo?: boolean;
   className?: string;
 }
 
 export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = ({
   metrics,
   holdings = [],
-  isDemo = false,
   className = "",
 }) => {
   const marketClock = useMarketClock();
@@ -41,10 +41,10 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       (marketClock.state === "LIVE" ? "Live NSE Feed" : marketClock.label);
 
     // 2. Beta vs NIFTY 50
-    const beta = metrics?.beta ?? (isDemo ? 0.88 : 0.94);
+    const beta = metrics?.beta ?? null;
 
     // 3. 1D VaR (95% Parametric)
-    const var1d = metrics?.var1d ?? (isDemo ? -1.42 : -1.38);
+    const var1d = metrics?.var1d ?? null;
 
     // 4. Max Sector Concentration
     let sectorConcentration = metrics?.maxSectorConcentration;
@@ -80,11 +80,6 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
         }
       }
     }
-    if (!sectorConcentration) {
-      sectorConcentration = isDemo
-        ? { sector: "Financials", weightPct: 31.5 }
-        : { sector: "Diversified", weightPct: 25.0 };
-    }
 
     // 5. Target Drift
     let targetDriftPct = metrics?.targetDriftPct;
@@ -95,7 +90,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
         let maxDrift = 0;
         let hasTargets = false;
         holdings.forEach((h) => {
-          if (h.target_weight !== undefined) {
+          if (h.target_weight != null) {
             hasTargets = true;
             const drift = Math.abs((h.weight - h.target_weight) * 100);
             if (drift > maxDrift) maxDrift = drift;
@@ -106,11 +101,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
         }
       }
     }
-    if (targetDriftPct === undefined) {
-      targetDriftPct = isDemo ? 1.2 : 0.8;
-    }
-
-    if (!targetDriftStatus) {
+    if (!targetDriftStatus && targetDriftPct !== undefined) {
       if (targetDriftPct <= 3.0) {
         targetDriftStatus = "in_bounds";
       } else if (targetDriftPct <= 5.0) {
@@ -138,7 +129,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       targetDriftStatus,
       driftLabel,
     };
-  }, [metrics, holdings, isDemo, marketClock.state, marketClock.statusText, marketClock.label]);
+  }, [metrics, holdings, marketClock.state, marketClock.statusText, marketClock.label]);
 
   return (
     <div
@@ -175,7 +166,7 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       <div className="flex items-center gap-1.5">
         <span className="text-ink-muted">Beta (vs NIFTY 50):</span>
         <span className="font-semibold text-ink font-mono num">
-          {derived.beta.toFixed(2)}
+          {derived.beta !== null ? derived.beta.toFixed(2) : NOT_AVAILABLE}
         </span>
       </div>
 
@@ -187,8 +178,10 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       {/* 3. 1D VaR (95% Parametric) */}
       <div className="flex items-center gap-1.5">
         <span className="text-ink-muted">1D VaR (95% Parametric):</span>
-        <span className="font-semibold text-loss font-mono num">
-          {derived.var1d > 0
+        <span className={`font-semibold font-mono num ${derived.var1d !== null ? "text-loss" : "text-ink-muted"}`}>
+          {derived.var1d === null
+            ? NOT_AVAILABLE
+            : derived.var1d > 0
             ? `-${derived.var1d.toFixed(2)}%`
             : `${derived.var1d.toFixed(2)}%`}
         </span>
@@ -202,12 +195,16 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       {/* 4. Max Sector Concentration */}
       <div className="flex items-center gap-1.5">
         <span className="text-ink-muted">Max Sector Concentration:</span>
-        <span className="font-semibold text-ink font-mono num">
-          {derived.sectorConcentration.weightPct.toFixed(1)}%
-        </span>
-        <span className="text-ink-2">
-          {derived.sectorConcentration.sector}
-        </span>
+        {derived.sectorConcentration ? (
+          <>
+            <span className="font-semibold text-ink font-mono num">
+              {derived.sectorConcentration.weightPct.toFixed(1)}%
+            </span>
+            <span className="text-ink-2">{derived.sectorConcentration.sector}</span>
+          </>
+        ) : (
+          <span className="font-semibold text-ink-muted">{NOT_AVAILABLE}</span>
+        )}
       </div>
 
       <span
@@ -218,28 +215,34 @@ export const RiskProvenanceStatStrip: React.FC<RiskProvenanceStatStripProps> = (
       {/* 5. Target Drift */}
       <div className="flex items-center gap-1.5">
         <span className="text-ink-muted">Target Drift:</span>
-        <span
-          className={`font-semibold font-mono num px-1.5 py-0.5 rounded-md ${
-            derived.targetDriftStatus === "in_bounds"
-              ? "text-profit bg-profit-dim"
-              : derived.targetDriftStatus === "warning"
-              ? "text-warning bg-warning-subtle"
-              : "text-loss bg-loss-dim"
-          }`}
-        >
-          ±{derived.targetDriftPct.toFixed(1)}%
-        </span>
-        <span
-          className={`font-medium ${
-            derived.targetDriftStatus === "in_bounds"
-              ? "text-profit"
-              : derived.targetDriftStatus === "warning"
-              ? "text-warning"
-              : "text-loss"
-          }`}
-        >
-          {derived.driftLabel}
-        </span>
+        {derived.targetDriftPct === undefined ? (
+          <span className="font-semibold text-ink-muted">{NOT_AVAILABLE}</span>
+        ) : (
+          <>
+            <span
+              className={`font-semibold font-mono num px-1.5 py-0.5 rounded-md ${
+                derived.targetDriftStatus === "in_bounds"
+                  ? "text-profit bg-profit-dim"
+                  : derived.targetDriftStatus === "warning"
+                  ? "text-warning bg-warning-subtle"
+                  : "text-loss bg-loss-dim"
+              }`}
+            >
+              ±{derived.targetDriftPct.toFixed(1)}%
+            </span>
+            <span
+              className={`font-medium ${
+                derived.targetDriftStatus === "in_bounds"
+                  ? "text-profit"
+                  : derived.targetDriftStatus === "warning"
+                  ? "text-warning"
+                  : "text-loss"
+              }`}
+            >
+              {derived.driftLabel}
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

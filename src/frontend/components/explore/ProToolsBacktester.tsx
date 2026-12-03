@@ -11,7 +11,10 @@ import { GlassCard } from "../ui/GlassCard";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { StrategyShootout } from "./StrategyShootout";
-import { apiUrl } from "../../config";
+import { AsyncState } from "../ui/AsyncState";
+import { ApiError } from "../../api/client";
+import { runBacktest } from "../../api/endpoints";
+import type { BacktestResponse } from "../../api/types";
 
 const STRATEGIES = [
   { value: "MA_CROSSOVER", label: "MA Crossover" },
@@ -29,42 +32,6 @@ const ASSETS = [
   { symbol: "^NSEI", name: "NIFTY 50 Index" },
 ];
 
-interface BacktestEquityPoint {
-  date?: string;
-  strategy_equity: number;
-  benchmark_equity: number;
-}
-
-interface BacktestRegimeRow {
-  regime: string;
-  days_count: number;
-  strategy_return_pct: number;
-  sharpe_ratio: number;
-  max_drawdown_pct: number;
-  win_rate_pct: number;
-}
-
-interface BacktestMetrics {
-  total_return_pct?: number;
-  benchmark_total_return_pct?: number;
-  sharpe_ratio?: number;
-  max_drawdown_pct?: number;
-  win_rate_pct?: number;
-  winning_trades?: number;
-  losing_trades?: number;
-  final_equity?: number;
-  cagr?: number;
-  benchmark_cagr?: number;
-}
-
-interface BacktestResult {
-  symbol: string;
-  strategy: string;
-  metrics?: BacktestMetrics;
-  equity_curve?: BacktestEquityPoint[];
-  regime_breakdown?: BacktestRegimeRow[];
-}
-
 export const ProToolsBacktester: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [selectedStrategy, setSelectedStrategy] = useState<string>("MA_CROSSOVER");
@@ -72,32 +39,26 @@ export const ProToolsBacktester: React.FC = () => {
   const [initialCapital, setInitialCapital] = useState<number>(100000);
   const [slippageBps, setSlippageBps] = useState<number>(5);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [backtestResult, setBacktestResult] = useState<BacktestResult | null>(null);
+  const [backtestResult, setBacktestResult] = useState<BacktestResponse | null>(null);
+  const [runError, setRunError] = useState<ApiError | null>(null);
   const [activeView, setActiveView] = useState<"equity" | "regimes" | "shootout">("equity");
 
   const handleRunBacktest = async () => {
     setIsLoading(true);
+    setRunError(null);
     try {
-      const response = await fetch(apiUrl("/api/backtest/run"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      setBacktestResult(
+        await runBacktest({
           symbol: selectedSymbol,
           strategy: selectedStrategy,
           initial_capital: initialCapital,
           cost_bps: 5.0,
           slippage_bps: slippageBps,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Backtest run returned ${response.status}`);
-      }
-      const data = (await response.json()) as BacktestResult;
-      setBacktestResult(data);
+        })
+      );
     } catch (err) {
-      console.warn("Backtest simulation failed:", err);
       setBacktestResult(null);
+      if (err instanceof ApiError && err.kind !== "aborted") setRunError(err);
     } finally {
       setIsLoading(false);
     }
@@ -250,6 +211,8 @@ export const ProToolsBacktester: React.FC = () => {
                 </PrimaryButton>
               </div>
 
+              {runError && !isLoading && <AsyncState loading={false} error={runError} onRetry={handleRunBacktest} compact />}
+
               {/* Backtest Results Area */}
               {backtestResult && (
                 <div className="pt-4 border-t border-rule space-y-4">
@@ -308,10 +271,10 @@ export const ProToolsBacktester: React.FC = () => {
                         Total return
                       </span>
                       <div className="text-base font-semibold text-profit mt-0.5 font-mono num">
-                        +{backtestResult.metrics?.total_return_pct != null ? backtestResult.metrics.total_return_pct.toFixed(1) : "0.0"}%
+                        {backtestResult.metrics.total_return_pct >= 0 ? "+" : ""}{backtestResult.metrics.total_return_pct.toFixed(1)}%
                       </div>
                       <span className="text-xs text-ink-muted">
-                        vs Bmk <span className="font-mono num">+{backtestResult.metrics?.benchmark_total_return_pct != null ? backtestResult.metrics.benchmark_total_return_pct.toFixed(1) : "0.0"}%</span>
+                        vs Bmk <span className="font-mono num">{backtestResult.metrics.benchmark_total_return_pct >= 0 ? "+" : ""}{backtestResult.metrics.benchmark_total_return_pct.toFixed(1)}%</span>
                       </span>
                     </div>
 
@@ -320,7 +283,7 @@ export const ProToolsBacktester: React.FC = () => {
                         Sharpe ratio
                       </span>
                       <div className="text-base font-semibold text-accent mt-0.5 font-mono num">
-                        {backtestResult.metrics?.sharpe_ratio != null ? backtestResult.metrics.sharpe_ratio.toFixed(2) : "0.00"}
+                        {backtestResult.metrics.sharpe_ratio.toFixed(2)}
                       </div>
                       <span className="text-xs text-ink-muted">Risk-adjusted</span>
                     </div>
@@ -330,7 +293,7 @@ export const ProToolsBacktester: React.FC = () => {
                         Max drawdown
                       </span>
                       <div className="text-base font-semibold text-loss mt-0.5 font-mono num">
-                        {backtestResult.metrics?.max_drawdown_pct != null ? backtestResult.metrics.max_drawdown_pct.toFixed(1) : "0.0"}%
+                        {backtestResult.metrics.max_drawdown_pct.toFixed(1)}%
                       </div>
                       <span className="text-xs text-ink-muted">Peak stress</span>
                     </div>
@@ -340,18 +303,18 @@ export const ProToolsBacktester: React.FC = () => {
                         Win rate
                       </span>
                       <div className="text-base font-semibold text-ink mt-0.5 font-mono num">
-                        {backtestResult.metrics?.win_rate_pct != null ? backtestResult.metrics.win_rate_pct.toFixed(0) : "0"}%
+                        {backtestResult.metrics.win_rate_pct.toFixed(0)}%
                       </div>
                       <span className="text-xs text-ink-muted">
-                        <span className="font-mono num">{backtestResult.metrics?.winning_trades ?? 0}</span>W /{" "}
-                        <span className="font-mono num">{backtestResult.metrics?.losing_trades ?? 0}</span>L
+                        <span className="font-mono num">{backtestResult.metrics.winning_trades}</span>W /{" "}
+                        <span className="font-mono num">{backtestResult.metrics.losing_trades}</span>L
                       </span>
                     </div>
                   </div>
 
                   {/* View 1: Interactive SVG Equity Curve */}
                   {activeView === "equity" && (() => {
-                    const curve = backtestResult.equity_curve || [];
+                    const curve = backtestResult.equity_curve;
                     const allVals = curve.flatMap((p) => [p.strategy_equity, p.benchmark_equity]);
                     const maxVal = allVals.length > 0 ? Math.max(...allVals) : 100000;
                     const minVal = allVals.length > 0 ? Math.min(...allVals) : 100000;
@@ -385,7 +348,7 @@ export const ProToolsBacktester: React.FC = () => {
                               <span>
                                 Strategy Equity (
                                 <span className="font-mono num font-semibold text-ink">
-                                  ₹{backtestResult.metrics?.final_equity != null ? backtestResult.metrics.final_equity.toLocaleString("en-IN") : "0"}
+                                  ₹{backtestResult.metrics.final_equity.toLocaleString("en-IN")}
                                 </span>
                                 )
                               </span>
@@ -398,10 +361,8 @@ export const ProToolsBacktester: React.FC = () => {
                           <span className="text-xs text-profit font-semibold">
                             Alpha:{" "}
                             <span className="font-mono num">
-                              +{(
-                                (backtestResult.metrics?.cagr ?? 0) -
-                                (backtestResult.metrics?.benchmark_cagr ?? 0)
-                              ).toFixed(1)}%
+                              {backtestResult.metrics.cagr >= backtestResult.metrics.benchmark_cagr ? "+" : ""}
+                              {(backtestResult.metrics.cagr - backtestResult.metrics.benchmark_cagr).toFixed(1)}%
                             </span>
                           </span>
                         </div>
@@ -464,16 +425,16 @@ export const ProToolsBacktester: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-rule font-medium">
-                          {(backtestResult.regime_breakdown || []).map((row, i) => (
+                          {backtestResult.regime_breakdown.map((row, i) => (
                             <tr key={i} className="hover:bg-paper-3/60 transition-colors">
                               <td className="p-2.5 font-semibold text-ink">{row.regime}</td>
                               <td className="p-2.5 font-mono num text-ink-muted">{row.days_count}</td>
                               <td className={`p-2.5 font-semibold font-mono num ${row.strategy_return_pct >= 0 ? "text-profit" : "text-loss"}`}>
-                                {row.strategy_return_pct >= 0 ? "+" : ""}{row.strategy_return_pct?.toFixed(1)}%
+                                {row.strategy_return_pct >= 0 ? "+" : ""}{row.strategy_return_pct.toFixed(1)}%
                               </td>
-                              <td className="p-2.5 font-mono num text-accent">{row.sharpe_ratio?.toFixed(2)}</td>
-                              <td className="p-2.5 font-mono num text-loss">{row.max_drawdown_pct?.toFixed(1)}%</td>
-                              <td className="p-2.5 font-mono num text-ink">{row.win_rate_pct?.toFixed(0)}%</td>
+                              <td className="p-2.5 font-mono num text-accent">{row.sharpe_ratio.toFixed(2)}</td>
+                              <td className="p-2.5 font-mono num text-loss">{row.max_drawdown_pct.toFixed(1)}%</td>
+                              <td className="p-2.5 font-mono num text-ink">{row.win_rate_pct.toFixed(0)}%</td>
                             </tr>
                           ))}
                         </tbody>

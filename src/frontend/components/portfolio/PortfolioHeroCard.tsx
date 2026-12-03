@@ -1,6 +1,7 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Sparkles } from "lucide-react";
 import { Portfolio } from "./demoPortfolioData";
+import { useMarketClock } from "../../hooks/useMarketClock";
 
 export interface PortfolioHeroCardProps {
   portfolio: Portfolio;
@@ -15,8 +16,10 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
 }) => {
   const is1DPositive = (portfolio.pnl_1d ?? 0) >= 0;
   const isTotalPositive = (portfolio.total_pnl ?? 0) >= 0;
-  const alpha = portfolio.alpha ?? 2.84;
-  const isAlphaPositive = alpha >= 0;
+  const alpha = portfolio.benchmark_comparison?.alpha_vs_nifty ?? null;
+  const isAlphaPositive = (alpha ?? 0) >= 0;
+  // The same LIVE state the header and sidebar show: a real tick under 15 s old during market hours
+  const isStreaming = useMarketClock().state === "LIVE";
 
   return (
     <section
@@ -35,10 +38,14 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
                 <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                 Demo preview
               </span>
-            ) : (
+            ) : isStreaming ? (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-profit-dim text-profit inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-profit shrink-0" aria-hidden="true" />
                 Live stream
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-paper-3 text-ink-muted whitespace-nowrap">
+                Not live
               </span>
             )}
           </div>
@@ -52,16 +59,22 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
           <span className="text-xs text-ink-muted block font-medium">
             Alpha vs NIFTY
           </span>
-          <span
-            className={`inline-flex items-center gap-0.5 text-xs font-semibold px-2.5 py-0.5 rounded-full mt-1.5 font-mono num ${
-              isAlphaPositive
-                ? "bg-profit-dim text-profit"
-                : "bg-loss-dim text-loss"
-            }`}
-          >
-            {isAlphaPositive ? "+" : ""}
-            {alpha.toFixed(2)}%
-          </span>
+          {alpha === null ? (
+            <span className="inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full mt-1.5 bg-paper-3 text-ink-muted">
+              Not available
+            </span>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-0.5 text-xs font-semibold px-2.5 py-0.5 rounded-full mt-1.5 font-mono num ${
+                isAlphaPositive
+                  ? "bg-profit-dim text-profit"
+                  : "bg-loss-dim text-loss"
+              }`}
+            >
+              {isAlphaPositive ? "+" : ""}
+              {alpha.toFixed(2)}%
+            </span>
+          )}
         </div>
       </div>
 

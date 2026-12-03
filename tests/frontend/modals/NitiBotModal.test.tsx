@@ -1,64 +1,100 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { NitiBotModal } from "../../../src/frontend/components/modals/NitiBotModal";
+import { useAppStore } from "../../../src/frontend/store/useAppStore";
+import { apiError, callsTo, mockApi, mockApiOffline } from "../support/mockApi";
+import { REGIME } from "../support/fixtures";
+import { withRegime } from "../support/withRegime";
+import type { ChatMessageResponse, ChatStatusResponse } from "../../../src/frontend/api/types";
+
+const STATUS: ChatStatusResponse = { available: true, model: "gemini" };
+const REPLY: ChatMessageResponse = {
+  reply: "Market is currently Bull Trending with 14% volatility.",
+  sources: ["NIFTY 50 Daily", "QuantNiti Regime Engine"],
+  session_id: "test-sess",
+};
+
+const renderBot = () => render(withRegime(<NitiBotModal isOpen={true} onClose={() => {}} />));
+
+function ask(text: string) {
+  fireEvent.change(screen.getByPlaceholderText(/Ask about regimes/i), { target: { value: text } });
+  fireEvent.click(screen.getByLabelText("Send message"));
+}
 
 describe("NitiBotModal", () => {
   beforeEach(() => {
-    vi.restoreAllMocks();
+    useAppStore.setState({ currentBasket: null, portfolios: [], activePortfolioId: null });
+    mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/chat/status": STATUS,
+      "POST /api/chat": REPLY,
+    });
   });
 
-  it("renders welcome message, suggestion chips, and online status", () => {
-    render(<NitiBotModal isOpen={true} onClose={() => {}} />);
-
+  it("renders the welcome message and suggestion chips, and shows Online once the server says the bot is available", async () => {
+    renderBot();
     expect(screen.getByText("NitiBot AI")).toBeInTheDocument();
-    expect(screen.getByText("Online")).toBeInTheDocument();
     expect(screen.getByText(/Hello! I am NitiBot/i)).toBeInTheDocument();
     expect(screen.getByText("What is our active market regime?")).toBeInTheDocument();
+    expect(await screen.findByText("Online")).toBeInTheDocument();
   });
 
-  it("disables send button when input is empty or while awaiting response", async () => {
-    // Mock fetch
-    global.fetch = vi.fn().mockImplementation(() =>
-      new Promise((resolve) =>
-        setTimeout(
-          () =>
-            resolve({
-              ok: true,
-              json: async () => ({
-                reply: "Market is currently Bull Trending with 14% volatility.",
-                sources: ["NIFTY 50 Daily", "QuantNiti Regime Engine"],
-                session_id: "test-sess",
-              }),
-            }),
-          100
-        )
-      )
-    );
+  it("says Offline, not Online, when the status request cannot reach the server", async () => {
+    mockApiOffline();
+    renderBot();
+    expect(await screen.findByText("Offline")).toBeInTheDocument();
+    expect(screen.queryByText("Online")).not.toBeInTheDocument();
+  });
 
-    render(<NitiBotModal isOpen={true} onClose={() => {}} />);
+  it("says Unavailable when the server reports the assistant as not available", async () => {
+    mockApi({ "GET /api/regime/current": REGIME, "GET /api/chat/status": { available: false, model: "none" } });
+    renderBot();
+    expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+  });
+
+  it("sends the question and shows the reply with its sources; the send button is disabled meanwhile", async () => {
+    const fetchMock = mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/chat/status": STATUS,
+      "POST /api/chat": () => new Promise((resolve) => setTimeout(() => resolve(REPLY), 50)),
+    });
+    renderBot();
 
     const sendBtn = screen.getByLabelText("Send message");
     expect(sendBtn).toBeDisabled();
-
-    // Type input
-    const input = screen.getByPlaceholderText(/Ask about regimes/i);
-    fireEvent.change(input, { target: { value: "Tell me about my risk" } });
+    fireEvent.change(screen.getByPlaceholderText(/Ask about regimes/i), { target: { value: "Tell me about my risk" } });
     expect(sendBtn).not.toBeDisabled();
-
     fireEvent.click(sendBtn);
 
-    // User message should appear immediately
     expect(screen.getByText("Tell me about my risk")).toBeInTheDocument();
-
-    // Button disabled during await
     expect(sendBtn).toBeDisabled();
 
-    // Bot response appears with citations
-    await waitFor(() => {
-      expect(
-        screen.getByText("Market is currently Bull Trending with 14% volatility.")
-      ).toBeInTheDocument();
-      expect(screen.getByText("NIFTY 50 Daily")).toBeInTheDocument();
+    expect(await screen.findByText(REPLY.reply)).toBeInTheDocument();
+    expect(screen.getByText("NIFTY 50 Daily")).toBeInTheDocument();
+    expect(callsTo(fetchMock, "POST /api/chat")[0].body).toMatchObject({ message: "Tell me about my risk" });
+  });
+
+  it("shows why the question failed, without blaming a missing API key, when the server is down", async () => {
+    mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/chat/status": STATUS,
+      "POST /api/chat": () => Promise.reject(new TypeError("Failed to fetch")),
     });
+    renderBot();
+    ask("Hello");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Can't reach the QuantNiti server");
+    expect(alert).not.toHaveTextContent(/GEMINI/i);
+  });
+
+  it("shows the server's own message when it refuses the question", async () => {
+    mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/chat/status": STATUS,
+      "POST /api/chat": apiError(503, "The assistant is not configured."),
+    });
+    renderBot();
+    ask("Hello");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The assistant is not configured."));
   });
 });

@@ -1,3 +1,4 @@
+import { apiPath } from "../api/client";
 import { useAppStore } from "../store/useAppStore";
 
 export interface MarketTick {
@@ -6,6 +7,9 @@ export interface MarketTick {
   prevPrice?: number;
   priceDelta: number;
   timestamp?: string;
+  /** The backend marks simulated prices (its generator's synthetic mode) with is_synthetic and a provenance tag */
+  is_synthetic?: boolean;
+  provenance?: string;
   [key: string]: any;
 }
 
@@ -25,14 +29,13 @@ export class MarketStreamClient {
   private listeners: Set<TickListener> = new Set();
   public isConnected = false;
 
-  constructor(endpoint = "/api/v1/stream/ticks") {
+  constructor(endpoint = apiPath("/stream/ticks")) {
     this.endpoint = endpoint;
   }
 
+  /** Opens the stream unless it is already open or a reconnect is pending, so each new subscriber shares one connection. */
   connect(): void {
-    if (this.eventSource) {
-      this.disconnect();
-    }
+    if (this.eventSource || this.reconnectTimer) return;
 
     try {
       this.eventSource = new EventSource(this.endpoint);
@@ -75,6 +78,7 @@ export class MarketStreamClient {
         this.reconnectAttempts++;
 
         this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
           this.connect();
         }, delay);
       };
@@ -85,6 +89,13 @@ export class MarketStreamClient {
 
   handleTick(tick: any): void {
     if (!tick || !tick.symbol || typeof tick.price !== "number") return;
+    // A simulated price must never move a real valuation or make a label say live: the connection is up, nothing more
+    if (tick.is_synthetic === true) {
+      try {
+        useAppStore.getState().setIsResyncing(false);
+      } catch {}
+      return;
+    }
     try {
       useAppStore.getState().setLastTickTimestamp(Date.now());
       useAppStore.getState().setIsResyncing(false);
@@ -109,6 +120,7 @@ export class MarketStreamClient {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.disconnect();
     };
   }
 
@@ -122,6 +134,11 @@ export class MarketStreamClient {
       this.eventSource = null;
     }
     this.isConnected = false;
+    // With the stream closed nothing is live or resyncing any more
+    try {
+      useAppStore.getState().setLastTickTimestamp(null);
+      useAppStore.getState().setIsResyncing(false);
+    } catch {}
   }
 }
 

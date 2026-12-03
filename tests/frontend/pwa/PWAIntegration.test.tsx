@@ -1,4 +1,3 @@
-import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import {
@@ -6,7 +5,6 @@ import {
   getDeferredInstallPrompt,
   promptPWAInstall,
   isIOSSafariBannerEligible,
-  subscribeUserToPush,
   urlBase64ToUint8Array,
 } from "../../../src/frontend/services/pwaService";
 import { IOSInstallBanner } from "../../../src/frontend/components/pwa/IOSInstallBanner";

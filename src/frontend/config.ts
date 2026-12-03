@@ -8,7 +8,7 @@
  * VITE_API_URL can be set to the centralized remote cloud backend (e.g. "https://quantniti.jayadityadev.tech").
  */
 
-export const API_BASE_URL: string = (
+const API_BASE_URL: string = (
   ((import.meta as any).env?.VITE_API_URL as string) || ""
 ).replace(/\/+$/, "");
 

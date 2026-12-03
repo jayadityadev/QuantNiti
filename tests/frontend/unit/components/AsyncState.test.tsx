@@ -1,0 +1,51 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { AsyncState } from "../../../../src/frontend/components/ui";
+import { ApiError, UNREACHABLE_MESSAGE } from "../../../../src/frontend/api/client";
+
+describe("<AsyncState />", () => {
+  it("shows a loading line, not its children, while loading", () => {
+    render(
+      <AsyncState loading error={null}>
+        <p>Real data</p>
+      </AsyncState>
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/loading/i);
+    expect(screen.queryByText("Real data")).not.toBeInTheDocument();
+  });
+
+  it("shows the offline state with a retry action when the server cannot be reached", () => {
+    const onRetry = vi.fn();
+    render(
+      <AsyncState loading={false} error={new ApiError("unreachable", UNREACHABLE_MESSAGE)} onRetry={onRetry}>
+        <p>Real data</p>
+      </AsyncState>
+    );
+    expect(screen.getByText("Can't reach the QuantNiti server")).toBeInTheDocument();
+    expect(screen.queryByText("Real data")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the API's message for an HTTP error", () => {
+    render(<AsyncState loading={false} error={new ApiError("http", "Stock 'XYZ' not found.", 404)} />);
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.getByText("Stock 'XYZ' not found.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state when there is nothing to show", () => {
+    render(<AsyncState loading={false} error={null} isEmpty emptyTitle="No reviews yet" emptyMessage="Be the first." />);
+    expect(screen.getByText("No reviews yet")).toBeInTheDocument();
+    expect(screen.getByText("Be the first.")).toBeInTheDocument();
+  });
+
+  it("renders its children once there is data", () => {
+    render(
+      <AsyncState loading={false} error={null}>
+        <p>Real data</p>
+      </AsyncState>
+    );
+    expect(screen.getByText("Real data")).toBeInTheDocument();
+  });
+});

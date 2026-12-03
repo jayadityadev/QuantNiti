@@ -1,17 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
+import { apiError, callsTo, jsonResponse, mockApi, mockApiOffline } from "../../support/mockApi";
+import { describeAuthError, requestAuth, revalidateSession } from "../../../../src/frontend/services/authSession";
+import { UNREACHABLE_MESSAGE } from "../../../../src/frontend/api/client";
 import {
-  API_UNREACHABLE_MESSAGE,
   AUTH_SESSION_STORAGE_KEY,
   AuthSession,
-  describeAuthError,
   loadAuthSession,
-  readAuthResponse,
-  revalidateSession,
   saveAuthSession,
-} from "../../../../src/frontend/services/authSession";
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+} from "../../../../src/frontend/api/session";
 
 const session: AuthSession = {
   accessToken: "access-1",
@@ -19,35 +15,56 @@ const session: AuthSession = {
   user: { id: "u1", email: "a@example.invalid", full_name: "A" },
 };
 
-describe("readAuthResponse", () => {
+const credentials = { email: "a@example.invalid", password: "secret123" };
+
+describe("requestAuth", () => {
   it("maps a backend auth payload to a session", async () => {
-    const s = await readAuthResponse(
-      json(200, { access_token: "t", refresh_token: "r", token_type: "bearer", user: session.user })
-    );
-    expect(s).toEqual({ accessToken: "t", refreshToken: "r", user: session.user });
+    mockApi({
+      "POST /api/auth/login": { access_token: "t", refresh_token: "r", token_type: "bearer", user: session.user },
+    });
+    expect(await requestAuth("login", credentials)).toEqual({ accessToken: "t", refreshToken: "r", user: session.user });
+  });
+
+  it("posts the full name on sign up", async () => {
+    const fetchMock = mockApi({
+      "POST /api/auth/register": { access_token: "t", refresh_token: "r", token_type: "bearer", user: session.user },
+    });
+    await requestAuth("signup", { ...credentials, fullName: "  A  " });
+    expect(callsTo(fetchMock, "POST /api/auth/register")[0].body).toEqual({ ...credentials, full_name: "A" });
   });
 
   it("reports an unreachable API instead of a JSON parse error when the proxy returns an empty 500", async () => {
     // This is what the Vite dev proxy answers when nothing listens on the backend port
-    await expect(readAuthResponse(new Response("", { status: 500 }))).rejects.toThrow(API_UNREACHABLE_MESSAGE);
+    mockApi({ "POST /api/auth/login": new Response("", { status: 500 }) });
+    await expect(requestAuth("login", credentials)).rejects.toThrow(UNREACHABLE_MESSAGE);
   });
 
   it("shows the backend detail string", async () => {
-    await expect(readAuthResponse(json(401, { detail: "Invalid email or password." }))).rejects.toThrow(
-      "Invalid email or password."
-    );
+    mockApi({ "POST /api/auth/login": apiError(401, "Invalid email or password.") });
+    await expect(requestAuth("login", credentials)).rejects.toThrow("Invalid email or password.");
   });
 
   it("shows the first FastAPI validation message on 422", async () => {
-    await expect(
-      readAuthResponse(json(422, { detail: [{ msg: "Value error, Invalid email format", loc: ["body", "email"] }] }))
-    ).rejects.toThrow("Invalid email format");
+    mockApi({
+      "POST /api/auth/login": jsonResponse(
+        { detail: [{ msg: "Value error, Invalid email format", loc: ["body", "email"] }] },
+        422
+      ),
+    });
+    await expect(requestAuth("login", credentials)).rejects.toThrow("Invalid email format");
+  });
+
+  it("rejects an incomplete success response", async () => {
+    mockApi({ "POST /api/auth/login": { token_type: "bearer" } });
+    await expect(requestAuth("login", credentials)).rejects.toThrow(/incomplete response/);
   });
 });
 
 describe("describeAuthError", () => {
-  it("treats fetch network failures as an unreachable API", () => {
-    expect(describeAuthError(new TypeError("Failed to fetch"))).toBe(API_UNREACHABLE_MESSAGE);
+  it("treats a failed fetch as an unreachable API", async () => {
+    mockApiOffline();
+    const err = await requestAuth("login", credentials).catch((e) => e);
+    expect(describeAuthError(err)).toBe(UNREACHABLE_MESSAGE);
   });
 });
 
@@ -69,33 +86,31 @@ describe("session storage", () => {
 
 describe("revalidateSession", () => {
   it("keeps a valid session and sends the bearer token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { ...session.user, is_guest: false }));
-    const next = await revalidateSession(session, fetchMock);
+    const fetchMock = mockApi({ "GET /api/auth/me": { ...session.user, is_guest: false } });
+    const next = await revalidateSession(session);
     expect(next?.accessToken).toBe("access-1");
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/me");
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer access-1");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer access-1");
   });
 
   it("refreshes an expired access token", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(json(200, { id: "guest-demo", is_guest: true }))
-      .mockResolvedValueOnce(json(200, { access_token: "access-2", refresh_token: "refresh-2" }));
-    const next = await revalidateSession(session, fetchMock);
-    expect(next).toEqual({ ...session, accessToken: "access-2", refreshToken: "refresh-2" });
-    expect(fetchMock.mock.calls[1][0]).toBe("/api/auth/refresh");
+    mockApi({
+      "GET /api/auth/me": { id: "guest-demo", is_guest: true },
+      "POST /api/auth/refresh": { access_token: "access-2", refresh_token: "refresh-2" },
+    });
+    expect(await revalidateSession(session)).toEqual({ ...session, accessToken: "access-2", refreshToken: "refresh-2" });
   });
 
   it("signs out when the refresh token is rejected", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(json(200, { id: "guest-demo", is_guest: true }))
-      .mockResolvedValueOnce(json(401, { detail: "Invalid or expired refresh token." }));
-    expect(await revalidateSession(session, fetchMock)).toBeNull();
+    mockApi({
+      "GET /api/auth/me": { id: "guest-demo", is_guest: true },
+      "POST /api/auth/refresh": apiError(401, "Invalid or expired refresh token."),
+    });
+    expect(await revalidateSession(session)).toBeNull();
   });
 
   it("stays signed in when the API is unreachable", async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    expect(await revalidateSession(session, fetchMock)).toBe(session);
+    mockApiOffline();
+    expect(await revalidateSession(session)).toBe(session);
   });
 });

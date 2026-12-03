@@ -23,7 +23,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
       animate="animate"
       exit="exit"
       transition={{ delay }}
-      className={`relative overflow-hidden rounded-3xl bg-[var(--bg-card)] border border-rule shadow-card transition-colors duration-150 ${
+      className={`relative overflow-hidden rounded-card bg-[var(--bg-card)] border border-rule shadow-card transition-colors duration-150 ${
         highlight
           ? "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-rule-strong/40"
           : ""
