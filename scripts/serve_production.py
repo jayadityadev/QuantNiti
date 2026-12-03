@@ -26,7 +26,8 @@ def main():
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", "8000"))
 
-    # Determine worker count based on environment or hardware
+    # One worker unless WEB_CONCURRENCY/WORKERS says otherwise: the sign-in rate limits, the
+    # portfolio lock and the startup migration all assume a single process.
     default_workers = 1
     if os.getenv("WEB_CONCURRENCY"):
         try:
@@ -38,10 +39,6 @@ def main():
             default_workers = int(os.environ["WORKERS"])
         except ValueError:
             default_workers = 1
-    else:
-        # Auto-tune: 2 workers for multi-core environments, 1 for constrained containers
-        cpu_count = os.cpu_count() or 1
-        default_workers = min(max(cpu_count, 1), 4)
 
     banner = f"""
 ======================================================================
