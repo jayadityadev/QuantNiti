@@ -9,8 +9,9 @@ database and one that `create_all` already filled (such as the production Neon d
 existing tables, columns and rows are never touched.
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from app.db.migrations.helpers import create_table_if_missing as _create
 
 revision = "0001"
 down_revision = None
@@ -20,15 +21,6 @@ depends_on = None
 
 def _tz_datetime() -> sa.DateTime:
     return sa.DateTime(timezone=True)
-
-
-def _create(name: str, *columns, indexes=()) -> None:
-    """Create table `name` with its indexes unless the database already has it."""
-    if sa.inspect(op.get_bind()).has_table(name):
-        return
-    op.create_table(name, *columns)
-    for index_name, index_columns, unique in indexes:
-        op.create_index(index_name, name, index_columns, unique=unique)
 
 
 def upgrade() -> None:

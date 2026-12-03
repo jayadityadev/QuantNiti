@@ -121,7 +121,7 @@ def test_stocks_explore_alias_is_routed(app):
 # Runtime responses, which the OpenAPI snapshot does not freeze: status and top-level keys of
 # the cheap GETs the frontend makes, and the error statuses and bodies it can receive.
 RUNTIME_GETS = {
-    "/auth/me": {"created_at", "email", "full_name", "id", "is_active", "is_guest", "workspaces"},
+    "/auth/me": {"created_at", "email", "full_name", "id", "is_active", "is_guest", "risk_persona"},
     "/regime/current": {
         "as_of_date", "confidence", "description", "markov_analysis", "metrics",
         "probabilities", "recommended_strategy", "regime", "regime_id",

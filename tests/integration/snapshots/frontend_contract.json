@@ -995,18 +995,6 @@
     },
     "user": {
      "$ref": "#/components/schemas/UserResponse"
-    },
-    "workspace": {
-     "anyOf": [
-      {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "title": "Workspace"
     }
    },
    "required": [
@@ -2806,14 +2794,15 @@
      "title": "Is Guest",
      "type": "boolean"
     },
-    "workspaces": {
-     "default": [],
-     "items": {
-      "additionalProperties": true,
-      "type": "object"
-     },
-     "title": "Workspaces",
-     "type": "array"
+    "risk_persona": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/RiskPersona"
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [
@@ -4623,6 +4612,16 @@
      "default": false,
      "title": "Is Guest",
      "type": "boolean"
+    },
+    "risk_persona": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/RiskPersona"
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [

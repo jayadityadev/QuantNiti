@@ -69,6 +69,8 @@ def test_pre_migration_database_keeps_its_data(engine):
         assert conn.execute(text("SELECT name FROM portfolios WHERE id='p-old'")).scalar() == "Old Portfolio"
         assert conn.execute(text("SELECT shares FROM holdings WHERE portfolio_id='p-old'")).scalar() == 3
         assert conn.execute(text("SELECT user_name FROM reviews WHERE id='r-old'")).scalar() == "Someone"
+        # 0002 added the persona column; the old user simply has none yet.
+        assert conn.execute(text("SELECT risk_persona FROM users WHERE id='u-old'")).scalar() is None
 
 
 def test_database_missing_some_tables_gets_only_those(engine):

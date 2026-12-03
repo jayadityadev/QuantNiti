@@ -22,7 +22,6 @@ from app.api.routes.portfolio import router as portfolio_router
 from app.api.routes.regime import router as regime_router
 from app.api.routes.reviews import router as reviews_router
 from app.api.routes.stream import router as stream_router
-from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
 from app.schemas.forecast import ExploreStockSummary
 from app.data.service import MarketDataService
@@ -219,7 +218,6 @@ def create_app(
     for router in [
         health_router,
         auth_router,
-        workspace_router,
         market_router,
         regime_router,
         explore_router,

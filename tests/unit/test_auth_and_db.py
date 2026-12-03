@@ -1,4 +1,4 @@
-"""Database, authentication and workspace routes, on a private migrated SQLite database."""
+"""Database models, authentication and profile routes, on a private migrated SQLite database."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,15 +15,8 @@ from app.auth.security import (
     hash_password,
     verify_password,
 )
-from app.db.models import (
-    BasketHolding,
-    PaperTradeOrder,
-    PortfolioBasket,
-    RiskCalibration,
-    User,
-    Workspace,
-)
-from app.db.session import get_db, normalize_database_url
+from app.db.models import User
+from app.db.session import get_db
 
 
 @pytest.fixture
@@ -55,108 +48,20 @@ def client(session_factory):
 # ============================================================================
 
 class TestDomainModels:
-    def test_user_and_workspace_lifecycle(self, db_session: Session):
+    def test_user_lifecycle(self, db_session: Session):
         user = User(
             email="investor@example.com",
             hashed_password=hash_password("SuperSecret123!"),
             full_name="Alpha Investor",
         )
         db_session.add(user)
-        db_session.flush()
-
-        assert user.id is not None
-        assert user.is_active is True
-
-        ws = Workspace(
-            user_id=user.id,
-            name="Alpha Workspace",
-            is_default=True,
-        )
-        db_session.add(ws)
-        db_session.flush()
-
-        basket = PortfolioBasket(
-            workspace_id=ws.id,
-            name="Tech Growth",
-            capital=150000.0,
-            risk_persona="Aggressive Growth",
-        )
-        db_session.add(basket)
-        db_session.flush()
-
-        holding = BasketHolding(
-            basket_id=basket.id,
-            symbol="NVDA",
-            target_weight=0.50,
-            actual_shares=20.0,
-            avg_price=120.0,
-        )
-        db_session.add(holding)
-
-        risk_cal = RiskCalibration(
-            workspace_id=ws.id,
-            persona="Aggressive Growth",
-            max_volatility=0.25,
-            max_drawdown_limit=0.20,
-            esg_preference=True,
-        )
-        db_session.add(risk_cal)
-
-        order = PaperTradeOrder(
-            workspace_id=ws.id,
-            symbol="NVDA",
-            order_type="MARKET",
-            side="BUY",
-            shares=10.0,
-            executed_price=122.50,
-            status="EXECUTED",
-        )
-        db_session.add(order)
         db_session.commit()
 
-        # Verify query and serialization
-        stmt = select(User).where(User.id == user.id)
-        res = db_session.execute(stmt)
-        queried_user = res.scalar_one()
-
-        assert queried_user.email == "investor@example.com"
-        assert len(queried_user.workspaces) == 1
-        ws_dict = queried_user.workspaces[0].to_dict(include_children=True)
-        assert ws_dict["name"] == "Alpha Workspace"
-        assert len(ws_dict["baskets"]) == 1
-        assert ws_dict["baskets"][0]["holdings"][0]["symbol"] == "NVDA"
-        assert len(ws_dict["risk_calibrations"]) == 1
-        assert ws_dict["risk_calibrations"][0]["persona"] == "Aggressive Growth"
-        assert len(ws_dict["paper_trades"]) == 1
-        assert ws_dict["paper_trades"][0]["status"] == "EXECUTED"
-
-    def test_cascade_delete_user_cleans_workspace_and_children(self, db_session: Session):
-        user = User(
-            email="delete_me@example.com",
-            hashed_password=hash_password("Pass12345"),
-            full_name="Ephemeral User",
-        )
-        db_session.add(user)
-        db_session.flush()
-
-        ws = Workspace(user_id=user.id, name="Ephemeral Workspace", is_default=True)
-        db_session.add(ws)
-        db_session.flush()
-
-        basket = PortfolioBasket(workspace_id=ws.id, name="Temp Basket")
-        db_session.add(basket)
-        db_session.commit()
-
-        # Delete user
-        db_session.delete(user)
-        db_session.commit()
-
-        # Verify workspace and basket are also gone
-        ws_res = db_session.execute(select(Workspace).where(Workspace.id == ws.id))
-        assert ws_res.scalar_one_or_none() is None
-
-        basket_res = db_session.execute(select(PortfolioBasket).where(PortfolioBasket.id == basket.id))
-        assert basket_res.scalar_one_or_none() is None
+        queried = db_session.execute(select(User).where(User.id == user.id)).scalar_one()
+        assert queried.email == "investor@example.com"
+        assert queried.is_active is True
+        assert queried.risk_persona is None
+        assert queried.to_dict()["risk_persona"] is None
 
 
 # ============================================================================
@@ -230,232 +135,94 @@ class TestAuthDependencies:
 
 
 # ============================================================================
-# 5. REST API Route Integration Tests (auth.py & workspace.py)
+# 5. REST API Route Integration Tests (auth.py)
 # ============================================================================
 
-class TestAuthAndWorkspaceEndpoints:
-    def test_register_creates_user_and_auto_provisions_workspace(self, client: TestClient):
-        payload = {
-            "email": "fresh_trader@example.com",
-            "password": "Password123!",
-            "full_name": "Fresh Trader",
-        }
-        res = client.post("/api/auth/register", json=payload)
-        assert res.status_code == 201
+def _register(client, email, password="Password123!", **extra):
+    res = client.post("/api/auth/register", json={"email": email, "password": password, **extra})
+    assert res.status_code == 201, res.text
+    return res.json()
 
-        data = res.json()
-        assert "access_token" in data
-        assert "refresh_token" in data
+
+class TestAuthEndpoints:
+    def test_register_returns_tokens_and_user_only(self, client: TestClient):
+        data = _register(client, "fresh_trader@example.com", full_name="Fresh Trader")
         assert data["token_type"] == "bearer"
         assert AuthResponse.model_fields["user"].annotation is UserResponse
-        assert isinstance(data["user"]["id"], str) and data["user"]["id"]
         assert data["user"]["email"] == "fresh_trader@example.com"
         assert data["user"]["full_name"] == "Fresh Trader"
-        assert "created_at" in data["user"]
         assert data["user"]["is_active"] is True
         assert data["user"]["is_guest"] is False
-        assert data["workspace"]["name"] == "Fresh Trader's Workspace"
-        assert data["workspace"]["is_default"] is True
+        assert data["user"]["risk_persona"] is None
+        assert "workspace" not in data
 
-    def test_register_duplicate_email_fails(self, client: TestClient):
-        payload = {
-            "email": "duplicate@example.com",
-            "password": "Password123!",
-            "full_name": "Trader One",
-        }
-        res1 = client.post("/api/auth/register", json=payload)
-        assert res1.status_code == 201
-
-        res2 = client.post("/api/auth/register", json=payload)
-        assert res2.status_code == 400
-        assert "already exists" in res2.json()["detail"]
+    def test_register_duplicate_email_fails_without_confirming_it_exists(self, client: TestClient):
+        _register(client, "duplicate@example.com")
+        res = client.post("/api/auth/register", json={"email": "duplicate@example.com", "password": "Password123!"})
+        assert res.status_code == 400
+        assert "already" not in res.json()["detail"].lower()
+        assert "exist" not in res.json()["detail"].lower()
 
     def test_login_success_and_failure(self, client: TestClient):
-        # Register user first
-        client.post(
-            "/api/auth/register",
-            json={"email": "login_test@example.com", "password": "CorrectPassword1"},
-        )
+        _register(client, "login_test@example.com", "CorrectPassword1")
 
-        # Login with correct password
         login_res = client.post(
-            "/api/auth/login",
-            json={"email": "login_test@example.com", "password": "CorrectPassword1"},
+            "/api/auth/login", json={"email": "login_test@example.com", "password": "CorrectPassword1"}
         )
         assert login_res.status_code == 200
         token_data = login_res.json()
         assert "access_token" in token_data
-        assert isinstance(token_data["user"]["id"], str) and token_data["user"]["id"]
         assert token_data["user"]["email"] == "login_test@example.com"
-        assert "full_name" in token_data["user"]
         assert token_data["user"]["full_name"] is None
-        assert token_data["user"]["is_active"] is True
-        assert token_data["user"]["is_guest"] is False
 
-        # Login with wrong password
-        bad_pw_res = client.post(
-            "/api/auth/login",
-            json={"email": "login_test@example.com", "password": "WrongPassword!"},
-        )
-        assert bad_pw_res.status_code == 401
-
-        # Login with non-existent email
-        not_found_res = client.post(
-            "/api/auth/login",
-            json={"email": "ghost@example.com", "password": "SomePassword"},
-        )
-        assert not_found_res.status_code == 401
+        bad = client.post("/api/auth/login", json={"email": "login_test@example.com", "password": "WrongPassword!"})
+        assert bad.status_code == 401
+        ghost = client.post("/api/auth/login", json={"email": "ghost@example.com", "password": "SomePassword"})
+        assert ghost.status_code == 401
+        assert ghost.json() == bad.json()
 
     def test_token_refresh(self, client: TestClient):
-        reg_res = client.post(
-            "/api/auth/register",
-            json={"email": "refresher@example.com", "password": "ValidPassword99"},
-        )
-        tokens = reg_res.json()
-        refresh_tok = tokens["refresh_token"]
+        tokens = _register(client, "refresher@example.com", "ValidPassword99")
 
-        # Exchange refresh token
-        exchange_res = client.post(
-            "/api/auth/refresh",
-            json={"refresh_token": refresh_tok},
-        )
-        assert exchange_res.status_code == 200
-        new_tokens = exchange_res.json()
-        assert "access_token" in new_tokens
-        assert "refresh_token" in new_tokens
+        exchange = client.post("/api/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+        assert exchange.status_code == 200
+        assert "access_token" in exchange.json() and "refresh_token" in exchange.json()
 
-        # Attempt exchange with invalid token
-        bad_refresh_res = client.post(
-            "/api/auth/refresh",
-            json={"refresh_token": "garbage-token"},
-        )
-        assert bad_refresh_res.status_code == 401
+        bad = client.post("/api/auth/refresh", json={"refresh_token": "garbage-token"})
+        assert bad.status_code == 401
 
     def test_get_me_authenticated_and_guest(self, client: TestClient):
-        # 1. Guest fallback
-        guest_res = client.get("/api/auth/me")
-        assert guest_res.status_code == 200
-        guest_data = guest_res.json()
-        assert guest_data["is_guest"] is True
-        assert guest_data["email"] == "guest@quantniti.local"
-        assert len(guest_data["workspaces"]) == 1
+        guest = client.get("/api/auth/me")
+        assert guest.status_code == 200
+        assert guest.json()["is_guest"] is True
+        assert guest.json()["email"] == "guest@quantniti.local"
+        assert "workspaces" not in guest.json()
 
-        # 2. Authenticated user
-        reg_res = client.post(
-            "/api/auth/register",
-            json={"email": "me_user@example.com", "password": "PassMe1234", "full_name": "Me User"},
-        )
-        access_tok = reg_res.json()["access_token"]
+        tokens = _register(client, "me_user@example.com", "PassMe1234", full_name="Me User")
+        auth = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"})
+        assert auth.status_code == 200
+        assert auth.json()["is_guest"] is False
+        assert auth.json()["email"] == "me_user@example.com"
+        assert auth.json()["full_name"] == "Me User"
 
-        auth_res = client.get(
-            "/api/auth/me",
-            headers={"Authorization": f"Bearer {access_tok}"},
-        )
-        assert auth_res.status_code == 200
-        auth_data = auth_res.json()
-        assert auth_data["is_guest"] is False
-        assert auth_data["email"] == "me_user@example.com"
-        assert auth_data["full_name"] == "Me User"
-        assert len(auth_data["workspaces"]) == 1
+    def test_workspace_routes_are_gone(self, client: TestClient):
+        assert client.get("/api/workspace/active").status_code == 404
 
-    def test_workspace_active_guest_fallback(self, client: TestClient):
-        # Without auth header -> returns demo multi-asset workspace
-        res = client.get("/api/workspace/active")
-        assert res.status_code == 200
-        data = res.json()
-        assert data["is_guest"] is True
-        assert data["id"] == "demo-workspace"
-        assert len(data["baskets"]) >= 1
-        assert len(data["baskets"][0]["holdings"]) >= 3
-        assert len(data["risk_calibrations"]) >= 1
-        assert len(data["paper_trades"]) >= 1
+    @pytest.mark.parametrize("persona", ["Conservative", "Balanced", "Aggressive", "ESG-Conscious"])
+    def test_persona_is_saved_per_account_with_the_four_frontend_names(self, client: TestClient, persona):
+        tokens = _register(client, f"persona-{persona.lower()}@example.com")
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    def test_workspace_active_authenticated(self, client: TestClient):
-        reg_res = client.post(
-            "/api/auth/register",
-            json={"email": "ws_user@example.com", "password": "SecurePassword9!"},
-        )
-        access_tok = reg_res.json()["access_token"]
+        saved = client.put("/api/auth/me/persona", headers=headers, json={"persona": persona})
+        assert saved.status_code == 200
+        assert saved.json()["risk_persona"] == persona
+        assert client.get("/api/auth/me", headers=headers).json()["risk_persona"] == persona
 
-        res = client.get(
-            "/api/workspace/active",
-            headers={"Authorization": f"Bearer {access_tok}"},
-        )
-        assert res.status_code == 200
-        data = res.json()
-        assert data["is_guest"] is False
-        assert "Workspace" in data["name"]
-        assert len(data["baskets"]) == 1
-        assert data["baskets"][0]["name"] == "Core Alpha Growth Basket"
-        assert len(data["baskets"][0]["holdings"]) == 3
-        assert len(data["risk_calibrations"]) == 1
+    def test_persona_rejects_unknown_names_and_guests(self, client: TestClient):
+        tokens = _register(client, "persona-bad@example.com")
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    def test_workspace_basket_and_paper_trade_operations(self, client: TestClient):
-        reg_res = client.post(
-            "/api/auth/register",
-            json={"email": "trade_user@example.com", "password": "SecurePassword9!"},
-        )
-        access_tok = reg_res.json()["access_token"]
-        headers = {"Authorization": f"Bearer {access_tok}"}
-
-        # Create new custom basket
-        basket_res = client.post(
-            "/api/workspace/baskets",
-            headers=headers,
-            json={"name": "Tactical Swing", "capital": 50000.0, "risk_persona": "Aggressive"},
-        )
-        assert basket_res.status_code == 201
-        assert basket_res.json()["name"] == "Tactical Swing"
-
-        # Place a paper trade
-        trade_res = client.post(
-            "/api/workspace/trades",
-            headers=headers,
-            json={
-                "symbol": "AAPL",
-                "order_type": "MARKET",
-                "side": "BUY",
-                "shares": 10.0,
-                "executed_price": 185.50,
-            },
-        )
-        assert trade_res.status_code == 201
-        trade_data = trade_res.json()
-        assert trade_data["symbol"] == "AAPL"
-        assert trade_data["shares"] == 10.0
-        assert trade_data["status"] == "EXECUTED"
-
-        # Re-fetch active workspace to verify updated children
-        ws_res = client.get("/api/workspace/active", headers=headers)
-        ws_data = ws_res.json()
-        assert len(ws_data["baskets"]) == 2  # default basket + new basket
-        assert len(ws_data["paper_trades"]) == 1
-
-    def test_workspace_writes_reject_invalid_token_instead_of_guest_echo(self, client: TestClient):
-        reg_res = client.post(
-            "/api/auth/register",
-            json={"email": "calib_user@example.com", "password": "SecurePassword9!"},
-        )
-        headers = {"Authorization": f"Bearer {reg_res.json()['access_token']}"}
-        body = {"persona": "Aggressive", "max_volatility": 0.3, "max_drawdown_limit": 0.25}
-
-        # Anonymous callers still get the guest echo
-        guest_res = client.put("/api/workspace/risk-calibration", json=body)
-        assert guest_res.status_code == 200
-        assert guest_res.json()["is_guest"] is True
-
-        # A bad or expired token must not be reported as a successful save
-        bad = {"Authorization": "Bearer not.a.valid.token"}
-        assert (client.put("/api/workspace/risk-calibration", headers=bad, json=body)).status_code == 401
-        assert (client.post(
-            "/api/workspace/trades", headers=bad, json={"symbol": "TCS", "shares": 1.0}
-        )).status_code == 401
-        assert (client.put(
-            "/api/workspace/baskets/x/holdings", headers=bad, json={"basket_id": "x", "holdings": []}
-        )).status_code == 401
-
-        # A valid token saves and reads back
-        ok_res = client.put("/api/workspace/risk-calibration", headers=headers, json=body)
-        assert ok_res.status_code == 200
-        ws = (client.get("/api/workspace/active", headers=headers)).json()
-        assert ws["risk_calibrations"][0]["persona"] == "Aggressive"
+        assert client.put("/api/auth/me/persona", headers=headers, json={"persona": "Moderate"}).status_code == 422
+        assert client.put("/api/auth/me/persona", json={"persona": "Balanced"}).status_code == 401
+        bad_token = {"Authorization": "Bearer not.a.valid.token"}
+        assert client.put("/api/auth/me/persona", headers=bad_token, json={"persona": "Balanced"}).status_code == 401
