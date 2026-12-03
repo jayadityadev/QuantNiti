@@ -563,15 +563,15 @@
      }
     },
     {
-     "description": "Tick broadcast interval in seconds",
+     "description": "Seconds between polls of the quotes during market hours",
      "in": "query",
      "name": "interval",
      "required": false,
      "schema": {
-      "default": 3.0,
-      "description": "Tick broadcast interval in seconds",
-      "maximum": 60.0,
-      "minimum": 0.01,
+      "default": 15.0,
+      "description": "Seconds between polls of the quotes during market hours",
+      "maximum": 300.0,
+      "minimum": 5.0,
       "title": "Interval",
       "type": "number"
      }
@@ -584,6 +584,7 @@
      "schema": {
       "anyOf": [
        {
+        "minimum": 1,
         "type": "integer"
        },
        {

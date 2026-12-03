@@ -1,6 +1,5 @@
 """Shared route dependencies: service lookup and error mapping."""
 
-import threading
 from typing import Annotated, Iterator, Optional
 
 from fastapi import Depends, HTTPException, Request, status
@@ -8,7 +7,7 @@ from fastapi import Depends, HTTPException, Request, status
 from app.auth.dependencies import get_current_user, get_optional_user
 from app.data.service import MarketDataService
 from app.db.models import User
-from app.data.streaming import MarketTickGenerator
+from app.data.streaming import MarketTickStream
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
 from app.ml.backtest.service import BacktestService
@@ -39,19 +38,7 @@ AlertServiceDep = Annotated[AlertService, Depends(_state("alert_service"))]
 ReviewServiceDep = Annotated[ReviewService, Depends(_state("review_service"))]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]  # 401 without a valid access token
 OptionalUserDep = Annotated[Optional[User], Depends(get_optional_user)]  # None for guests
-_tick_generator_lock = threading.Lock()
-
-
-def _tick_generator(request: Request) -> MarketTickGenerator:
-    """The app's one tick generator, built on first use (its constructor fetches quotes)."""
-    state = request.app.state
-    with _tick_generator_lock:
-        if getattr(state, "tick_generator", None) is None:
-            state.tick_generator = MarketTickGenerator(market_service=state.market_service, mode="synthetic")
-        return state.tick_generator
-
-
-TickGeneratorDep = Annotated[MarketTickGenerator, Depends(_tick_generator)]
+TickStreamDep = Annotated[MarketTickStream, Depends(_state("tick_stream"))]
 
 
 def value_errors_as_bad_request() -> Iterator[None]:

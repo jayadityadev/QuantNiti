@@ -148,7 +148,10 @@ def test_guardrails_liquidity_reviews_assistant_alerts():
     assert alert is not None
 
 
-def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
+def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "environment", "development")  # synthetic stand-ins exist only under test
     from app.data.cache import ParquetMarketCache
     from app.data.provider import MarketDataProvider
     from app.data.service import MarketDataService
@@ -175,7 +178,7 @@ def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
     )
     cache.save_history("RELIANCE", real_df)
 
-    svc = MarketDataService(provider=FailingProvider(), cache=cache, allow_synthetic=False)
+    svc = MarketDataService(provider=FailingProvider(), cache=cache)
     hist = svc.get_history("RELIANCE")
     assert not hist.empty
     assert hist.attrs.get("is_synthetic") is False

@@ -24,7 +24,8 @@ from app.api.routes.reviews import router as reviews_router
 from app.api.routes.stream import router as stream_router
 from app.core.config import settings
 from app.schemas.forecast import ExploreStockSummary
-from app.data.service import MarketDataService
+from app.data.service import MarketDataService, MarketDataUnavailableError
+from app.data.streaming import MarketTickStream
 from app.db.migrate import upgrade_to_head
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
@@ -102,6 +103,13 @@ def create_app(
             },
         )
 
+    @app.exception_handler(MarketDataUnavailableError)
+    async def market_data_unavailable_handler(request: Request, exc: MarketDataUnavailableError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Live market data is unavailable right now and no recent copy is stored. Please try again shortly."},
+        )
+
     @app.exception_handler(PortfolioNotFoundError)
     async def portfolio_not_found_handler(request: Request, exc: PortfolioNotFoundError):
         return JSONResponse(
@@ -151,9 +159,7 @@ def create_app(
     app.state.nitibot_service = nitibot_svc
     app.state.alert_service = alert_svc
     app.state.review_service = review_svc
-    # The tick generator is built on the first /stream/ticks request (see api/deps.py):
-    # seeding it fetches a quote per baseline symbol, which must not run at startup.
-    app.state.tick_generator = None
+    app.state.tick_stream = MarketTickStream(market_service=market_svc)
 
     # Static assets directory - Vite React SPA bundle
     static_dir = Path(__file__).resolve().parent.parent / "static"
