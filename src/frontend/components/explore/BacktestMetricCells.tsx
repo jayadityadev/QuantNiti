@@ -1,6 +1,6 @@
 import React from "react";
 import type { BacktestResponse } from "../../api/types";
-import { formatPercent, formatSignedPercent } from "../../utils/formatters";
+import { formatPercent } from "../../utils/formatters";
 
 export const BacktestMetricCells: React.FC<{ metrics: BacktestResponse["metrics"] }> = ({ metrics }) => {
   return (
@@ -10,10 +10,10 @@ export const BacktestMetricCells: React.FC<{ metrics: BacktestResponse["metrics"
           Total return
         </span>
         <div className="text-base font-semibold text-profit mt-0.5 font-mono num">
-          {formatSignedPercent(metrics.total_return_pct, 1)}
+          {metrics.total_return_pct >= 0 ? "+" : ""}{formatPercent(metrics.total_return_pct, 1)}
         </div>
         <span className="text-xs text-ink-muted">
-          vs Bmk <span className="font-mono num">{formatSignedPercent(metrics.benchmark_total_return_pct, 1)}</span>
+          vs Bmk <span className="font-mono num">{metrics.benchmark_total_return_pct >= 0 ? "+" : ""}{formatPercent(metrics.benchmark_total_return_pct, 1)}</span>
         </span>
       </div>
 

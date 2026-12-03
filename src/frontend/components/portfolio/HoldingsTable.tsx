@@ -114,14 +114,14 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                         <span className="font-mono num">{holding.shares}</span> shares
                       </div>
                       <div className="text-xs text-ink-muted font-mono num">
-                        @ {formatRupees(holding.buy_price ?? holding.avg_price ?? 0, 2)}
+                        @ {formatRupees(holding.buy_price ?? holding.avg_price ?? 0, 3)}
                       </div>
                     </td>
 
                     {/* LTP and 1D Change */}
                     <td className="py-3.5 px-2.5 sm:px-3 text-right">
                       <div className="font-semibold text-ink font-mono num">
-                        {formatRupees(holding.current_price ?? 0, 2)}
+                        {formatRupees(holding.current_price ?? 0, 3)}
                       </div>
                       <div
                         className={`inline-flex items-center gap-0.5 text-xs font-medium font-mono num ${
@@ -143,7 +143,7 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                     {/* Total Unrealized P&L */}
                     <td className="py-3.5 px-3 sm:px-4 text-right">
                       <div className="font-semibold text-ink font-mono num">
-                        {formatRupees(holding.current_value ?? holding.shares * (holding.current_price ?? 0), 2)}
+                        {formatRupees(holding.current_value ?? holding.shares * (holding.current_price ?? 0), 3)}
                       </div>
                       <div
                         className={`text-xs font-medium font-mono num ${

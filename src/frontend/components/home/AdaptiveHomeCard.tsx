@@ -59,7 +59,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
             ₹
             <AnimatedNumber
               value={activePortfolio.current_value}
-              formatter={(v) => formatIndianNumber(v)}
+              formatter={(v) => formatIndianNumber(Math.round(v))}
             />
           </span>
         </div>
@@ -74,7 +74,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
                 isDayPositive ? "text-profit" : "text-loss"
               }`}
             >
-              {isDayPositive ? "+" : ""}{formatRupees(dayPnl)}
+              {isDayPositive ? "+" : ""}{formatRupees(Math.round(dayPnl))}
             </span>
             <span
               className={`text-xs font-mono font-tabular ${
@@ -95,7 +95,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
               }`}
             >
               {isOverallPositive ? "+" : ""}
-              {formatRupees(totalPnl)}
+              {formatRupees(Math.round(totalPnl))}
             </span>
             <span
               className={`text-xs font-mono font-tabular ${

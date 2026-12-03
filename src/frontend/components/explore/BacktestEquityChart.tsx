@@ -38,7 +38,7 @@ return (
             <span>
               Strategy Equity (
               <span className="font-mono num font-semibold text-ink">
-                {formatRupees(result.metrics.final_equity)}
+                {formatRupees(result.metrics.final_equity, 3)}
               </span>
               )
             </span>

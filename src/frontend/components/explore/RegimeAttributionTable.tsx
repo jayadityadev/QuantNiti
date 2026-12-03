@@ -1,6 +1,6 @@
 import React from "react";
 import type { BacktestResponse } from "../../api/types";
-import { formatPercent, formatSignedPercent } from "../../utils/formatters";
+import { formatPercent } from "../../utils/formatters";
 
 export const RegimeAttributionTable: React.FC<{ rows: BacktestResponse["regime_breakdown"] }> = ({ rows }) => {
   return (
@@ -22,7 +22,7 @@ export const RegimeAttributionTable: React.FC<{ rows: BacktestResponse["regime_b
               <td className="p-2.5 font-semibold text-ink">{row.regime}</td>
               <td className="p-2.5 font-mono num text-ink-muted">{row.days_count}</td>
               <td className={`p-2.5 font-semibold font-mono num ${row.strategy_return_pct >= 0 ? "text-profit" : "text-loss"}`}>
-                {formatSignedPercent(row.strategy_return_pct, 1)}
+                {row.strategy_return_pct >= 0 ? "+" : ""}{formatPercent(row.strategy_return_pct, 1)}
               </td>
               <td className="p-2.5 font-mono num text-accent">{row.sharpe_ratio.toFixed(2)}</td>
               <td className="p-2.5 font-mono num text-loss">{formatPercent(row.max_drawdown_pct, 1)}</td>
