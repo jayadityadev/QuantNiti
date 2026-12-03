@@ -53,6 +53,28 @@ describe("Grow guided flow and results", () => {
     mockApi(routes());
   });
 
+  it("labels each allocation's HRP target apart from the whole shares actually bought", async () => {
+    const basket = {
+      ...BASKET,
+      allocations: [
+        { ...BASKET.allocations[0], weight: 0.1, target_amount: 5000, shares: 0, shares_approx: 0, allocated_amount: 0, actual_weight: 0, current_price: 6200 },
+        { ...BASKET.allocations[1], weight: 0.9, target_amount: 45000, shares: 3, shares_approx: 3, allocated_amount: 44100, actual_weight: 0.882, current_price: 14700 },
+        { ...BASKET.allocations[2], symbol: "LIQUIDBEES", weight: 0, target_amount: 0, shares: 4, shares_approx: 4, allocated_amount: 4000, actual_weight: 0.08, current_price: 1000 },
+      ],
+    };
+    mockApi({ ...routes(), "POST /api/grow/recommend": basket });
+    const user = userEvent.setup();
+    renderGrow();
+    await generateBasket(user);
+
+    expect(await screen.findByText(/Whole shares bought · HRP target weight/i)).toBeInTheDocument();
+    const row = (symbol: string) => screen.getByText(symbol).closest("div.flex.items-center.justify-between") as HTMLElement;
+    expect(row(BASKET.allocations[0].symbol)).toHaveTextContent(/No whole share bought.*10\.0%target/);
+    expect(row(BASKET.allocations[1].symbol)).toHaveTextContent(/Bought 3 shares, ₹44,100 \(88\.2%\).*90\.0%target/);
+    expect(row("LIQUIDBEES")).toHaveTextContent(/Bought 4 shares, ₹4,000 \(8\.0%\).*Leftover cash/);
+    expect(row("LIQUIDBEES")).not.toHaveTextContent("0.0%");
+  });
+
   it("walks through 3 wizard steps and renders summary pills when progressing", async () => {
     const user = userEvent.setup();
     renderGrow();

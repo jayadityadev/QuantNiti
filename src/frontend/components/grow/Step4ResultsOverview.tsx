@@ -124,11 +124,14 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
             <h3 className="font-display text-xs font-semibold text-ink">
               Asset allocations (<span className="font-mono font-tabular">{allocations.length}</span>)
             </h3>
-            <span className="font-body text-xs text-ink-muted">HRP weights</span>
+            <span className="font-body text-xs text-ink-muted">Whole shares bought · HRP target weight</span>
           </div>
           <div className="rounded-card bg-[var(--bg-card)] border border-rule shadow-card divide-y divide-rule max-h-80 overflow-y-auto">
             {allocations.map((item) => {
-              const weightPct = item.weight > 1 ? item.weight : item.weight * 100;
+              // The weight is the HRP target; shares and rupees are what whole-share buying could fill.
+              // They differ: a share dearer than its target buys none, and leftover cash goes to LIQUIDBEES.
+              const targetPct = item.weight > 1 ? item.weight : item.weight * 100;
+              const boughtPct = item.actual_weight * 100;
               const shares = item.shares;
               const allocatedAmt = item.allocated_amount;
 
@@ -148,18 +151,30 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
                       <p className="font-body text-xs text-ink-muted">
                         {shares > 0 ? (
                           <>
-                            <span className="font-mono font-tabular">{shares}</span> shares,{" "}
+                            Bought <span className="font-mono font-tabular">{shares}</span>{" "}
+                            {shares === 1 ? "share" : "shares"},{" "}
+                            <span className="font-mono font-tabular">{formatRupees(allocatedAmt)}</span> (
+                            <span className="font-mono font-tabular">{formatPercent(boughtPct, 1)}</span>)
                           </>
-                        ) : null}
-                        <span className="font-mono font-tabular">{formatRupees(allocatedAmt)}</span>
+                        ) : (
+                          "No whole share bought"
+                        )}
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0 ml-2">
-                    <span className="font-mono font-tabular text-xs sm:text-sm font-semibold text-accent">
-                      {formatPercent(weightPct, 1)}
-                    </span>
+                    {targetPct > 0 ? (
+                      <>
+                        <span className="font-mono font-tabular text-xs sm:text-sm font-semibold text-accent">
+                          {formatPercent(targetPct, 1)}
+                        </span>
+                        <span className="block font-body text-[10px] text-ink-muted">target</span>
+                      </>
+                    ) : (
+                      // LIQUIDBEES: not part of the HRP target, it holds the cash whole shares left over
+                      <span className="block font-body text-[10px] text-ink-muted">Leftover cash</span>
+                    )}
                   </div>
                 </div>
               );
