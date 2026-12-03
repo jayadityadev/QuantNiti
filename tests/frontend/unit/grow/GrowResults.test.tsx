@@ -6,8 +6,9 @@ import { GrowPage } from "../../../../src/frontend/components/grow/GrowPage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { apiError, callsTo, mockApi, mockApiOffline } from "../../support/mockApi";
 import { BASKET, PORTFOLIO } from "../../support/fixtures";
+import type { ReviewsListResponse } from "../../../../src/frontend/api/types";
 
-const NO_REVIEWS = {
+const NO_REVIEWS: ReviewsListResponse = {
   target_type: "basket",
   target_id: BASKET.basket_id,
   summary: { average_rating: 0, total_reviews: 0, verified_reviews_count: 0, rating_distribution: {} },

@@ -5,9 +5,10 @@ import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { apiError, callsTo, mockApi, mockApiOffline } from "../support/mockApi";
 import { REGIME } from "../support/fixtures";
 import { withRegime } from "../support/withRegime";
+import type { ChatMessageResponse, ChatStatusResponse } from "../../../src/frontend/api/types";
 
-const STATUS = { available: true, model: "gemini" };
-const REPLY = {
+const STATUS: ChatStatusResponse = { available: true, model: "gemini" };
+const REPLY: ChatMessageResponse = {
   reply: "Market is currently Bull Trending with 14% volatility.",
   sources: ["NIFTY 50 Daily", "QuantNiti Regime Engine"],
   session_id: "test-sess",

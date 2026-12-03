@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ExplorePage } from "../../../../src/frontend/pages/ExplorePage";
 import { apiError, mockApi, mockApiOffline } from "../../support/mockApi";
+import type { ExploreStockSummary, StockIntelligenceProfile } from "../../../../src/frontend/api/types";
 
 // Mock framer-motion to simplify DOM testing
 vi.mock("framer-motion", async () => {
@@ -30,7 +31,7 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-const MOCK_STOCKS = [
+const MOCK_STOCKS: ExploreStockSummary[] = [
   {
     symbol: "RELIANCE.NS",
     name: "Reliance Industries",
@@ -101,7 +102,7 @@ const MOCK_STOCKS = [
   },
 ];
 
-const MOCK_PROFILE_RELIANCE = {
+const MOCK_PROFILE_RELIANCE: StockIntelligenceProfile = {
   symbol: "RELIANCE.NS",
   name: "Reliance Industries",
   sector: "Energy",
@@ -162,7 +163,7 @@ const MOCK_PROFILE_RELIANCE = {
   suitability: {
     score: 88.5,
     badge: "Strong Buy",
-    primary_regime: "Bullish Momentum",
+    primary_regime: "Low-Volatility Bull",
     description: "High relative strength and strong upward momentum in current trending regime.",
   },
   factors: {
@@ -213,7 +214,7 @@ const MOCK_PROFILE_RELIANCE = {
   },
 };
 
-const MOCK_PROFILE_TCS = {
+const MOCK_PROFILE_TCS: StockIntelligenceProfile = {
   ...MOCK_PROFILE_RELIANCE,
   symbol: "TCS.NS",
   name: "Tata Consultancy Services",
@@ -222,7 +223,7 @@ const MOCK_PROFILE_TCS = {
   suitability: {
     score: 72.0,
     badge: "Hold",
-    primary_regime: "Range-Bound",
+    primary_regime: "Sideways Consolidation",
     description: "Consolidating near resistance with neutral momentum.",
   },
 };

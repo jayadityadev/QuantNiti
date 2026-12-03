@@ -150,7 +150,8 @@ export interface ESGScoreResponse {
   esg_environment: number;
   esg_social: number;
   esg_governance: number;
-  cumulative_return?: number | null;
+  badge: string;
+  source: string;
 }
 
 export interface StockIntelligenceProfile {
