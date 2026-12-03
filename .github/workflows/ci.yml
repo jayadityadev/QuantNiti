@@ -25,7 +25,7 @@ jobs:
           npm run build
 
       - name: Install Python dependencies
-        run: uv sync --locked --extra ai
+        run: uv sync --locked
 
       - name: Lint
         run: uvx ruff check --select F401,E9,F63,F7,F82 src tests

@@ -137,3 +137,19 @@ def test_concurrent_turns_in_one_session_do_not_interleave():
     assert len(calls) == 2
     assert [turn["role"] for turn in calls[1]] == ["user", "model", "user"]
     assert calls[1][1]["text"] == "answer 1"
+
+
+def test_gemini_sdk_is_a_main_dependency():
+    """NitiBot is a core feature: a plain `uv sync` (the documented local start) must install the
+    Gemini SDK. When it sat in an optional extra, /api/chat answered 503 'SDK is not installed'."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    assert any(dep.replace(" ", "").startswith("google-genai") for dep in project["dependencies"])
+    assert "google-genai" not in str(project.get("optional-dependencies", {}))
+
+    lock = tomllib.loads((root / "uv.lock").read_text())
+    app_pkg = next(p for p in lock["package"] if p["name"] == project["name"])
+    assert {"name": "google-genai"} in app_pkg["dependencies"]

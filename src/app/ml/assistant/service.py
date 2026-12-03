@@ -17,7 +17,7 @@ from app.ml.assistant.prompt import NITIBOT_SYSTEM_PROMPT
 from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
 
-# Optional dependency import
+# google-genai is a main dependency; the import is guarded so a broken install degrades to "unavailable"
 try:
     from google import genai
     from google.genai import types
@@ -34,7 +34,7 @@ class GeminiClientAdapter:
         self.model_name = model_name
         if not HAS_GENAI:
             raise ImportError(
-                "google-genai SDK is not installed. Install with `uv add 'google-genai>=1.0.0' --optional ai`"
+                "google-genai SDK is not installed. Run `uv sync` to install the project's dependencies."
             )
         self.client = genai.Client(api_key=api_key)
 
