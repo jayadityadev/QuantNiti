@@ -182,6 +182,52 @@ describe("PortfolioPage", () => {
     expect(localStorage.getItem("quantniti_portfolios")).toBeNull();
   });
 
+  it("a list request that was already in flight when a new goal was created does not remove the new goal", async () => {
+    signInAs();
+    let releaseList: (value: unknown) => void = () => undefined;
+    const created = { ...PORTFOLIO, portfolio_id: "port_new_2", name: "Dream House" };
+    mockApi({
+      "GET /api/portfolios": () => new Promise((resolve) => (releaseList = resolve)),
+      "POST /api/portfolios/activate": created,
+      "POST /api/portfolio/compounding": COMPOUNDING,
+      "GET /api/portfolio/port_new_2/rebalance": apiError(404, "none"),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    fireEvent.change(screen.getByLabelText(/Portfolio \/ Goal Name/i), { target: { value: "Dream House" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Virtual Portfolio/i }));
+    await waitFor(() => expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual(["port_new_2"]));
+
+    // The list the server read before the goal existed arrives late
+    await act(async () => releaseList([]));
+    expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual(["port_new_2"]);
+  });
+
+  it("a create that answers after the user signed out changes neither the guest's goals nor the screen", async () => {
+    signedOutGuest();
+    const guestGoal = { ...PORTFOLIO, portfolio_id: "local_1764730000009", name: "Guest goal", holdings: [] };
+    localStorage.setItem("quantniti_portfolios", JSON.stringify([guestGoal]));
+    signInAs();
+    let releaseCreate: ((value: unknown) => void) | null = null;
+    mockApi({
+      "GET /api/portfolios": [],
+      "POST /api/portfolios/activate": () => new Promise((resolve) => (releaseCreate = resolve)),
+      "POST /api/portfolio/compounding": COMPOUNDING,
+    });
+    renderPage();
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Create Virtual Portfolio/i }));
+    await waitFor(() => expect(releaseCreate).not.toBeNull());
+
+    act(() => useAppStore.getState().logout());
+    await act(async () => releaseCreate!({ ...PORTFOLIO, portfolio_id: "port_late_1", name: "Late account goal" }));
+
+    expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([guestGoal.portfolio_id]);
+    expect(localStorage.getItem("quantniti_portfolios")).not.toContain("port_late_1");
+    expect(JSON.parse(localStorage.getItem("quantniti_portfolios")!)).toEqual([guestGoal]);
+  });
+
   it("a failed create shows the server's message in the sheet and lists nothing", async () => {
     signInAs();
     mockApi({ "GET /api/portfolios": [], "POST /api/portfolios/activate": apiError(503, "Live market data is unavailable right now.") });

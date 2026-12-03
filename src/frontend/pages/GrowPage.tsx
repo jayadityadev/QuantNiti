@@ -29,7 +29,6 @@ export function GrowPage() {
   const setRiskPersona = useAppStore((s) => s.setRiskPersona);
   const currentBasket = useAppStore((s) => s.currentBasket);
   const setCurrentBasket = useAppStore((s) => s.setCurrentBasket);
-  const portfolios = useAppStore((s) => s.portfolios);
   const setPortfolios = useAppStore((s) => s.setPortfolios);
   const setActivePortfolioId = useAppStore((s) => s.setActivePortfolioId);
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
@@ -82,11 +81,12 @@ export function GrowPage() {
     }
     if (!activeBasket || activationPending.current) return;
     activationPending.current = true;
+    const askingUserId = useAppStore.getState().user?.id;
     const portfolio = await activation.run(activeBasket.basket_id).finally(() => {
       activationPending.current = false;
     });
-    if (!portfolio) return;
-    setPortfolios([portfolio, ...portfolios.filter((p) => p.portfolio_id !== portfolio.portfolio_id)]);
+    if (!portfolio || useAppStore.getState().user?.id !== askingUserId) return;
+    setPortfolios([portfolio, ...useAppStore.getState().portfolios.filter((p) => p.portfolio_id !== portfolio.portfolio_id)]);
     setActivePortfolioId(portfolio.portfolio_id);
     navigate("/portfolio");
   };

@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
 import { useAppStore, RiskPersona, LOCAL_PORTFOLIO_PREFIX, isDeviceOnlyPortfolio } from "../store/useAppStore";
 import { AsyncState } from "../components/ui/AsyncState";
-import { activatePortfolio, applyRebalance, deletePortfolio, getCompounding, getPortfolios, getRebalance } from "../api/endpoints";
+import { activatePortfolio, applyRebalance, deletePortfolio, getCompounding, getRebalance } from "../api/endpoints";
 import { ApiError } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { useAction } from "../hooks/useAction";
+import { useServerPortfolios } from "../hooks/useAccountPortfolios";
 import { DemoPortfolio } from "../components/portfolio/DemoPortfolio";
 import { PortfolioHeroCard } from "../components/portfolio/PortfolioHeroCard";
 import { HoldingsTable } from "../components/portfolio/HoldingsTable";
@@ -31,11 +32,12 @@ export const PortfolioPage: React.FC = () => {
   const userId = useAppStore((s) => s.user?.id);
 
   // A signed-in user's portfolios are the server's list, exactly. A guest's are the ones kept on this device.
-  const serverPortfolios = useApi(getPortfolios, [userId], { enabled: isAuthenticated });
-  useEffect(() => {
-    if (!serverPortfolios.data || useAppStore.getState().user?.id !== userId) return;
-    setPortfolios(serverPortfolios.data as PortfolioData[]);
-  }, [serverPortfolios.data]);
+  const serverPortfolios = useServerPortfolios();
+
+  // A change applied after a request answers must go to the list of the account that asked, as it is now: if the
+  // user signed out (or someone else signed in) meanwhile, the answer is dropped
+  const isStillSignedInAs = (askingUserId: string | undefined) => useAppStore.getState().user?.id === askingUserId;
+  const currentPortfolios = () => useAppStore.getState().portfolios;
 
   // Determine active portfolio
   const typedPortfolios = portfolios as PortfolioData[];
@@ -49,7 +51,7 @@ export const PortfolioPage: React.FC = () => {
   // Compounding projection for the active portfolio. It is computed from the server's valuation when the server
   // holds this portfolio, so it follows a server refresh, but not every live tick.
   const activeIsOnServer = isAuthenticated && activePortfolio !== null && !isDeviceOnlyPortfolio(activePortfolio.portfolio_id);
-  const serverValue = serverPortfolios.data?.find((p) => p.portfolio_id === activePortfolio?.portfolio_id)?.current_value;
+  const serverValue = serverPortfolios.data?.portfolios.find((p) => p.portfolio_id === activePortfolio?.portfolio_id)?.current_value;
   const trajectory = useApi(
     (signal) =>
       getCompounding(
@@ -76,13 +78,15 @@ export const PortfolioPage: React.FC = () => {
     if (isAuthenticated) {
       // The server builds the portfolio, so it exists on every device the user signs in on
       // A failure reaches the create sheet, which shows its message
+      const askingUserId = userId;
       const created = await activatePortfolio({
         name: data.name,
         capital: data.capital,
         horizon: "6M",
         risk_persona: data.riskPersona,
       });
-      setPortfolios([...typedPortfolios, created as PortfolioData]);
+      if (!isStillSignedInAs(askingUserId)) return;
+      setPortfolios([...currentPortfolios(), created as PortfolioData]);
       setActivePortfolioId(created.portfolio_id);
       return;
     }
@@ -118,6 +122,8 @@ export const PortfolioPage: React.FC = () => {
     if (!confirmDelete) return;
 
     setDeleteError(null);
+    const askingUserId = userId;
+    const deletedId = activePortfolio.portfolio_id;
     if (activeIsOnServer) {
       try {
         await deletePortfolio(activePortfolio.portfolio_id);
@@ -129,15 +135,17 @@ export const PortfolioPage: React.FC = () => {
           return;
         }
       }
+      if (!isStillSignedInAs(askingUserId)) return;
     }
-    setPortfolios(typedPortfolios.filter((p) => p.portfolio_id !== activePortfolio.portfolio_id));
+    setPortfolios(currentPortfolios().filter((p) => p.portfolio_id !== deletedId));
   };
 
   const handleApplyRebalance = async () => {
     if (!activePortfolio) return;
+    const askingUserId = userId;
     const updated = await rebalanceAction.run(activePortfolio.portfolio_id);
-    if (!updated) return;
-    setPortfolios(typedPortfolios.map((p) => (p.portfolio_id === updated.portfolio_id ? (updated as PortfolioData) : p)));
+    if (!updated || !isStillSignedInAs(askingUserId)) return;
+    setPortfolios(currentPortfolios().map((p) => (p.portfolio_id === updated.portfolio_id ? (updated as PortfolioData) : p)));
     rebalance.refetch();
   };
 

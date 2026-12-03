@@ -30,6 +30,8 @@ export interface AppStoreState {
   currentBasket: BasketRecommendationResponse | null;
   activePortfolioId: string | null;
   portfolios: PortfolioData[];
+  /** Bumped by every change to `portfolios` except a server load, so a load that started earlier can tell it is stale */
+  portfoliosVersion: number;
   nitibotSessionId: string;
   learnedConcepts: Set<string>;
   isOnboarded: boolean;
@@ -58,7 +60,13 @@ export interface AppStoreState {
   clearAuthNotice: () => void;
   setCurrentBasket: (basket: BasketRecommendationResponse | null) => void;
   setActivePortfolioId: (id: string | null) => void;
+  /** Sets the list after a change the user made (create, delete, rebalance) or a guest's device edit */
   setPortfolios: (portfolios: PortfolioData[]) => void;
+  /**
+   * Takes a signed-in user's list as the server sent it, unless it is stale: another user is signed in now, or the
+   * list changed (a goal was made or deleted) after the request for it was sent.
+   */
+  applyServerPortfolios: (userId: string, portfolios: PortfolioData[], requestedAtVersion: number) => void;
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: <M extends ModalName>(modal: M, payload?: ModalPayloads[M]) => void;
   closeModal: () => void;
@@ -131,6 +139,8 @@ function loadGuestActivePortfolioId(portfolios: PortfolioData[]): string | null 
   return portfolios.some((p) => p.portfolio_id === saved) ? saved : (portfolios[0]?.portfolio_id ?? null);
 }
 
+const newChatSessionId = () => "session_" + Math.random().toString(36).substring(2, 10);
+
 function loadRiskPersona(): RiskPersona {
   const saved = readStorage(RISK_PERSONA_STORAGE_KEY);
   return RISK_PERSONAS.find((persona) => persona === saved) ?? "Balanced";
@@ -161,7 +171,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   currentBasket: null,
   activePortfolioId: initialSession ? null : loadGuestActivePortfolioId(initialGuestPortfolios),
   portfolios: initialGuestPortfolios,
-  nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
+  portfoliosVersion: 0,
+  nitibotSessionId: newChatSessionId(),
   learnedConcepts: new Set(readJsonArray(LEARNED_CONCEPTS_STORAGE_KEY).filter((k): k is string => typeof k === "string")),
   activeModal: null,
   modalPayload: null,
@@ -201,7 +212,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       riskPersona: persona ?? "Balanced",
       isOnboarded: persona !== null,
       portfolios: [],
+      portfoliosVersion: get().portfoliosVersion + 1,
       activePortfolioId: null,
+      // The assistant's server-side memory is keyed by this id: a new user starts a new conversation
+      nitibotSessionId: newChatSessionId(),
       activeModal: null,
       modalPayload: null,
     });
@@ -234,7 +248,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       currentBasket: null,
       learnedConcepts: new Set(),
       portfolios: guestPortfolios,
+      portfoliosVersion: get().portfoliosVersion + 1,
       activePortfolioId: loadGuestActivePortfolioId(guestPortfolios),
+      nitibotSessionId: newChatSessionId(),
       activeModal: null,
       modalPayload: null,
     });
@@ -264,6 +280,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         removeStorage(ACTIVE_PORTFOLIO_ID_STORAGE_KEY);
       }
     }
+    set({ portfolios, activePortfolioId: nextActiveId, portfoliosVersion: get().portfoliosVersion + 1 });
+  },
+  applyServerPortfolios: (userId, portfolios, requestedAtVersion) => {
+    const state = get();
+    if (!state.isAuthenticated || state.user?.id !== userId || state.portfoliosVersion !== requestedAtVersion) return;
+    const nextActiveId = portfolios.some((p) => p.portfolio_id === state.activePortfolioId)
+      ? state.activePortfolioId
+      : (portfolios[0]?.portfolio_id ?? null);
     set({ portfolios, activePortfolioId: nextActiveId });
   },
 

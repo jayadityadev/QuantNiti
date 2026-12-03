@@ -74,6 +74,16 @@ describe("signing out", () => {
     expect(everythingOnDevice()).not.toContain("Conservative");
   });
 
+  it("starts a new assistant conversation, so the next user's NitiBot does not carry the previous user's chat", () => {
+    useAppStore.getState().signIn(session(USER_A, "tok-a"), "Conservative");
+    const asA = useAppStore.getState().nitibotSessionId;
+    useAppStore.getState().logout();
+    const asGuest = useAppStore.getState().nitibotSessionId;
+    useAppStore.getState().signIn(session(USER_B, "tok-b"), null);
+    const asB = useAppStore.getState().nitibotSessionId;
+    expect(new Set([asA, asGuest, asB]).size).toBe(3);
+  });
+
   it("an account switch without a sign-out in between still starts clean", () => {
     useAppStore.getState().signIn(session(USER_A, "tok-a"), "Conservative");
     useAppStore.getState().setPortfolios([A_PORTFOLIO]);
