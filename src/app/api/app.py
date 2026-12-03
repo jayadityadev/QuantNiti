@@ -38,6 +38,12 @@ from app.ml.reviews.service import ReviewService
 from app.ml.simulation.service import PortfolioNotFoundError, PortfolioService
 
 
+def service_worker_path(static_dir: Path) -> Path:
+    """The worker the Vite build wrote (it lists the current asset hashes), else the tracked fallback."""
+    built = static_dir / "dist" / "sw.js"
+    return built if built.is_file() else static_dir / "sw.js"
+
+
 def create_app(
     service: Optional[MarketDataService] = None,
     regime_service: Optional[RegimeService] = None,
@@ -177,7 +183,7 @@ def create_app(
         @app.get("/sw.js", response_class=FileResponse, include_in_schema=False)
         async def serve_service_worker():
             return FileResponse(
-                static_dir / "sw.js",
+                service_worker_path(static_dir),
                 media_type="application/javascript",
                 headers={
                     "Service-Worker-Allowed": "/",
