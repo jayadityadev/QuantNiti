@@ -9,6 +9,17 @@ import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { withRegime } from "../support/withRegime";
 import { apiError, callsTo, mockApi } from "../support/mockApi";
 import { getDemoPortfolio } from "../../../src/frontend/components/portfolio/demoPortfolioData";
+import { signInAs, signedOutGuest } from "../support/auth";
+
+/** The review sheet as a signed-in user sees it (the server takes reviews from accounts only). */
+function renderReviewSheet(props: Partial<React.ComponentProps<typeof WriteReviewModal>> = {}) {
+  signInAs();
+  return render(
+    <MemoryRouter>
+      <WriteReviewModal isOpen={true} onClose={() => {}} {...props} />
+    </MemoryRouter>
+  );
+}
 
 describe("Modals and Overlays Suite", () => {
   beforeEach(() => {
@@ -30,15 +41,7 @@ describe("Modals and Overlays Suite", () => {
       },
     });
     const handleSuccess = vi.fn();
-    render(
-      <WriteReviewModal
-        isOpen={true}
-        onClose={() => {}}
-        targetType="basket"
-        targetId="test_basket"
-        onSuccess={handleSuccess}
-      />
-    );
+    renderReviewSheet({ targetType: "basket", targetId: "test_basket", onSuccess: handleSuccess });
 
     expect(screen.getByText("Write a Verified Review")).toBeInTheDocument();
     expect(screen.getByText("3-Tier AI Fact-Checking Active")).toBeInTheDocument();
@@ -65,7 +68,7 @@ describe("Modals and Overlays Suite", () => {
 
   it("WriteReviewModal shows the server's reason when a review is refused, and a clear message when the server is down", async () => {
     mockApi({ "POST /api/reviews/submit": apiError(422, "Claimed return does not match history.") });
-    render(<WriteReviewModal isOpen={true} onClose={() => {}} targetType="stock" targetId="TCS" />);
+    renderReviewSheet({ targetType: "stock", targetId: "TCS" });
     fireEvent.change(screen.getByPlaceholderText(/Arun M/i), { target: { value: "Asha" } });
     fireEvent.change(screen.getByPlaceholderText(/Great long-term compounder/i), { target: { value: "Solid" } });
     fireEvent.change(screen.getByPlaceholderText(/Describe investment discipline/i), { target: { value: "Held for a year." } });
@@ -74,9 +77,31 @@ describe("Modals and Overlays Suite", () => {
   });
 
   it("WriteReviewModal cannot be submitted without a target to review", () => {
-    render(<WriteReviewModal isOpen={true} onClose={() => {}} />);
+    renderReviewSheet();
     fireEvent.change(screen.getByPlaceholderText(/Describe investment discipline/i), { target: { value: "Held for a year." } });
     expect(screen.getByRole("button", { name: /Submit for AI Verification/i })).toBeDisabled();
+  });
+
+  it("WriteReviewModal asks a guest to sign up instead of sending a review the server would refuse with 401", () => {
+    signedOutGuest();
+    const fetchMock = mockApi({});
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/grow"]}>
+        <WriteReviewModal isOpen={true} onClose={onClose} targetType="basket" targetId="b1" />
+        <Where />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole("button", { name: /Submit for AI Verification/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Sign up to write a review/i }));
+    expect(onClose).toHaveBeenCalled();
+    expect(path).toBe("/signup");
+    expect(callsTo(fetchMock, "POST /api/reviews/submit")).toHaveLength(0);
   });
 
   it("CompetitorBenchmarkModal renders comparison matrix and computes fee drag", () => {

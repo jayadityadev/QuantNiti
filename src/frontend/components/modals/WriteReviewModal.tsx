@@ -5,6 +5,8 @@ import { PrimaryButton } from "../ui/PrimaryButton";
 import { submitReview } from "../../api/endpoints";
 import type { ReviewSubmissionRequest } from "../../api/types";
 import { useAction } from "../../hooks/useAction";
+import { useNavigate } from "react-router-dom";
+import { useAppStore } from "../../store/useAppStore";
 
 export interface WriteReviewModalProps {
   isOpen: boolean;
@@ -21,6 +23,9 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
   targetId,
   onSuccess,
 }) => {
+  const navigate = useNavigate();
+  // Reviews are written by an account (the server refuses a guest's with 401), so a guest is asked to sign in first
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
   const submission = useAction((payload: ReviewSubmissionRequest, signal) => submitReview(payload, signal));
   const isLoading = submission.loading;
   const [rating, setRating] = useState(5);
@@ -97,6 +102,22 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
         </div>
       }
     >
+      {!isAuthenticated ? (
+        <div className="p-6 text-center space-y-3">
+          <p className="text-sm font-display font-semibold text-ink">Reviews are written from an account</p>
+          <p className="text-xs text-ink-muted">Sign up or sign in to share your experience. Reading reviews needs no account.</p>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              navigate("/signup");
+            }}
+            className="px-3.5 py-1.5 rounded-input bg-accent hover:bg-accent-hover text-accent-ink text-xs font-display font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Sign up to write a review
+          </button>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         {/* Rating Stars */}
         <div className="space-y-1.5 text-center p-3 rounded-card bg-paper-2">
@@ -212,7 +233,9 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
           <div role="alert" className="p-3 rounded-card bg-loss-dim text-loss text-xs flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <span className="font-display font-semibold block">AI Verification Rejection</span>
+              <span className="font-display font-semibold block">
+                {errorMessage ? "AI Verification Rejection" : "Could not submit the review"}
+              </span>
               <p className="mt-0.5 leading-relaxed">{errorMessage ?? submission.error?.message}</p>
             </div>
           </div>
@@ -243,6 +266,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({
           </PrimaryButton>
         </div>
       </form>
+      )}
     </ModalSheet>
   );
 };
