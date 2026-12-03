@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, ShieldAlert, AlertTriangle, Info, CheckCheck } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { AsyncState } from "../ui/AsyncState";
-import { getAlerts } from "../../api/endpoints";
+import { evaluateAlerts, getAlerts, markAlertRead, markAllAlertsRead } from "../../api/endpoints";
+import { useAppStore } from "../../store/useAppStore";
 import type { SmartAlertType } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
@@ -31,18 +33,54 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   onClose,
 }) => {
   const [activeCategory, setActiveCategory] = useState("All");
-  // Read on this device: the server's alert list is shared by every visitor, so its read flags are not changed
+  const navigate = useNavigate();
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const userId = useAppStore((s) => s.user?.id);
+  // Alerts belong to the account: read state is kept on the server. These ids are shown as read straight away,
+  // before the server has answered, and dropped again if it refuses.
   const [acknowledgedIds, setAcknowledgedIds] = useState<ReadonlySet<string>>(new Set());
+  const [readError, setReadError] = useState(false);
   const [pushState, setPushState] = useState<"idle" | "subscribed" | "failed">("idle");
-  const alerts = useApi(getAlerts, [isOpen], { enabled: isOpen });
+  // A guest has no account and so no alert feed: nothing is requested for them
+  const alerts = useApi(getAlerts, [isOpen, userId], { enabled: isOpen && isAuthenticated });
   const { refetch } = alerts;
+
+  // Opening the list asks the server to check the triggers, so the list is current; a failure just leaves the list as it was
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated) return;
+    const controller = new AbortController();
+    evaluateAlerts(controller.signal).then(
+      (result) => {
+        if (result.new_alerts_count > 0) refetch();
+      },
+      () => undefined
+    );
+    return () => controller.abort();
+  }, [isOpen, isAuthenticated, userId]);
+
+  // The previous user's read marks must not carry over to the next one
+  useEffect(() => {
+    setAcknowledgedIds(new Set());
+  }, [userId]);
+
+  const markRead = async (ids: string[], request: () => Promise<unknown>) => {
+    setReadError(false);
+    setAcknowledgedIds((prev) => new Set([...prev, ...ids]));
+    try {
+      await request();
+      refetch();
+    } catch {
+      setAcknowledgedIds((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+      setReadError(true);
+    }
+  };
 
   // Poll while open, with clean teardown
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isAuthenticated) return;
     const intervalId = setInterval(refetch, POLL_INTERVAL_MS);
     return () => clearInterval(intervalId);
-  }, [isOpen, refetch]);
+  }, [isOpen, isAuthenticated, refetch]);
 
   const notifications = alerts.data?.alerts ?? [];
   const categoryTypes = CATEGORY_TYPES[activeCategory];
@@ -90,8 +128,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
           <button
             type="button"
-            onClick={() => setAcknowledgedIds((prev) => new Set([...prev, ...notifications.map((item) => item.id)]))}
-            className="text-xs text-accent hover:text-accent-hover active:scale-[0.985] font-medium flex items-center gap-1 shrink-0 whitespace-nowrap rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() =>
+              markRead(
+                notifications.filter((item) => !item.read).map((item) => item.id),
+                markAllAlertsRead
+              )
+            }
+            disabled={!isAuthenticated}
+            className="text-xs disabled:opacity-50 disabled:cursor-not-allowed text-accent hover:text-accent-hover active:scale-[0.985] font-medium flex items-center gap-1 shrink-0 whitespace-nowrap rounded-input px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
             Mark read
@@ -99,7 +143,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         </div>
 
         {/* Web Push Prompt Well (borderless inside ModalSheet) */}
-        {pushState !== "subscribed" && (
+        {isAuthenticated && pushState !== "subscribed" && (
           <div className="p-3.5 rounded-card bg-accent-dim flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-xs font-display font-semibold text-ink block">
@@ -124,6 +168,12 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </p>
         )}
 
+        {readError && (
+          <p role="alert" className="text-xs text-loss">
+            Could not mark alerts as read. Check your connection and try again.
+          </p>
+        )}
+
         {/* A failed background refresh keeps the list already loaded and says so here */}
         {alerts.data && alerts.error && (
           <p role="status" className="text-xs text-ink-muted">
@@ -132,6 +182,22 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         )}
 
         {/* Notification List */}
+        {!isAuthenticated ? (
+          <div className="p-8 text-center space-y-3">
+            <p className="text-sm font-display font-semibold text-ink">Alerts belong to an account</p>
+            <p className="text-xs text-ink-muted">Sign in to see regime, drift and risk alerts for your portfolios.</p>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate("/login");
+              }}
+              className="px-3.5 py-1.5 rounded-input bg-accent hover:bg-accent-hover text-accent-ink text-xs font-display font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Sign in
+            </button>
+          </div>
+        ) : (
         <AsyncState
           loading={alerts.loading && !alerts.data}
           error={alerts.data ? null : alerts.error}
@@ -155,7 +221,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className={`p-3.5 rounded-input transition-colors duration-150 ${
+                    onClick={isRead ? undefined : () => markRead([item.id], () => markAlertRead(item.id))}
+                    onKeyDown={
+                      isRead
+                        ? undefined
+                        : (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              markRead([item.id], () => markAlertRead(item.id));
+                            }
+                          }
+                    }
+                    role={isRead ? undefined : "button"}
+                    tabIndex={isRead ? undefined : 0}
+                    aria-label={isRead ? undefined : `Mark read: ${item.title}`}
+                    className={`p-3.5 rounded-input transition-colors duration-150 ${!isRead ? "cursor-pointer" : ""} ${
                       !isRead
                         ? "bg-paper-2"
                         : "bg-paper/60 dark:bg-paper/40 text-ink-muted"
@@ -205,6 +285,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
             )}
           </div>
         </AsyncState>
+        )}
       </div>
     </ModalSheet>
   );
