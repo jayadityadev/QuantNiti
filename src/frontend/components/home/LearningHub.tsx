@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { BookOpen, CheckCircle, ChevronRight, Lightbulb, Video, Tag } from "lucide-react";
-import { AsyncState, ChipButton, GlassCard, IconTile, ModalSheet, PrimaryButton } from "../ui";
+import { BookOpen, CheckCircle, ChevronRight, Video } from "lucide-react";
+import { AsyncState, ChipButton, GlassCard, IconTile } from "../ui";
 import { useAppStore } from "../../store/useAppStore";
 import { getLiteracyCards } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import type { LiteracyCard, VideoFacadeMetadata } from "../../api/types";
+import { ConceptSheet } from "../learn/ConceptSheet";
+import { VideoSheet } from "../learn/VideoSheet";
 
 export interface LearningHubProps {
   className?: string;
@@ -12,7 +14,6 @@ export interface LearningHubProps {
 
 export const LearningHub: React.FC<LearningHubProps> = ({ className = "" }) => {
   const learnedConcepts = useAppStore((state) => state.learnedConcepts);
-  const toggleLearnedConcept = useAppStore((state) => state.toggleLearnedConcept);
 
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [activeConcept, setActiveConcept] = useState<LiteracyCard | null>(null);
@@ -149,146 +150,8 @@ export const LearningHub: React.FC<LearningHubProps> = ({ className = "" }) => {
       </div>
       </AsyncState>
 
-      {/* Concept Detail ModalSheet */}
-      <ModalSheet
-        isOpen={Boolean(activeConcept)}
-        onClose={() => setActiveConcept(null)}
-        title={activeConcept?.title ?? "Concept Details"}
-      >
-        {activeConcept && (
-          <div className="flex flex-col gap-4 py-1">
-            {/* Badges */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-input bg-accent-dim text-accent capitalize">
-                  {activeConcept.category}
-                </span>
-              </div>
-              {learnedConcepts.has(activeConcept.key) && (
-                <span className="text-xs text-profit font-medium inline-flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" /> Mastered
-                </span>
-              )}
-            </div>
-
-            {/* Core Explanation */}
-            <div className="p-3.5 rounded-input bg-paper-2">
-              <span className="text-xs font-medium text-accent mb-1 block">
-                Quantitative concept
-              </span>
-              <p className="text-sm text-ink leading-relaxed">
-                {activeConcept.explanation}
-              </p>
-            </div>
-
-            {/* Everyday Analogy */}
-            {activeConcept.analogy && (
-              <div className="p-3.5 rounded-input bg-warning-subtle text-ink">
-                <div className="flex items-center gap-1.5 font-display font-semibold text-xs text-warning mb-1">
-                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                  <span>Everyday relatable analogy</span>
-                </div>
-                <p className="text-xs text-ink-2 leading-relaxed">
-                  “{activeConcept.analogy}”
-                </p>
-              </div>
-            )}
-
-            {/* Attached Video Button if present */}
-            {activeConcept.video && (
-              <div className="p-3.5 rounded-input bg-accent-dim flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-input bg-accent text-accent-ink flex items-center justify-center shrink-0">
-                    <Video className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <h5 className="font-display text-xs font-semibold text-ink truncate">
-                      {activeConcept.video.video_title}
-                    </h5>
-                    <span className="text-xs text-ink-muted">
-                      <span className="font-mono font-tabular num">
-                        {activeConcept.video.video_duration}
-                      </span>{" "}
-                      duration
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveVideoModal(activeConcept.video ?? null)}
-                  className="px-3 py-1.5 min-h-[34px] rounded-input bg-accent text-accent-ink text-xs font-medium hover:bg-accent-hover active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors transition-transform duration-150 motion-reduce:transition-none shrink-0"
-                >
-                  Play Video
-                </button>
-              </div>
-            )}
-
-            {/* Related concepts */}
-            {Array.isArray(activeConcept.related_keys) && activeConcept.related_keys.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-ink-muted inline-flex items-center gap-1">
-                  <Tag className="w-3 h-3" /> Related concepts
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeConcept.related_keys.map((k) => (
-                    <span
-                      key={k}
-                      className="px-2.5 py-0.5 rounded-input bg-paper-2 text-xs text-ink-2"
-                    >
-                      #{k}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="pt-2 flex gap-2">
-              <PrimaryButton
-                fullWidth
-                onClick={() => {
-                  toggleLearnedConcept(activeConcept.key);
-                  setActiveConcept(null);
-                }}
-              >
-                {learnedConcepts.has(activeConcept.key)
-                  ? "Mark as Incomplete"
-                  : "Mark as Learned"}
-              </PrimaryButton>
-            </div>
-          </div>
-        )}
-      </ModalSheet>
-
-      {/* Video Modal if clicked from concept card */}
-      <ModalSheet
-        isOpen={Boolean(activeVideoModal)}
-        onClose={() => setActiveVideoModal(null)}
-        title={activeVideoModal?.video_title || "Concept Video Explainer"}
-      >
-        {activeVideoModal && (
-          <div className="flex flex-col gap-3 py-1">
-            <div className="relative w-full aspect-video rounded-card overflow-hidden bg-graphite">
-              <iframe
-                title={activeVideoModal.video_title}
-                src={
-                  activeVideoModal.embed_url ||
-                  `https://www.youtube-nocookie.com/embed/${activeVideoModal.video_id}?autoplay=1&rel=0`
-                }
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-            <p className="text-xs text-ink-muted leading-relaxed">
-              Video explainer covering {activeVideoModal.video_title}. Duration:{" "}
-              <span className="font-mono font-tabular num">{activeVideoModal.video_duration}</span>.
-            </p>
-            <PrimaryButton fullWidth onClick={() => setActiveVideoModal(null)}>
-              Close Video
-            </PrimaryButton>
-          </div>
-        )}
-      </ModalSheet>
+      <ConceptSheet concept={activeConcept} onClose={() => setActiveConcept(null)} onPlayVideo={setActiveVideoModal} />
+      <VideoSheet video={activeVideoModal} onClose={() => setActiveVideoModal(null)} />
     </GlassCard>
   );
 };
