@@ -17,7 +17,6 @@ export interface AppStoreState {
   portfolios: any[];
   nitibotSessionId: string;
   learnedConcepts: Set<string>;
-  activeAsyncKeys: Set<string>;
   isOnboarded: boolean;
   user: any | null;
   token: string | null;
@@ -43,9 +42,6 @@ export interface AppStoreState {
   toggleLearnedConcept: (conceptKey: string) => void;
   openModal: (modal: string, payload?: any) => void;
   closeModal: () => void;
-  addActiveAsyncKey: (key: string) => void;
-  removeActiveAsyncKey: (key: string) => void;
-  clearActiveAsyncKeys: () => void;
   setLastTickTimestamp: (timestamp: number | null) => void;
   setIsResyncing: (resyncing: boolean) => void;
 }
@@ -159,7 +155,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   portfolios: loadPortfolios(),
   nitibotSessionId: "session_" + Math.random().toString(36).substring(2, 10),
   learnedConcepts: loadLearnedConcepts(),
-  activeAsyncKeys: new Set(),
   activeModal: null,
   modalPayload: null,
   lastTickTimestamp: null,
@@ -227,25 +222,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
     });
   },
 
-  addActiveAsyncKey: (key: string) => {
-    set((state) => {
-      const next = new Set(state.activeAsyncKeys);
-      next.add(key);
-      return { activeAsyncKeys: next };
-    });
-  },
-
-  removeActiveAsyncKey: (key: string) => {
-    set((state) => {
-      const next = new Set(state.activeAsyncKeys);
-      next.delete(key);
-      return { activeAsyncKeys: next };
-    });
-  },
-
-  clearActiveAsyncKeys: () => {
-    set({ activeAsyncKeys: new Set() });
-  },
 
   toggleLearnedConcept: (conceptKey: string) => {
     set((state) => {

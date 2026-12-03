@@ -1,3 +1,4 @@
+import { apiPath } from "../api/client";
 import { useAppStore } from "../store/useAppStore";
 
 export interface MarketTick {
@@ -25,7 +26,7 @@ export class MarketStreamClient {
   private listeners: Set<TickListener> = new Set();
   public isConnected = false;
 
-  constructor(endpoint = "/api/v1/stream/ticks") {
+  constructor(endpoint = apiPath("/stream/ticks")) {
     this.endpoint = endpoint;
   }
 

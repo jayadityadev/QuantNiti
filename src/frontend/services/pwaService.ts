@@ -4,7 +4,7 @@
  * and Web Push notification subscription.
  */
 
-import { apiUrl } from "../config";
+import { getVapidPublicKey, subscribePush } from "../api/endpoints";
 
 let deferredInstallPrompt: any = null;
 let isInitialized = false;
@@ -85,34 +85,18 @@ export async function subscribeUserToPush(): Promise<boolean> {
 
   try {
     const reg = await navigator.serviceWorker.ready;
-    const keyResp = await fetch(apiUrl("/api/v1/notifications/vapid-public-key"));
-    if (!keyResp.ok) return false;
-
-    const keyData = await keyResp.json();
-    const vapidKey = keyData.public_key;
+    const { public_key: vapidKey } = await getVapidPublicKey();
     if (!vapidKey) return false;
 
-    const convertedKey = urlBase64ToUint8Array(vapidKey);
     const subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: convertedKey as any,
+      applicationServerKey: urlBase64ToUint8Array(vapidKey) as any,
     });
 
-    const subJson = subscription.toJSON();
-    const subResp = await fetch(apiUrl("/api/v1/notifications/subscribe"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        endpoint: subscription.endpoint,
-        keys: {
-          p256dh: subJson.keys?.p256dh,
-          auth: subJson.keys?.auth,
-        },
-        user_id: "default_user",
-      }),
-    });
-
-    return subResp.ok;
+    const { keys } = subscription.toJSON();
+    if (!keys?.p256dh || !keys.auth) return false;
+    await subscribePush({ endpoint: subscription.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+    return true;
   } catch (err) {
     console.warn("Failed to subscribe to Web Push:", err);
     return false;

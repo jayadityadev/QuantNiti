@@ -6,7 +6,6 @@ import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
 import { useAppStore, NavTab } from "../../store/useAppStore";
 import { RegimeProvider } from "../../context/RegimeContext";
-import { abortRegistry } from "../../services/abortRegistry";
 import { GrowPage } from "../grow/GrowPage";
 import { HomePage } from "../../pages/HomePage";
 import { LearnPage } from "../../pages/LearnPage";
@@ -23,15 +22,12 @@ const VALID_TABS: NavTab[] = ["home", "learn", "explore", "grow", "portfolio", "
 export function AppLayout() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
-  const { activeTab, setActiveTab, clearActiveAsyncKeys } = useAppStore();
+  const { activeTab, setActiveTab } = useAppStore();
 
   useEffect(() => {
-    abortRegistry.abortAll("tab-switch");
-    clearActiveAsyncKeys?.();
-
     const rawPath = location.pathname.replace(/^\//, "").toLowerCase();
     if (VALID_TABS.includes(rawPath as NavTab)) setActiveTab(rawPath as NavTab);
-  }, [location.pathname, setActiveTab, clearActiveAsyncKeys]);
+  }, [location.pathname, setActiveTab]);
 
   const pageVariants = {
     initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 },

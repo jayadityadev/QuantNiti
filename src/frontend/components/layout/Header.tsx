@@ -125,11 +125,6 @@ export function Header({
             title="Notifications"
           >
             <Bell className="w-4 h-4" />
-            <span
-              data-testid="notification-unread-dot"
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent ring-2 ring-paper"
-            />
           </button>
 
           {/* Theme Toggle */}

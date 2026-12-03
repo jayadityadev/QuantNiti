@@ -1,56 +1,39 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../../src/frontend/App";
-import { abortRegistry } from "../../../src/frontend/services/abortRegistry";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
+import { mockApi } from "../support/mockApi";
+import { REGIME } from "../support/fixtures";
 
-describe("Async Lifecycle Integration Seam", () => {
+describe("Async lifecycle", () => {
   beforeEach(() => {
-    abortRegistry.abortAll();
     localStorage.clear();
     localStorage.setItem("quantniti_onboarded", "true");
-    useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+    useAppStore.setState({ isOnboarded: true });
     window.location.hash = "";
-    vi.restoreAllMocks();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("aborts all in-flight requests when switching tabs", async () => {
+  it("cancels a page's in-flight request when the reader leaves that page", async () => {
     const user = userEvent.setup();
+    const fetchMock = mockApi({
+      "GET /api/regime/current": REGIME,
+      "GET /api/explore/stocks": () => new Promise(() => {}),
+    });
     render(<App />);
 
-    // Simulate an in-flight background request on Home tab
-    const basketSignal = abortRegistry.register("basket-generation");
-    const profileSignal = abortRegistry.register("stock-profile");
+    await user.click(await screen.findByRole("tab", { name: /explore/i }));
+    const stocksCall = await waitFor(() => findCall(fetchMock, "/api/explore/stocks"));
+    const signal = (stocksCall[1] as RequestInit).signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
 
-    expect(basketSignal.aborted).toBe(false);
-    expect(profileSignal.aborted).toBe(false);
-
-    // Click Explore tab
-    const exploreTab = screen.getByRole("tab", { name: /explore/i });
-    await user.click(exploreTab);
-
-    // Both requests must be aborted on tab change
-    expect(basketSignal.aborted).toBe(true);
-    expect(profileSignal.aborted).toBe(true);
-    expect(abortRegistry.getActiveKeys()).toEqual([]);
-  });
-
-  it("stores active async operation keys in Zustand store", () => {
-    const { addActiveAsyncKey, removeActiveAsyncKey } = useAppStore.getState();
-
-    act(() => {
-      addActiveAsyncKey("basket-generation");
-    });
-    expect(useAppStore.getState().activeAsyncKeys.has("basket-generation")).toBe(true);
-
-    act(() => {
-      removeActiveAsyncKey("basket-generation");
-    });
-    expect(useAppStore.getState().activeAsyncKeys.has("basket-generation")).toBe(false);
+    await user.click(screen.getByRole("tab", { name: /grow/i }));
+    await waitFor(() => expect(signal.aborted).toBe(true));
   });
 });
+
+function findCall(fetchMock: ReturnType<typeof mockApi>, path: string) {
+  const call = fetchMock.mock.calls.find(([input]) => String(input).includes(path));
+  if (!call) throw new Error(`no request to ${path} yet`);
+  return call;
+}

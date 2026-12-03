@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Bot, Send, User, Sparkles, AlertCircle, ExternalLink } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
-import { apiUrl } from "../../config";
-import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { useAppStore } from "../../store/useAppStore";
+import { getChatStatus, sendChatMessage } from "../../api/endpoints";
+import { useAction } from "../../hooks/useAction";
+import { useApi } from "../../hooks/useApi";
+import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { useRegime } from "../../context/RegimeContext";
 
 interface ChatMessage {
@@ -19,15 +20,6 @@ interface NitiBotModalProps {
   onClose: () => void;
 }
 
-interface ChatResponsePayload {
-  reply?: string;
-  sources?: string[];
-}
-
-interface ChatStatusPayload {
-  available?: boolean;
-}
-
 const SUGGESTIONS = [
   "What is our active market regime?",
   "Why is my portfolio rebalance recommended?",
@@ -36,9 +28,26 @@ const SUGGESTIONS = [
 ];
 
 export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) => {
-  const { currentBasket, activePortfolio, nitibotSessionId } = useAppStore();
+  const currentBasket = useAppStore((state) => state.currentBasket);
+  const nitibotSessionId = useAppStore((state) => state.nitibotSessionId);
+  const activePortfolio = useAppStore(selectActivePortfolio);
   const { regime } = useRegime();
-  const { request, isLoading } = useAbortableRequest();
+  const status = useApi(getChatStatus, [isOpen], { enabled: isOpen });
+  const chat = useAction((query: string, signal) =>
+    sendChatMessage(
+      {
+        message: query,
+        session_id: nitibotSessionId,
+        context: {
+          regime: regime?.regime,
+          basket_id: currentBasket?.basket_id,
+          portfolio_value: activePortfolio?.current_value,
+        },
+      },
+      signal
+    )
+  );
+  const isLoading = chat.loading;
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -49,24 +58,7 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
     },
   ]);
   const [input, setInput] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState<boolean>(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      fetch(apiUrl("/api/chat/status"))
-        .then((res) => (res.ok ? (res.json() as Promise<ChatStatusPayload>) : null))
-        .then((data) => {
-          if (data && typeof data.available === "boolean") {
-            setIsOnline(data.available);
-          }
-        })
-        .catch(() => {
-          // Keep resilient
-        });
-    }
-  }, [isOpen]);
 
   useEffect(() => {
     if (typeof messagesEndRef.current?.scrollIntoView === "function") {
@@ -87,40 +79,19 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
-    setErrorMessage(null);
 
-    try {
-      const response = (await request("nitibot-chat", apiUrl("/api/chat"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: query,
-          session_id: nitibotSessionId,
-          context: {
-            regime: regime?.regime,
-            basket_id: currentBasket?.basket_id,
-            portfolio_value: activePortfolio?.current_value,
-          },
-        }),
-      })) as ChatResponsePayload | null;
-
-      if (response && response.reply) {
-        const botMsg: ChatMessage = {
+    const response = await chat.run(query);
+    if (response) {
+      setMessages((prev) => [
+        ...prev,
+        {
           id: `bot_${Date.now()}`,
           sender: "bot",
           text: response.reply,
           sources: response.sources,
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, botMsg]);
-      }
-    } catch (err: unknown) {
-      const isAbort = err instanceof Error && err.name === "AbortError";
-      if (!isAbort) {
-        setErrorMessage(
-          "Unable to connect to NitiBot right now. Please verify GEMINI_API_KEY is configured in your environment."
-        );
-      }
+        },
+      ]);
     }
   };
 
@@ -136,15 +107,15 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-display font-semibold text-ink text-base">NitiBot AI</span>
-              {isOnline ? (
+              {status.data?.available ? (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-profit-dim text-profit font-semibold">
                   Online
                 </span>
-              ) : (
+              ) : status.data || status.error ? (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-warning-subtle text-warning font-semibold">
-                  Key Required
+                  {status.error ? "Offline" : "Unavailable"}
                 </span>
-              )}
+              ) : null}
             </div>
             <p className="text-[11px] text-ink-muted">Real-time Grounded Quantitative Assistant</p>
           </div>
@@ -229,10 +200,10 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
             </div>
           )}
 
-          {errorMessage && (
+          {chat.error && (
             <div role="alert" className="p-3 rounded-input bg-loss-dim text-loss text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{errorMessage}</span>
+              <span>{chat.error.message}</span>
             </div>
           )}
 

@@ -4,7 +4,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../../src/frontend/App";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
-import { abortRegistry } from "../../../src/frontend/services/abortRegistry";
 import { mockApi } from "../support/mockApi";
 import { BASKET, EXPLORE_STOCKS, REGIME } from "../support/fixtures";
 import * as pwaService from "../../../src/frontend/services/pwaService";
@@ -343,36 +342,26 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // 6. TAB SWITCHING & ASYNC REQUEST ABORT CLEANUP
+  // 6. TAB SWITCHING
   // ---------------------------------------------------------------------------
-  describe("6. Tab Switching & Async Abort Seam", () => {
+  describe("6. Tab Switching Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
       useAppStore.setState({ isOnboarded: true, activeTab: "home" });
     });
 
-    it("switching tabs cancels in-flight async operations via abortRegistry.abortAll", async () => {
+    it("switching tabs follows the URL each time", async () => {
       const user = userEvent.setup();
-      const abortSpy = vi.spyOn(abortRegistry, "abortAll");
 
       render(<App />);
 
-      const exploreTab = await screen.findByRole("tab", { name: /explore/i });
-      await user.click(exploreTab);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(await screen.findByRole("tab", { name: /explore/i }));
       expect(window.location.hash).toContain("explore");
 
-      const growTab = screen.getByRole("tab", { name: /grow/i });
-      await user.click(growTab);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(screen.getByRole("tab", { name: /grow/i }));
       expect(window.location.hash).toContain("grow");
 
-      const brandLink = screen.getByRole("link", { name: /quantniti home/i });
-      await user.click(brandLink);
-
-      expect(abortSpy).toHaveBeenCalledWith("tab-switch");
+      await user.click(screen.getByRole("link", { name: /quantniti home/i }));
       expect(window.location.hash).toContain("home");
     });
   });

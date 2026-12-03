@@ -16,6 +16,7 @@ import {
 import { useAppStore, NavTab } from "../../store/useAppStore";
 import { useTheme } from "../../context/ThemeContext";
 import { useRegime } from "../../context/RegimeContext";
+import { useMarketClock } from "../../hooks/useMarketClock";
 
 interface DesktopSidebarProps {
   currentPath?: string;
@@ -83,6 +84,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const { regime } = useRegime();
 
   const regimeName = regime?.regime ?? "Regime unavailable";
+  const marketClock = useMarketClock();
 
   return (
     <aside
@@ -168,9 +170,15 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               <Activity className="w-3.5 h-3.5 text-accent" />
               Market regime
             </span>
-            <span className="px-2 py-0.5 rounded-[6px] bg-profit-dim border border-profit/25 text-profit font-display font-medium text-xs">
-              Live
-            </span>
+            {marketClock.state === "LIVE" ? (
+              <span className="px-2 py-0.5 rounded-[6px] bg-profit-dim border border-profit/25 text-profit font-display font-medium text-xs">
+                Live
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-[6px] bg-paper-3 text-ink-muted font-display font-medium text-xs">
+                {marketClock.label}
+              </span>
+            )}
           </div>
           <div className="font-display font-semibold text-xs text-ink">
             {regimeName}

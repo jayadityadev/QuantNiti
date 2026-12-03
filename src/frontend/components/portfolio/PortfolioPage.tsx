@@ -205,6 +205,7 @@ export const PortfolioPage: React.FC = () => {
             </button>
           )}
 
+          {hasRealPortfolios && (
           <button
             type="button"
             onClick={() => openModal("orderSheet")}
@@ -215,6 +216,7 @@ export const PortfolioPage: React.FC = () => {
             <FileText className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             <span>Order Sheet</span>
           </button>
+          )}
           <PrimaryButton
             onClick={() => setIsCreateModalOpen(true)}
             icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}

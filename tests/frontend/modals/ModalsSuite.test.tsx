@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { WriteReviewModal } from "../../../src/frontend/components/modals/WriteReviewModal";
 import { ConceptDetailModal } from "../../../src/frontend/components/modals/ConceptDetailModal";
@@ -8,6 +9,7 @@ import { PortfolioReportCard } from "../../../src/frontend/components/modals/Por
 import { ModalRoot } from "../../../src/frontend/components/modals/ModalRoot";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { withRegime } from "../support/withRegime";
+import { apiError, callsTo, mockApi } from "../support/mockApi";
 import { getDemoPortfolio } from "../../../src/frontend/components/portfolio/demoPortfolioData";
 
 describe("Modals and Overlays Suite", () => {
@@ -21,13 +23,13 @@ describe("Modals and Overlays Suite", () => {
   });
 
   it("WriteReviewModal renders star selector, claimed return input, and AI verification badge", async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    const fetchMock = mockApi({
+      "POST /api/reviews/submit": {
         is_approved: true,
+        status: "VERIFIED",
         verification_badge: "AI Fact-Checked & Verified",
         audit_summary: "Claim verified against historical returns.",
-      }),
+      },
     });
     const handleSuccess = vi.fn();
     render(
@@ -57,6 +59,26 @@ describe("Modals and Overlays Suite", () => {
     await waitFor(() => {
       expect(screen.getByText("AI Audit Passed & Published!")).toBeInTheDocument();
     });
+    const sent = callsTo(fetchMock, "POST /api/reviews/submit")[0].body;
+    expect(sent).toMatchObject({ target_type: "basket", target_id: "test_basket", user_name: "Trader Test", rating: 5 });
+    // no pre-filled claim goes out unless the reviewer typed one
+    expect(sent).not.toHaveProperty("claimed_return_pct");
+  });
+
+  it("WriteReviewModal shows the server's reason when a review is refused, and a clear message when the server is down", async () => {
+    mockApi({ "POST /api/reviews/submit": apiError(422, "Claimed return does not match history.") });
+    render(<WriteReviewModal isOpen={true} onClose={() => {}} targetType="stock" targetId="TCS" />);
+    fireEvent.change(screen.getByPlaceholderText(/Arun M/i), { target: { value: "Asha" } });
+    fireEvent.change(screen.getByPlaceholderText(/Great long-term compounder/i), { target: { value: "Solid" } });
+    fireEvent.change(screen.getByPlaceholderText(/Describe investment discipline/i), { target: { value: "Held for a year." } });
+    fireEvent.click(screen.getByRole("button", { name: /Submit for AI Verification/i }));
+    expect(await screen.findByText("Claimed return does not match history.")).toBeInTheDocument();
+  });
+
+  it("WriteReviewModal cannot be submitted without a target to review", () => {
+    render(<WriteReviewModal isOpen={true} onClose={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/Describe investment discipline/i), { target: { value: "Held for a year." } });
+    expect(screen.getByRole("button", { name: /Submit for AI Verification/i })).toBeDisabled();
   });
 
   it("ConceptDetailModal renders plain-English definition, analogy, formula, and updates learned toggle", () => {
@@ -122,7 +144,7 @@ describe("Modals and Overlays Suite", () => {
 
   it("ModalRoot dismisses modal on Android back button (popstate) event", () => {
     useAppStore.getState().openModal("competitors");
-    render(withRegime(<ModalRoot />));
+    render(<MemoryRouter>{withRegime(<ModalRoot />)}</MemoryRouter>);
 
     expect(screen.getByText("QuantNiti vs Competitors")).toBeInTheDocument();
 
@@ -130,5 +152,38 @@ describe("Modals and Overlays Suite", () => {
     fireEvent(window, new PopStateEvent("popstate", { state: null }));
 
     expect(useAppStore.getState().activeModal).toBeNull();
+  });
+
+  it("ModalRoot: the competitor modal's call to action closes it and opens Grow", async () => {
+    const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
+    useAppStore.getState().openModal("competitors");
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        {withRegime(<ModalRoot />)}
+        <Where />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Discover Your Zero-Commission AI Basket/i }));
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/grow");
+    expect(useAppStore.getState().activeModal).toBeNull();
+  });
+
+  it("ModalRoot: the order sheet exports the real active portfolio, never the demo one", () => {
+    const portfolio = { ...getDemoPortfolio(), portfolio_id: "p1", name: "My Goal", holdings: [getDemoPortfolio().holdings[1]] };
+    useAppStore.setState({ portfolios: [portfolio], activePortfolioId: "p1" });
+    useAppStore.getState().openModal("orderSheet");
+    render(<MemoryRouter>{withRegime(<ModalRoot />)}</MemoryRouter>);
+
+    expect(screen.getByText(/BUY TCS/i)).toBeInTheDocument();
+    expect(screen.queryByText(/BUY RELIANCE/i)).not.toBeInTheDocument();
+  });
+
+  it("ModalRoot: with no portfolio the order sheet shows nothing rather than demo orders", () => {
+    useAppStore.getState().openModal("orderSheet");
+    render(<MemoryRouter>{withRegime(<ModalRoot />)}</MemoryRouter>);
+    expect(screen.queryByText(/BUY RELIANCE/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("1-Click Broker Order Sheet")).not.toBeInTheDocument();
   });
 });

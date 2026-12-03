@@ -51,12 +51,10 @@ describe("Header Component Seam", () => {
     expect(regimeBadge).not.toHaveTextContent(/bull/i);
   });
 
-  it("renders notification bell with unread dot indicator", () => {
+  it("renders the notification bell without a fake unread dot", () => {
     renderHeader();
-    const bellBtn = screen.getByTestId("notification-bell-btn");
-    expect(bellBtn).toBeInTheDocument();
-    const unreadDot = screen.getByTestId("notification-unread-dot");
-    expect(unreadDot).toBeInTheDocument();
+    expect(screen.getByTestId("notification-bell-btn")).toBeInTheDocument();
+    expect(screen.queryByTestId("notification-unread-dot")).not.toBeInTheDocument();
   });
 
   it("toggles theme when clicking theme toggle button", async () => {
