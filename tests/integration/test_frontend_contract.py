@@ -34,6 +34,9 @@ FRONTEND_OPERATIONS = [
     ("post", "/grow/recommend"),
     ("post", "/portfolios/activate"),
     ("get", "/portfolios"),
+    ("delete", "/portfolios/{portfolio_id}"),
+    ("get", "/portfolio/{portfolio_id}/rebalance"),
+    ("post", "/portfolio/{portfolio_id}/rebalance/apply"),
     ("post", "/portfolio/compounding"),
     ("post", "/backtest/run"),
     ("get", "/backtest/shootout"),
@@ -42,6 +45,9 @@ FRONTEND_OPERATIONS = [
     ("post", "/chat"),
     ("get", "/literacy/all"),
     ("get", "/alerts"),
+    ("post", "/alerts/evaluate"),
+    ("patch", "/alerts/{alert_id}/read"),
+    ("post", "/alerts/mark-all-read"),
     ("get", "/notifications/vapid-public-key"),
     ("post", "/notifications/subscribe"),
     ("post", "/reviews/submit"),
@@ -158,7 +164,12 @@ GUEST_REFUSED = [
     ("post", "/portfolios/activate"),
     ("get", "/portfolios/p1"),
     ("delete", "/portfolios/p1"),
+    ("get", "/portfolio/p1/rebalance"),
+    ("post", "/portfolio/p1/rebalance/apply"),
     ("get", "/alerts"),
+    ("post", "/alerts/evaluate"),
+    ("patch", "/alerts/a1/read"),
+    ("post", "/alerts/mark-all-read"),
     ("post", "/notifications/subscribe"),
     ("post", "/reviews/submit"),
     ("put", "/auth/me/persona"),
@@ -193,7 +204,7 @@ def test_frontend_gets_answer_with_expected_keys(app):
 def test_user_data_operations_refuse_guests(app):
     client = TestClient(app)
     for method, path in GUEST_REFUSED:
-        kwargs = {} if method in ("get", "delete") else {"json": {}}
+        kwargs = {} if method in ("get", "delete", "patch") else {"json": {}}
         response = getattr(client, method)("/api" + path, **kwargs)
         assert response.status_code == 401, f"{method.upper()} {path}"
 

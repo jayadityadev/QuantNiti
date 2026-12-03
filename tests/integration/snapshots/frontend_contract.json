@@ -1,5 +1,43 @@
 {
  "operations": {
+  "DELETE /portfolios/{portfolio_id}": {
+   "parameters": [
+    {
+     "in": "path",
+     "name": "portfolio_id",
+     "required": true,
+     "schema": {
+      "title": "Portfolio Id",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Response Delete Portfolio Endpoint Api Portfolios  Portfolio Id  Delete",
+        "type": "object"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
   "GET /alerts": {
    "parameters": [
     {
@@ -457,6 +495,42 @@
     }
    }
   },
+  "GET /portfolio/{portfolio_id}/rebalance": {
+   "parameters": [
+    {
+     "in": "path",
+     "name": "portfolio_id",
+     "required": true,
+     "schema": {
+      "title": "Portfolio Id",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RebalanceAlert"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
   "GET /portfolios": {
    "parameters": [],
    "requestBody": null,
@@ -615,6 +689,70 @@
       }
      },
      "description": "Validation Error"
+    }
+   }
+  },
+  "PATCH /alerts/{alert_id}/read": {
+   "parameters": [
+    {
+     "in": "path",
+     "name": "alert_id",
+     "required": true,
+     "schema": {
+      "title": "Alert Id",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {}
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /alerts/evaluate": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EvaluateAlertsResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    }
+   }
+  },
+  "POST /alerts/mark-all-read": {
+   "parameters": [],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {}
+      }
+     },
+     "description": "Successful Response"
     }
    }
   },
@@ -879,6 +1017,42 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/CompoundingResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
+  },
+  "POST /portfolio/{portfolio_id}/rebalance/apply": {
+   "parameters": [
+    {
+     "in": "path",
+     "name": "portfolio_id",
+     "required": true,
+     "schema": {
+      "title": "Portfolio Id",
+      "type": "string"
+     }
+    }
+   ],
+   "requestBody": null,
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PortfolioState"
        }
       }
      },
@@ -2425,6 +2599,32 @@
    "title": "ESGScoreResponse",
    "type": "object"
   },
+  "EvaluateAlertsResponse": {
+   "properties": {
+    "alerts": {
+     "items": {
+      "$ref": "#/components/schemas/SmartAlert"
+     },
+     "title": "Alerts",
+     "type": "array"
+    },
+    "evaluated_at": {
+     "title": "Evaluated At",
+     "type": "string"
+    },
+    "new_alerts_count": {
+     "title": "New Alerts Count",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "evaluated_at",
+    "new_alerts_count",
+    "alerts"
+   ],
+   "title": "EvaluateAlertsResponse",
+   "type": "object"
+  },
   "ExploreStockSummary": {
    "properties": {
     "asset_class": {
@@ -3130,6 +3330,133 @@
     "keys"
    ],
    "title": "PushSubscriptionRequest",
+   "type": "object"
+  },
+  "RebalanceAlert": {
+   "properties": {
+    "estimated_friction_inr": {
+     "default": 0.0,
+     "title": "Estimated Friction Inr",
+     "type": "number"
+    },
+    "friction_bps": {
+     "default": 0.0,
+     "title": "Friction Bps",
+     "type": "number"
+    },
+    "is_rebalance_recommended": {
+     "title": "Is Rebalance Recommended",
+     "type": "boolean"
+    },
+    "items": {
+     "items": {
+      "$ref": "#/components/schemas/RebalanceItemDiff"
+     },
+     "title": "Items",
+     "type": "array"
+    },
+    "new_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "portfolio_id": {
+     "title": "Portfolio Id",
+     "type": "string"
+    },
+    "previous_regime": {
+     "$ref": "#/components/schemas/MarketRegimeType"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    },
+    "trigger_reason": {
+     "title": "Trigger Reason",
+     "type": "string"
+    }
+   },
+   "required": [
+    "portfolio_id",
+    "is_rebalance_recommended",
+    "previous_regime",
+    "new_regime",
+    "trigger_reason",
+    "summary",
+    "items"
+   ],
+   "title": "RebalanceAlert",
+   "type": "object"
+  },
+  "RebalanceItemDiff": {
+   "properties": {
+    "action": {
+     "title": "Action",
+     "type": "string"
+    },
+    "current_price": {
+     "title": "Current Price",
+     "type": "number"
+    },
+    "current_shares": {
+     "title": "Current Shares",
+     "type": "integer"
+    },
+    "current_weight": {
+     "title": "Current Weight",
+     "type": "number"
+    },
+    "estimated_amount": {
+     "title": "Estimated Amount",
+     "type": "number"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "rationale": {
+     "title": "Rationale",
+     "type": "string"
+    },
+    "sector": {
+     "title": "Sector",
+     "type": "string"
+    },
+    "shares_diff": {
+     "title": "Shares Diff",
+     "type": "integer"
+    },
+    "symbol": {
+     "title": "Symbol",
+     "type": "string"
+    },
+    "target_shares": {
+     "title": "Target Shares",
+     "type": "integer"
+    },
+    "target_weight": {
+     "title": "Target Weight",
+     "type": "number"
+    },
+    "weight_diff": {
+     "title": "Weight Diff",
+     "type": "number"
+    }
+   },
+   "required": [
+    "symbol",
+    "name",
+    "sector",
+    "current_weight",
+    "target_weight",
+    "weight_diff",
+    "current_shares",
+    "target_shares",
+    "shares_diff",
+    "action",
+    "current_price",
+    "estimated_amount",
+    "rationale"
+   ],
+   "title": "RebalanceItemDiff",
    "type": "object"
   },
   "RefreshRequest": {
