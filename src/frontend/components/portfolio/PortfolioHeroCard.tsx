@@ -1,6 +1,6 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Sparkles } from "lucide-react";
-import { Portfolio } from "./demoPortfolioData";
+import type { Portfolio } from "../../api/portfolioTypes";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { formatPercent, formatRupees } from "../../utils/formatters";
 

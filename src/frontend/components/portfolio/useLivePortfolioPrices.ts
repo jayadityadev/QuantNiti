@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { marketStream, MarketTick } from "../../services/marketStream";
-import type { PortfolioData, PortfolioHoldingItem } from "./demoPortfolioData";
+import type { PortfolioData, PortfolioHoldingItem } from "../../api/portfolioTypes";
 
 /** Keeps the held prices, and the portfolio value derived from them, moving with the live market stream. */
 export function useLivePortfolioPrices(activePortfolio: PortfolioData | null): void {

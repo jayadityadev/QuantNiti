@@ -15,7 +15,7 @@ import {
 import { Line } from "react-chartjs-2";
 import { TrendingUp } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
-import { CompoundingTrajectoryData } from "./demoPortfolioData";
+import type { CompoundingTrajectoryData } from "../../api/portfolioTypes";
 import { formatRupees } from "../../utils/formatters";
 import { useTheme } from "../../context/ThemeContext";
 

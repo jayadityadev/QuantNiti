@@ -12,7 +12,7 @@ import { RebalanceBanner } from "./RebalanceBanner";
 import { CompoundingTrajectoryChart } from "./CompoundingTrajectoryChart";
 import { CreatePortfolioModal } from "./CreatePortfolioModal";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { PortfolioData } from "./demoPortfolioData";
+import type { PortfolioData } from "../../api/portfolioTypes";
 import { loadDeletedPortfolioIds, rememberDeletedPortfolio } from "./deletedPortfolios";
 import { useLivePortfolioPrices } from "./useLivePortfolioPrices";
 

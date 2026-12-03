@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { PortfolioHolding } from "./demoPortfolioData";
+import type { PortfolioHolding } from "../../api/portfolioTypes";
 import { useMarketClock } from "../../hooks/useMarketClock";
 import { NOT_AVAILABLE, formatPercent } from "../../utils/formatters";
 

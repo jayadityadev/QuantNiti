@@ -3,7 +3,7 @@ import { FileText, Copy, Check, Download } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { GhostButton } from "../ui/GhostButton";
-import { PortfolioData } from "../portfolio/demoPortfolioData";
+import type { PortfolioData } from "../../api/portfolioTypes";
 import { calculateIndianStatutoryFriction } from "../../utils/friction";
 import { formatRupees } from "../../utils/formatters";
 import { IconTile } from "../ui";

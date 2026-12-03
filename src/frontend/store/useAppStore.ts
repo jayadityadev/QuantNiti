@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { AuthSession, AuthUser, loadAuthSession, saveAuthSession } from "../api/session";
 import type { BasketRecommendationResponse } from "../api/types";
-import type { PortfolioData } from "../components/portfolio/demoPortfolioData";
+import type { PortfolioData } from "../api/portfolioTypes";
 import { readStorage, removeStorage, writeStorage } from "./storage";
 
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;

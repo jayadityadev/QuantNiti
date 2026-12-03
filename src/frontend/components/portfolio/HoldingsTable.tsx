@@ -1,6 +1,6 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Layers } from "lucide-react";
-import { PortfolioHolding } from "./demoPortfolioData";
+import type { PortfolioHolding } from "../../api/portfolioTypes";
 import {
   RiskProvenanceStatStrip,
   RiskProvenanceMetrics,
