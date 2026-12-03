@@ -105,3 +105,11 @@ def test_synthetic_fallback_still_exists_in_the_test_environment(cache):
     history = service.get_history("RELIANCE")
     assert not history.empty
     assert history.attrs["is_synthetic"] is True
+
+
+def test_outside_tests_the_default_provider_is_the_real_one(real_environment, cache):
+    """The only synthetic provider is the test one: the app's default service never builds it."""
+    from app.data.provider import MockDataProvider, YahooFinanceProvider
+
+    provider = MarketDataService(cache=cache).provider
+    assert isinstance(provider, YahooFinanceProvider) and not isinstance(provider, MockDataProvider)
