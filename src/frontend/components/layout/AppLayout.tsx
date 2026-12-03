@@ -14,8 +14,8 @@ import { ErrorBoundary } from "../ui/ErrorBoundary";
 const HomePage = lazy(() => import("../../pages/HomePage").then((m) => ({ default: m.HomePage })));
 const LearnPage = lazy(() => import("../../pages/LearnPage").then((m) => ({ default: m.LearnPage })));
 const ExplorePage = lazy(() => import("../../pages/ExplorePage").then((m) => ({ default: m.ExplorePage })));
-const GrowPage = lazy(() => import("../grow/GrowPage").then((m) => ({ default: m.GrowPage })));
-const PortfolioPage = lazy(() => import("../portfolio/PortfolioPage").then((m) => ({ default: m.PortfolioPage })));
+const GrowPage = lazy(() => import("../../pages/GrowPage").then((m) => ({ default: m.GrowPage })));
+const PortfolioPage = lazy(() => import("../../pages/PortfolioPage").then((m) => ({ default: m.PortfolioPage })));
 const ArchitecturePage = lazy(() => import("../../pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage })));
 
 /** The signed-in or guest app: sidebar, header, routed pages, bottom nav and modals. */

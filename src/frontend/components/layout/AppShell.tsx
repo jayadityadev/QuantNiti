@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
 import { revalidateSession } from "../../services/authSession";
-import { LandingPage } from "../landing/LandingPage";
+import { LandingPage } from "../../pages/LandingPage";
 import { AsyncState } from "../ui/AsyncState";
 import { LandingOnly, NeedsOnboarding, RequireOnboarded, SignedOutOnly } from "./routeGuards";
 

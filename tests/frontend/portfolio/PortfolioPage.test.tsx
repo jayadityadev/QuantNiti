@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { PortfolioPage } from "../../../src/frontend/components/portfolio/PortfolioPage";
+import { PortfolioPage } from "../../../src/frontend/pages/PortfolioPage";
 import { useAppStore } from "../../../src/frontend/store/useAppStore";
 import { DEMO_HOLDINGS } from "../../../src/frontend/components/portfolio/demoPortfolioData";
 import type { CompoundingResponse } from "../../../src/frontend/api/types";

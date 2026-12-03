@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { GrowPage } from "../../../../src/frontend/components/grow/GrowPage";
+import { GrowPage } from "../../../../src/frontend/pages/GrowPage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { apiError, callsTo, mockApi, mockApiOffline } from "../../support/mockApi";
 import { BASKET, PORTFOLIO } from "../../support/fixtures";

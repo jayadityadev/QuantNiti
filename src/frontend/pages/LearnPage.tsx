@@ -6,8 +6,8 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
-import { LearningHub } from "../components/home/LearningHub";
-import { VideoFacades } from "../components/home/VideoFacades";
+import { LearningHub } from "../components/learn/LearningHub";
+import { VideoFacades } from "../components/learn/VideoFacades";
 import { GlassCard } from "../components/ui/GlassCard";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { StrategyShootout } from "../components/explore/StrategyShootout";

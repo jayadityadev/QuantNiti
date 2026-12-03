@@ -1,4 +1,4 @@
-import type { CompoundingTrajectoryData, PortfolioData, PortfolioHoldingItem } from "../../api/portfolioTypes";
+import type { CompoundingTrajectoryData, CompoundingYearlyPoint, PortfolioData, PortfolioHoldingItem } from "../../api/portfolioTypes";
 
 export const DEMO_HOLDINGS: PortfolioHoldingItem[] = [
   {

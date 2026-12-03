@@ -7,8 +7,8 @@ import { RegimeRadar } from "../components/home/RegimeRadar";
 import { AdaptiveHomeCard } from "../components/home/AdaptiveHomeCard";
 import { TopRecommendations } from "../components/home/TopRecommendations";
 import { CompoundingVisualizer } from "../components/home/CompoundingVisualizer";
-import { LearningHub } from "../components/home/LearningHub";
-import { VideoFacades } from "../components/home/VideoFacades";
+import { LearningHub } from "../components/learn/LearningHub";
+import { VideoFacades } from "../components/learn/VideoFacades";
 import { GlassCard } from "../components/ui/GlassCard";
 
 const containerVariants = {

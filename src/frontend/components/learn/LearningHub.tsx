@@ -5,8 +5,8 @@ import { useAppStore } from "../../store/useAppStore";
 import { getLiteracyCards } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import type { LiteracyCard, VideoFacadeMetadata } from "../../api/types";
-import { ConceptSheet } from "../learn/ConceptSheet";
-import { VideoSheet } from "../learn/VideoSheet";
+import { ConceptSheet } from "./ConceptSheet";
+import { VideoSheet } from "./VideoSheet";
 
 export interface LearningHubProps {
   className?: string;

@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
-import { useAppStore, RiskPersona } from "../../store/useAppStore";
-import { AsyncState } from "../ui/AsyncState";
-import { getCompounding, getPortfolios } from "../../api/endpoints";
-import { useApi } from "../../hooks/useApi";
-import { DemoPortfolio } from "./DemoPortfolio";
-import { PortfolioHeroCard } from "./PortfolioHeroCard";
-import { HoldingsTable } from "./HoldingsTable";
-import { RebalanceBanner } from "./RebalanceBanner";
-import { CompoundingTrajectoryChart } from "./CompoundingTrajectoryChart";
-import { CreatePortfolioModal } from "./CreatePortfolioModal";
-import { PrimaryButton } from "../ui/PrimaryButton";
-import type { PortfolioData } from "../../api/portfolioTypes";
-import { loadDeletedPortfolioIds, rememberDeletedPortfolio } from "./deletedPortfolios";
-import { useLivePortfolioPrices } from "./useLivePortfolioPrices";
+import { useAppStore, RiskPersona } from "../store/useAppStore";
+import { AsyncState } from "../components/ui/AsyncState";
+import { getCompounding, getPortfolios } from "../api/endpoints";
+import { useApi } from "../hooks/useApi";
+import { DemoPortfolio } from "../components/portfolio/DemoPortfolio";
+import { PortfolioHeroCard } from "../components/portfolio/PortfolioHeroCard";
+import { HoldingsTable } from "../components/portfolio/HoldingsTable";
+import { RebalanceBanner } from "../components/portfolio/RebalanceBanner";
+import { CompoundingTrajectoryChart } from "../components/portfolio/CompoundingTrajectoryChart";
+import { CreatePortfolioModal } from "../components/portfolio/CreatePortfolioModal";
+import { PrimaryButton } from "../components/ui/PrimaryButton";
+import type { PortfolioData } from "../api/portfolioTypes";
+import { loadDeletedPortfolioIds, rememberDeletedPortfolio } from "../components/portfolio/deletedPortfolios";
+import { useLivePortfolioPrices } from "../components/portfolio/useLivePortfolioPrices";
 
 /** Portfolios made on this device have no server record, so the server must not be asked about them. */
 const LOCAL_PORTFOLIO_PREFIX = "local_";
