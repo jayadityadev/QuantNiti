@@ -1,5 +1,6 @@
 """RegimeService orchestrating market data ingestion, feature engineering, and regime inference."""
 
+import threading
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 import pandas as pd
@@ -31,6 +32,9 @@ class RegimeService:
         self.market_service = market_service
         self.classifier = classifier or MarketRegimeClassifier()
         self.markov_model = markov_model or MarkovRegimeModel()
+        # Handlers run in FastAPI's threadpool: the first requests after startup arrive together, and
+        # only one of them may fit the shared classifier (the others wait and use that fit)
+        self._fit_lock = threading.Lock()
 
     def _ensure_fitted(self, start_date: Optional[str] = None, end_date: Optional[str] = None) -> pd.DataFrame:
         """Fetch index & vix data, compute features, and ensure classifier is trained."""
@@ -45,7 +49,9 @@ class RegimeService:
             raise ValueError("Insufficient features extracted for regime classification")
 
         if not self.classifier.is_fitted:
-            self.classifier.fit(features_df)
+            with self._fit_lock:
+                if not self.classifier.is_fitted:
+                    self.classifier.fit(features_df)
 
         return features_df
 
@@ -230,7 +236,8 @@ class RegimeService:
         vix_df = self.market_service.get_history("^INDIAVIX", start_date=start_date, end_date=end_date)
 
         features_df = extract_regime_features(index_df, vix_df)
-        self.classifier.fit(features_df)
+        with self._fit_lock:
+            self.classifier.fit(features_df)
 
         start_str = str(features_df.index[0])[:10] if not features_df.empty else (start_date or "")
         end_str = str(features_df.index[-1])[:10] if not features_df.empty else (end_date or "")

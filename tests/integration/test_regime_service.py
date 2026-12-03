@@ -56,3 +56,72 @@ def test_train_model(regime_service):
     assert isinstance(train_res, RegimeTrainResponse)
     assert train_res.samples_trained > 50
     assert train_res.converged is True
+
+
+def test_concurrent_first_requests_agree_with_a_single_fit(tmp_path):
+    """FastAPI runs handlers in a threadpool, so the first requests after startup reach the unfitted
+    classifier together. Each must see one fitted model and its own cluster-to-regime mapping: the
+    labels must match a fit done alone (they once came back as Sideways 91% for a Bull 91% market)."""
+    import threading
+
+    market_service = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=tmp_path / "c"))
+    reference = RegimeService(market_service=market_service).get_current_regime()
+    expected = (reference.regime, reference.probabilities)
+
+    for _ in range(6):
+        service = RegimeService(market_service=market_service)
+        threads_n = 8
+        barrier = threading.Barrier(threads_n)
+        results, errors = [], []
+
+        def first_request():
+            barrier.wait()
+            try:
+                current = service.get_current_regime()
+                results.append((current.regime, current.probabilities))
+            except Exception as exc:  # a half-built model can also raise
+                errors.append(exc)
+
+        threads = [threading.Thread(target=first_request) for _ in range(threads_n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        assert errors == []
+        assert results == [expected] * threads_n
+        # and the model left behind gives the same answer
+        later = service.get_current_regime()
+        assert (later.regime, later.probabilities) == expected
+
+
+def test_readers_during_a_retrain_see_a_whole_model(tmp_path):
+    """/regime/train refits the shared classifier while readers may be predicting; a reader sees the
+    old fit or the new one, never a scaler, GMM or mapping from different fits."""
+    import threading
+
+    market_service = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=tmp_path / "c"))
+    service = RegimeService(market_service=market_service)
+    expected = service.get_current_regime().regime
+
+    stop = threading.Event()
+    seen, errors = [], []
+
+    def reader():
+        while not stop.is_set():
+            try:
+                seen.append(service.get_current_regime().regime)
+            except Exception as exc:
+                errors.append(exc)
+
+    readers = [threading.Thread(target=reader) for _ in range(4)]
+    for t in readers:
+        t.start()
+    for _ in range(4):
+        service.train_model()
+    stop.set()
+    for t in readers:
+        t.join()
+
+    assert errors == []
+    assert seen and set(seen) == {expected}

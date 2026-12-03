@@ -1,6 +1,8 @@
 """Economically Constrained Gaussian Mixture & Markov Switching Regime Classifier."""
 
-from typing import Dict, List, Union
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Dict, List, Mapping, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 from sklearn.mixture import GaussianMixture
@@ -31,6 +33,19 @@ REGIME_METADATA: Dict[MarketRegimeType, Dict[str, str]] = {
 }
 
 
+@dataclass(frozen=True)
+class _FittedModel:
+    """Everything one fit produced. It is published as a single object, so a reader never pairs one
+    fit's GMM (whose cluster order depends on the run) with another fit's cluster-to-regime mapping."""
+
+    scaler: StandardScaler
+    gmm: GaussianMixture
+    cluster_to_regime: Mapping[int, MarketRegimeType]
+    feature_columns: Tuple[str, ...]
+    median_vol: float
+    median_vix: float
+
+
 class MarketRegimeClassifier:
     """Economically constrained regime classifier combining GMM density and macro-economic boundaries.
     
@@ -43,40 +58,73 @@ class MarketRegimeClassifier:
     def __init__(self, n_components: int = 3, random_state: int = 42):
         self.n_components = n_components
         self.random_state = random_state
-        self.scaler = StandardScaler()
-        self.gmm = GaussianMixture(
-            n_components=n_components,
+        self._unfitted_scaler = StandardScaler()
+        self._unfitted_gmm = self._new_gmm()
+        self._model: Optional[_FittedModel] = None
+
+    def _new_gmm(self) -> GaussianMixture:
+        return GaussianMixture(
+            n_components=self.n_components,
             covariance_type="full",
-            random_state=random_state,
+            random_state=self.random_state,
             max_iter=200,
             n_init=3,
         )
-        self.is_fitted = False
-        self.cluster_to_regime: Dict[int, MarketRegimeType] = {}
-        self.feature_columns: List[str] = []
-        self.median_vol: float = 0.16
-        self.median_vix: float = 16.0
+
+    # Read-only views of the published fit (defaults before the first fit)
+    @property
+    def is_fitted(self) -> bool:
+        return self._model is not None
+
+    @property
+    def scaler(self) -> StandardScaler:
+        return self._model.scaler if self._model else self._unfitted_scaler
+
+    @property
+    def gmm(self) -> GaussianMixture:
+        return self._model.gmm if self._model else self._unfitted_gmm
+
+    @property
+    def cluster_to_regime(self) -> Dict[int, MarketRegimeType]:
+        return dict(self._model.cluster_to_regime) if self._model else {}
+
+    @property
+    def feature_columns(self) -> List[str]:
+        return list(self._model.feature_columns) if self._model else []
+
+    @property
+    def median_vol(self) -> float:
+        return self._model.median_vol if self._model else 0.16
+
+    @property
+    def median_vix(self) -> float:
+        return self._model.median_vix if self._model else 16.0
 
     def fit(self, X: pd.DataFrame) -> "MarketRegimeClassifier":
         """Fit clustering and establish economically constrained state mapping."""
         if X.empty or len(X) < self.n_components:
             raise ValueError(f"Insufficient data to fit regime classifier (samples: {len(X)})")
 
-        self.feature_columns = list(X.columns)
-        X_scaled = self.scaler.fit_transform(X)
-        self.gmm.fit(X_scaled)
+        # Build into locals; readers keep using the previous fit until the new one is published below
+        feature_columns = list(X.columns)
+        scaler = StandardScaler()
+        gmm = self._new_gmm()
+        X_scaled = scaler.fit_transform(X)
+        gmm.fit(X_scaled)
 
         # Store macro distribution medians for economic constraints
         vol_col = "realized_vol_20d" if "realized_vol_20d" in X.columns else None
         vix_col = "vix_level" if "vix_level" in X.columns else None
+        median_vol = self.median_vol
+        median_vix = self.median_vix
         if vol_col and not X[vol_col].dropna().empty:
-            self.median_vol = float(X[vol_col].median())
+            median_vol = float(X[vol_col].median())
         if vix_col and not X[vix_col].dropna().empty:
-            self.median_vix = float(X[vix_col].median())
+            median_vix = float(X[vix_col].median())
 
         # Compute cluster centroids in original feature space
-        centroids = self.scaler.inverse_transform(self.gmm.means_)
-        centroids_df = pd.DataFrame(centroids, columns=self.feature_columns)
+        centroids = scaler.inverse_transform(gmm.means_)
+        centroids_df = pd.DataFrame(centroids, columns=feature_columns)
 
         # Economically constrained cluster assignment:
         # 1. Bear cluster: Lowest return, elevated vol and VIX.
@@ -105,41 +153,50 @@ class MarketRegimeClassifier:
         bear_cluster = sorted_clusters[-1]["idx"]
         sideways_cluster = sorted_clusters[1]["idx"]
 
-        self.cluster_to_regime = {
+        cluster_to_regime = {
             bull_cluster: MarketRegimeType.LOW_VOLATILITY_BULL,
             bear_cluster: MarketRegimeType.HIGH_VOLATILITY_BEAR,
             sideways_cluster: MarketRegimeType.SIDEWAYS_CONSOLIDATION,
         }
 
-        self.is_fitted = True
+        self._model = _FittedModel(
+            scaler=scaler,
+            gmm=gmm,
+            cluster_to_regime=MappingProxyType(cluster_to_regime),
+            feature_columns=tuple(feature_columns),
+            median_vol=median_vol,
+            median_vix=median_vix,
+        )
         return self
 
-    def _format_input(self, X: Union[pd.DataFrame, pd.Series]) -> pd.DataFrame:
+    @staticmethod
+    def _format_input(X: Union[pd.DataFrame, pd.Series], feature_columns: Tuple[str, ...]) -> pd.DataFrame:
         if isinstance(X, pd.Series):
             df = X.to_frame().T
         else:
             df = X.copy()
-        if self.feature_columns:
-            for col in self.feature_columns:
+        if feature_columns:
+            for col in feature_columns:
                 if col not in df.columns:
                     df[col] = 0.0
-            df = df[self.feature_columns]
+            df = df[list(feature_columns)]
         return df.fillna(0.0).replace([np.inf, -np.inf], 0.0)
 
     def predict_proba(self, X: pd.DataFrame) -> pd.DataFrame:
         """Predict calibrated posterior probabilities regularized with Bayesian Dirichlet prior."""
-        if not self.is_fitted:
+        model = self._model  # one snapshot: scaler, GMM and mapping from the same fit
+        if model is None:
             raise RuntimeError("Classifier must be fitted before predict_proba()")
 
-        formatted_df = self._format_input(X)
-        X_scaled = self.scaler.transform(formatted_df)
+        formatted_df = self._format_input(X, model.feature_columns)
+        X_scaled = model.scaler.transform(formatted_df)
 
         # Raw GMM density probabilities
-        raw_proba = self.gmm.predict_proba(X_scaled)
+        raw_proba = model.gmm.predict_proba(X_scaled)
         raw_proba = np.nan_to_num(raw_proba, nan=1.0 / self.n_components, posinf=1.0, neginf=0.0)
 
         # Invert cluster_to_regime
-        regime_to_cluster = {v: k for k, v in self.cluster_to_regime.items()}
+        regime_to_cluster = {v: k for k, v in model.cluster_to_regime.items()}
         bull_idx = regime_to_cluster[MarketRegimeType.LOW_VOLATILITY_BULL]
         bear_idx = regime_to_cluster[MarketRegimeType.HIGH_VOLATILITY_BEAR]
         side_idx = regime_to_cluster[MarketRegimeType.SIDEWAYS_CONSOLIDATION]
