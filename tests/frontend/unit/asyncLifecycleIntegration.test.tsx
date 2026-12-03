@@ -21,9 +21,13 @@ describe("Async lifecycle", () => {
       "GET /api/explore/stocks": () => new Promise(() => {}),
     });
     render(<App />);
+    // Home's Top Picks also asks for /explore/stocks: only a request made after Explore opens is Explore's
+    const exploreTab = await screen.findByRole("tab", { name: /explore/i });
+    await waitFor(() => findCall(fetchMock, "/api/explore/stocks", 0));
+    const callsBeforeExplore = fetchMock.mock.calls.length;
 
-    await user.click(await screen.findByRole("tab", { name: /explore/i }));
-    const stocksCall = await waitFor(() => findCall(fetchMock, "/api/explore/stocks"));
+    await user.click(exploreTab);
+    const stocksCall = await waitFor(() => findCall(fetchMock, "/api/explore/stocks", callsBeforeExplore));
     const signal = (stocksCall[1] as RequestInit).signal as AbortSignal;
     expect(signal.aborted).toBe(false);
 
@@ -32,8 +36,8 @@ describe("Async lifecycle", () => {
   });
 });
 
-function findCall(fetchMock: ReturnType<typeof mockApi>, path: string) {
-  const call = fetchMock.mock.calls.find(([input]) => String(input).includes(path));
+function findCall(fetchMock: ReturnType<typeof mockApi>, path: string, fromIndex: number) {
+  const call = fetchMock.mock.calls.slice(fromIndex).find(([input]) => String(input).includes(path));
   if (!call) throw new Error(`no request to ${path} yet`);
   return call;
 }
