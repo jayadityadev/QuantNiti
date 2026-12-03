@@ -1984,16 +1984,30 @@
      "type": "number"
     },
     "alpha_vs_nifty": {
-     "title": "Alpha Vs Nifty",
-     "type": "number"
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Alpha Vs Nifty"
     },
     "bank_fd_return_pct": {
      "title": "Bank Fd Return Pct",
      "type": "number"
     },
     "nifty_return_pct": {
-     "title": "Nifty Return Pct",
-     "type": "number"
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Nifty Return Pct"
     },
     "portfolio_return_pct": {
      "title": "Portfolio Return Pct",

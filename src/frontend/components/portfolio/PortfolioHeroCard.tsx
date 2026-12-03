@@ -2,7 +2,7 @@ import React from "react";
 import { TrendingUp, TrendingDown, Sparkles } from "lucide-react";
 import type { Portfolio } from "../../api/portfolioTypes";
 import { useMarketClock } from "../../hooks/useMarketClock";
-import { formatPercent, formatRupees } from "../../utils/formatters";
+import { NOT_AVAILABLE, formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface PortfolioHeroCardProps {
   portfolio: Portfolio;
@@ -62,7 +62,7 @@ export const PortfolioHeroCard: React.FC<PortfolioHeroCardProps> = ({
           </span>
           {alpha === null ? (
             <span className="inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full mt-1.5 bg-paper-3 text-ink-muted">
-              Not available
+              {NOT_AVAILABLE}
             </span>
           ) : (
             <span

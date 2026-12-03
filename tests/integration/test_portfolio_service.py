@@ -152,3 +152,98 @@ def test_other_users_cannot_read_or_remove_a_portfolio(portfolio_service: Portfo
     assert portfolio_service.delete_portfolio(pid, "user-b") is False
     assert portfolio_service.list_portfolios("user-b") == []
     assert portfolio_service.get_portfolio(pid, OWNER).portfolio_id == pid
+
+
+class _FixedMarket:
+    """Quotes and a NIFTY history the test controls."""
+
+    def __init__(self, nifty_closes, nifty_now, prices):
+        import pandas as pd
+
+        self._hist = pd.DataFrame(
+            {"close": list(nifty_closes.values())}, index=pd.DatetimeIndex(list(nifty_closes.keys()), name="date")
+        )
+        self._nifty_now = nifty_now
+        self._prices = prices
+
+    def get_latest_quote(self, symbol):
+        from types import SimpleNamespace
+
+        price = self._nifty_now if symbol == "^NSEI" else self._prices[symbol]
+        return SimpleNamespace(current_price=price, previous_close=price, day_change=0.0)
+
+    def get_history(self, symbol):
+        assert symbol == "^NSEI"
+        return self._hist
+
+
+class _FixedRegime:
+    def get_current_regime(self):
+        from types import SimpleNamespace
+        from app.schemas.regime import MarketRegimeType
+
+        return SimpleNamespace(regime=MarketRegimeType.LOW_VOLATILITY_BULL)
+
+
+def _stored_portfolio(session_factory, market, created):
+    from app.ml.simulation.portfolio import create_portfolio_from_allocations
+    from app.schemas.regime import MarketRegimeType
+
+    service = PortfolioService(
+        market_service=market,
+        regime_service=_FixedRegime(),
+        grow_service=object(),
+        repository=PortfolioRepository(session_factory),
+    )
+    portfolio = create_portfolio_from_allocations(
+        name="Benchmark window",
+        capital=50000.0,
+        allocations=[{"symbol": "ABC", "name": "ABC Ltd", "sector": "IT", "weight": 1.0, "price": 100.0}],
+        risk_persona=RiskPersona.BALANCED,
+        horizon="6M",
+        active_regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+        as_of_date=created.isoformat(),
+    )
+    service.repository.save_portfolio(portfolio, OWNER)
+    return service, portfolio.portfolio_id
+
+
+def _nifty_series(end, days, start_level=20000.0, step=-50.0):
+    """Daily closes over `days` days ending at `end`, falling by `step` a day."""
+    from datetime import timedelta
+
+    return {end - timedelta(days=days - 1 - k): start_level + step * k for k in range(days)}
+
+
+def test_brand_new_portfolio_has_no_nifty_figure_from_another_window(session_factory):
+    """A portfolio created today has no NIFTY close to measure from: no NIFTY return and no alpha,
+    not the 30-day NIFTY move (which read as about -12% alpha on a portfolio a few minutes old)."""
+    from datetime import datetime, timezone
+
+    today = datetime.now(timezone.utc).date()
+    closes = _nifty_series(today, 60)
+    market = _FixedMarket(closes, nifty_now=list(closes.values())[-1], prices={"ABC": 100.0})
+    service, pid = _stored_portfolio(session_factory, market, created=today)
+
+    bench = service.get_portfolio(pid, OWNER).benchmark_comparison
+    assert bench.portfolio_return_pct == 0.0
+    assert bench.nifty_return_pct is None
+    assert bench.alpha_vs_nifty is None
+    assert bench.bank_fd_return_pct == 0.0
+
+
+def test_benchmark_is_measured_from_the_portfolio_creation_date(session_factory):
+    """A portfolio 45 days old is compared with NIFTY from its creation-date close, not the close 30 rows back."""
+    from datetime import datetime, timedelta, timezone
+
+    today = datetime.now(timezone.utc).date()
+    created = today - timedelta(days=45)
+    closes = _nifty_series(today, 90)  # falls 50 a day
+    base = closes[created]
+    market = _FixedMarket(closes, nifty_now=base * 1.10, prices={"ABC": 105.0})
+    service, pid = _stored_portfolio(session_factory, market, created=created)
+
+    bench = service.get_portfolio(pid, OWNER).benchmark_comparison
+    assert bench.nifty_return_pct == pytest.approx(10.0, abs=0.01)
+    assert bench.alpha_vs_nifty == pytest.approx(bench.portfolio_return_pct - 10.0, abs=0.02)
+    assert bench.bank_fd_return_pct == pytest.approx(7.0 * 45 / 365.0, abs=0.01)

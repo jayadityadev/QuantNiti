@@ -123,6 +123,17 @@ describe("HomePage", () => {
     expect(within(snapshot).queryByText(/2\.8/)).not.toBeInTheDocument();
   });
 
+  it("says alpha is not available for a portfolio created today, which the server sends with a null alpha", () => {
+    const benchmark = { portfolio_return_pct: 0, nifty_return_pct: null, bank_fd_return_pct: 0, alpha_vs_nifty: null, alpha_vs_fd: 0 };
+    useAppStore.setState({
+      portfolios: [{ ...PORTFOLIO, portfolio_id: "port_1", name: "Basket", benchmark_comparison: benchmark }],
+      activePortfolioId: "port_1",
+    });
+    renderHomePage();
+    const snapshot = screen.getByTestId("portfolio-snapshot-card");
+    expect(within(snapshot).getByText("Not available")).toBeInTheDocument();
+  });
+
   it("renders Top Recommendations sorted by 6M growth with a link to Explore", async () => {
     renderHomePage();
     expect(screen.getByText(/Top Regime Picks/i)).toBeInTheDocument();

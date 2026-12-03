@@ -25,9 +25,10 @@ export interface PortfolioHoldingItem {
 
 export interface BenchmarkComparison {
   portfolio_return_pct: number;
-  nifty_return_pct: number;
+  /** null when the portfolio has no NIFTY close to measure from yet (created today) */
+  nifty_return_pct: number | null;
   bank_fd_return_pct: number;
-  alpha_vs_nifty: number;
+  alpha_vs_nifty: number | null;
   alpha_vs_fd: number;
 }
 

@@ -182,13 +182,14 @@ def calculate_day_over_day_mtm(
     for h in updated_holdings:
         h.weight = round(h.current_value / total_current_val, 4) if total_current_val > 0 else 0.0
 
-    # Benchmark comparison
-    nifty_ret = 0.0
+    # Benchmark comparison (no NIFTY baseline: no NIFTY return and no alpha against it)
+    nifty_ret = None
+    alpha_nifty = None
     if benchmark_index_price and benchmark_initial_price and benchmark_initial_price > 0:
         nifty_ret = round((benchmark_index_price / benchmark_initial_price - 1.0) * 100.0, 2)
+        alpha_nifty = round(total_pnl_pct - nifty_ret, 2)
 
     fd_ret = round(7.0 * (elapsed_days / 365.0), 2)
-    alpha_nifty = round(total_pnl_pct - nifty_ret, 2)
     alpha_fd = round(total_pnl_pct - fd_ret, 2)
 
     benchmark_comp = BenchmarkComparisonLive(

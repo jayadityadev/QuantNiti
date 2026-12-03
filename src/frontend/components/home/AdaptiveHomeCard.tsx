@@ -110,7 +110,7 @@ export const AdaptiveHomeCard: React.FC<AdaptiveHomeCardProps> = ({ className = 
           {/* Alpha vs NIFTY */}
           <div className="flex flex-col gap-0.5">
             <span className="font-body text-xs font-medium text-ink-muted">Alpha vs NIFTY</span>
-            {alpha === undefined ? (
+            {alpha == null ? (
               <span className="text-xs font-body text-ink-muted">{NOT_AVAILABLE}</span>
             ) : (
               <>

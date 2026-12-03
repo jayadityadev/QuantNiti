@@ -2,6 +2,7 @@
 
 import functools
 import threading
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional
 
 from app.schemas.portfolio import (
@@ -133,17 +134,23 @@ class PortfolioService:
                     else h.current_price
                 )
 
-        # Fetch benchmark index quotes
+        # The benchmark is measured over the portfolio's own life: from the NIFTY close on its creation
+        # date (or the last close before it) to now. A portfolio created today has no such close yet,
+        # so it gets no NIFTY figure rather than one from some other window.
+        created = date.fromisoformat(portfolio.created_at[:10])
+        elapsed_days = max(0, (datetime.now(timezone.utc).date() - created).days)
         nifty_curr_price = None
         nifty_init_price = None
-        try:
-            nifty_quote = self.market_service.get_latest_quote("^NSEI")
-            nifty_curr_price = nifty_quote.current_price
-            nifty_hist = self.market_service.get_history("^NSEI")
-            if not nifty_hist.empty:
-                nifty_init_price = float(nifty_hist["close"].iloc[-30])
-        except Exception:
-            pass
+        if elapsed_days > 0:
+            try:
+                nifty_quote = self.market_service.get_latest_quote("^NSEI")
+                nifty_curr_price = nifty_quote.current_price
+                closes = self.market_service.get_history("^NSEI")["close"]
+                since_creation = closes[closes.index.date <= created]
+                if not since_creation.empty:
+                    nifty_init_price = float(since_creation.iloc[-1])
+            except Exception:
+                pass
 
         current_regime = self.regime_service.get_current_regime().regime
 
@@ -153,7 +160,7 @@ class PortfolioService:
             previous_close_prices=prev_prices,
             benchmark_index_price=nifty_curr_price,
             benchmark_initial_price=nifty_init_price,
-            elapsed_days=30,
+            elapsed_days=elapsed_days,
             current_regime=current_regime,
         )
 

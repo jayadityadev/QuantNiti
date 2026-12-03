@@ -27,9 +27,10 @@ class PortfolioHolding(BaseModel):
 
 class BenchmarkComparisonLive(BaseModel):
     portfolio_return_pct: float
-    nifty_return_pct: float
+    # None when there is no NIFTY close from the portfolio's creation date to measure from (it was created today)
+    nifty_return_pct: Optional[float]
     bank_fd_return_pct: float
-    alpha_vs_nifty: float
+    alpha_vs_nifty: Optional[float]
     alpha_vs_fd: float
 
 

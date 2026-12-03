@@ -45,6 +45,16 @@ describe("PortfolioHeroCard", () => {
       expect(screen.queryByText("+2.84%")).not.toBeInTheDocument();
     });
 
+    it("says alpha is not available for a portfolio created today, which the server sends with a null alpha", () => {
+      const demo = getDemoPortfolio();
+      const portfolio = {
+        ...demo,
+        benchmark_comparison: { ...demo.benchmark_comparison!, nifty_return_pct: null, alpha_vs_nifty: null },
+      };
+      render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
+      expect(screen.getByText("Not available")).toBeInTheDocument();
+    });
+
     it("shows Live stream only once ticks are arriving, and Not live otherwise", () => {
       const portfolio = getDemoPortfolio();
       const { unmount } = render(<PortfolioHeroCard portfolio={portfolio} isDemo={false} />);
