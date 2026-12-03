@@ -147,6 +147,23 @@ async def test_provider_outage_in_market_hours_sends_no_tick(market_service, pro
     assert events == []  # no invented price either
 
 
+@pytest.mark.asyncio
+async def test_slow_quote_fetches_do_not_hold_back_the_keep_alive_ping(market_service, monkeypatch):
+    """Yahoo answering slowly for every symbol must not leave the connection silent past the ping interval."""
+    import time
+
+    stream = MarketTickStream(market_service=market_service, is_market_open=lambda: True)
+
+    def slow_fetch(symbol):
+        time.sleep(0.1)
+        return None
+
+    monkeypatch.setattr(stream, "fetch_tick", slow_fetch)
+    symbols = ["RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK", "SBIN", "ITC", "LT"]  # 0.8 s per poll
+    events = await _collect(stream, symbols, 0.6, interval_seconds=5, ping_interval_seconds=0.15)
+    assert len([c for c in events if c.startswith("event: ping")]) >= 2
+
+
 @pytest.mark.parametrize(
     "when,expected",
     [

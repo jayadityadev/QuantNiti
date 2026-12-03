@@ -87,12 +87,22 @@ class MarketTickStream:
         next_poll = 0.0
         ticks_yielded = 0
 
+        def ping_due() -> bool:
+            return time.monotonic() - last_ping >= ping_interval_seconds
+
+        def ping() -> str:
+            nonlocal last_ping
+            last_ping = time.monotonic()
+            return self.format_sse_event("ping", {"timestamp": datetime.now(timezone.utc).isoformat()})
+
         while True:
             if time.monotonic() >= next_poll:
                 next_poll = time.monotonic() + interval_seconds
                 if self.is_market_open():
                     for sym in target_symbols:
                         tick = await asyncio.to_thread(self.fetch_tick, sym)
+                        if ping_due():  # a slow provider must not silence the connection
+                            yield ping()
                         if tick is None or last_sent.get(tick.symbol) == (tick.price, tick.volume):
                             continue
                         last_sent[tick.symbol] = (tick.price, tick.volume)
@@ -101,8 +111,7 @@ class MarketTickStream:
                         if max_ticks is not None and ticks_yielded >= max_ticks:
                             return
 
-            if time.monotonic() - last_ping >= ping_interval_seconds:
-                yield self.format_sse_event("ping", {"timestamp": datetime.now(timezone.utc).isoformat()})
-                last_ping = time.monotonic()
+            if ping_due():
+                yield ping()
 
             await asyncio.sleep(max(0.0, min(next_poll, last_ping + ping_interval_seconds) - time.monotonic()))
