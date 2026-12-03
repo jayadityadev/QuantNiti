@@ -81,7 +81,8 @@ describe("PortfolioPage", () => {
     renderPage();
 
     expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
-    expect(screen.getByText(/DEMO PREVIEW/i)).toBeInTheDocument();
+    // the hero card and the projection chart both say they are a demo
+    expect(screen.getAllByText(/DEMO PREVIEW/i)).toHaveLength(2);
     expect(screen.getByText("RELIANCE")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/Can't reach/i)).not.toBeInTheDocument());
   });

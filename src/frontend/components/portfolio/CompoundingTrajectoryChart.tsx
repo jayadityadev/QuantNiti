@@ -101,6 +101,7 @@ function resolveTrajectoryPalette(isDark: boolean) {
 
 export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProps> = ({
   trajectory,
+  isDemo = false,
   className = "",
 }) => {
   const chartRef = useRef<ChartJS<"line"> | null>(null);
@@ -267,6 +268,11 @@ export const CompoundingTrajectoryChart: React.FC<CompoundingTrajectoryChartProp
             <h3 className="text-sm font-display font-semibold text-ink">
               10-year compounding wealth trajectory
             </h3>
+            {isDemo && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-warning-subtle text-warning whitespace-nowrap">
+                Demo preview
+              </span>
+            )}
           </div>
           <p className="text-xs text-ink-muted mt-0.5">
             Geometric Brownian Motion (GBM) simulation vs 7% Bank FD Hurdle
