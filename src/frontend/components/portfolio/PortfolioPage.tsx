@@ -18,6 +18,28 @@ import { PortfolioData, PortfolioHoldingItem } from "./demoPortfolioData";
 /** Portfolios made on this device have no server record, so the server must not be asked about them. */
 const LOCAL_PORTFOLIO_PREFIX = "local_";
 
+/** Server portfolios deleted on this device. Deletion is device-local, so they are kept out of the next server merge. */
+const DELETED_PORTFOLIOS_STORAGE_KEY = "quantniti_deleted_portfolio_ids";
+
+function loadDeletedPortfolioIds(): Set<string> {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DELETED_PORTFOLIOS_STORAGE_KEY) ?? "[]");
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function rememberDeletedPortfolio(portfolioId: string): void {
+  const ids = loadDeletedPortfolioIds();
+  ids.add(portfolioId);
+  try {
+    window.localStorage.setItem(DELETED_PORTFOLIOS_STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Storage unavailable: the portfolio may come back on the next visit
+  }
+}
+
 export const PortfolioPage: React.FC = () => {
   const navigate = useNavigate();
   const portfolios = useAppStore((s) => s.portfolios);
@@ -31,7 +53,8 @@ export const PortfolioPage: React.FC = () => {
   // Portfolios the server holds are merged into the ones saved on this device
   const serverPortfolios = useApi(getPortfolios, []);
   useEffect(() => {
-    const fromServer = serverPortfolios.data;
+    const deleted = loadDeletedPortfolioIds();
+    const fromServer = serverPortfolios.data?.filter((p) => !deleted.has(p.portfolio_id));
     if (!fromServer || fromServer.length === 0) return;
     const serverIds = new Set(fromServer.map((p) => p.portfolio_id));
     const deviceOnly = useAppStore.getState().portfolios.filter((p) => !serverIds.has(p.portfolio_id));
@@ -162,6 +185,10 @@ export const PortfolioPage: React.FC = () => {
       `Are you sure you want to delete "${activePortfolio.name}"? This action cannot be undone.`
     );
     if (!confirmDelete) return;
+
+    if (!activePortfolio.portfolio_id.startsWith(LOCAL_PORTFOLIO_PREFIX)) {
+      rememberDeletedPortfolio(activePortfolio.portfolio_id);
+    }
 
     const remaining = typedPortfolios.filter(
       (p) => p.portfolio_id !== activePortfolio.portfolio_id

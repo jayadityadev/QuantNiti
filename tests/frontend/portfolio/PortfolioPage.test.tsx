@@ -188,6 +188,26 @@ describe("PortfolioPage", () => {
     vi.restoreAllMocks();
   });
 
+  it("a server portfolio deleted on this device does not come back from the next server fetch", async () => {
+    vi.spyOn(window, "confirm").mockImplementation(() => true);
+    mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
+    const first = renderPage();
+    expect(await screen.findByText(PORTFOLIO.name)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete Portfolio/i }));
+    await waitFor(() => expect(useAppStore.getState().portfolios).toHaveLength(0));
+    first.unmount();
+
+    // Visiting the page again fetches the server list, which still holds the portfolio
+    const fetchMock = mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
+    renderPage();
+    await waitFor(() => expect(callsTo(fetchMock, "GET /api/portfolios")).not.toHaveLength(0));
+    await act(async () => {});
+    expect(useAppStore.getState().portfolios).toHaveLength(0);
+    expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it("applies live ticks to the latest portfolios without rewriting the device copy on every tick", async () => {
     const { marketStream } = await import("../../../src/frontend/services/marketStream");
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
