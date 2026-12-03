@@ -125,3 +125,17 @@ def test_health_db_reports_failure_without_leaking_url(monkeypatch):
     assert body["connected"] is False
     assert "error" in body
     assert "qn-secret" not in resp.text
+
+
+def test_production_requires_secret_key(tmp_path):
+    from app.core.config import Settings
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY is required"):
+        Settings(environment="production", jwt_secret="", jwt_secret_file=tmp_path / "s")
+    assert not (tmp_path / "s").exists()  # nothing was generated
+
+    ok = Settings(environment="production", jwt_secret="given", jwt_secret_file=tmp_path / "s")
+    assert ok.jwt_secret == "given"
+    # development still generates a stable secret file
+    dev = Settings(environment="development", jwt_secret="", jwt_secret_file=tmp_path / "s")
+    assert dev.jwt_secret

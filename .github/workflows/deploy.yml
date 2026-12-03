@@ -25,16 +25,18 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
 
-            # Ensure .env exists with production settings
-            if [ ! -f .env ]; then
-              echo "PORT=8000" > .env
-              echo "HOST=0.0.0.0" >> .env
-              echo "QUANTNITI_USE_VITE=1" >> .env
-              echo "WEB_CONCURRENCY=1" >> .env
-            fi
+            # The server's .env is the source of truth for secrets. It must already hold
+            # ENVIRONMENT=production, SECRET_KEY and DATABASE_URL (see .env.example); refuse to
+            # deploy without them rather than start with a generated secret or a local database.
+            for key in SECRET_KEY DATABASE_URL; do
+              if ! grep -q "^${key}=." .env 2>/dev/null; then
+                echo "Missing ${key} in /home/ubuntu/QuantNiti/.env: set it, then re-run the deploy."
+                exit 1
+              fi
+            done
 
-            # Ensure GEMINI_API_KEY is present in .env
-            if ! grep -q "GEMINI_API_KEY" .env; then
+            # GEMINI_API_KEY is optional; add it from the repository secret if the server lacks one
+            if ! grep -q "^GEMINI_API_KEY=." .env; then
               echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
             fi
 
@@ -45,7 +47,7 @@ jobs:
             echo "Waiting for services to become healthy..."
             for i in $(seq 1 15); do
               echo "Health probe attempt $i/15..."
-              if curl -s -f http://localhost:8000/api/v1/health; then
+              if curl -s -f http://localhost:8000/api/health; then
                 echo "Health check succeeded!"
                 exit 0
               fi

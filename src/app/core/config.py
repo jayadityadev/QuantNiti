@@ -113,6 +113,11 @@ class Settings(BaseModel):
                 "SECRET_KEY/JWT_SECRET is set to the default secret published in this repository. "
                 "Set a private value, or unset it to have one generated."
             )
+        if not self.jwt_secret and self.environment == "production":
+            raise RuntimeError(
+                "SECRET_KEY is required when ENVIRONMENT=production: a secret generated into a file "
+                "would differ per container and be lost on redeploy, logging every user out."
+            )
         if not self.jwt_secret:
             self.jwt_secret = self._load_or_create_jwt_secret(self.jwt_secret_file)
         return self
