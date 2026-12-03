@@ -71,6 +71,8 @@ class PortfolioRecord(Base):
     total_pnl_pct: Mapped[float] = mapped_column(Float, default=0.0)
     pnl_1d: Mapped[float] = mapped_column(Float, default=0.0)
     pnl_1d_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    # Worst peak-to-trough fall of the portfolio value as a fraction (-0.15 = -15%); 0.0 when none
+    max_drawdown_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True, default=0.0)
     initial_regime: Mapped[str] = mapped_column(String(64), default="Low-Volatility Bull")
     current_regime: Mapped[str] = mapped_column(String(64), default="Low-Volatility Bull")
     risk_persona: Mapped[str] = mapped_column(String(32), default="Balanced")

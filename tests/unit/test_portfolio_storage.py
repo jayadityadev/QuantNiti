@@ -166,3 +166,30 @@ def test_another_users_portfolio_is_invisible_and_untouchable(repo, sample_portf
     # The owner's portfolio is unchanged by all of that.
     assert repo.get_portfolio("port_test_001", OWNER) is not None
     assert len(repo.list_portfolios(OWNER)) == 1
+
+
+def test_max_drawdown_is_persisted_and_read_back(repo, sample_portfolio_state):
+    repo.save_portfolio(sample_portfolio_state.model_copy(update={"max_drawdown_pct": -0.15}), OWNER)
+    assert repo.get_portfolio("port_test_001", OWNER).max_drawdown_pct == -0.15
+    assert repo.list_portfolios(OWNER)[0].max_drawdown_pct == -0.15
+
+
+def test_max_drawdown_follows_the_daily_value_history(repo, sample_portfolio_state):
+    """A portfolio that fell from its peak stores that fall, so a drawdown alert can fire from storage."""
+    from app.ml.alerts.evaluator import evaluate_drawdown_breach
+
+    for day, value in [("2026-09-01", 100000.0), ("2026-09-02", 110000.0), ("2026-09-03", 88000.0), ("2026-09-04", 95000.0)]:
+        repo.save_portfolio(
+            sample_portfolio_state.model_copy(update={"as_of_date": day, "current_value": value}), OWNER
+        )
+
+    stored = repo.get_portfolio("port_test_001", OWNER)
+    assert stored.max_drawdown_pct == pytest.approx(88000.0 / 110000.0 - 1.0)  # -20%, from the 110k peak
+    alert = evaluate_drawdown_breach(stored)  # Balanced persona: 12% limit
+    assert alert is not None and alert.metric_value == pytest.approx(0.2)
+
+
+def test_max_drawdown_of_a_rising_portfolio_is_zero(repo, sample_portfolio_state):
+    for day, value in [("2026-09-01", 100.0), ("2026-09-02", 101.0)]:
+        repo.save_portfolio(sample_portfolio_state.model_copy(update={"as_of_date": day, "current_value": value}), OWNER)
+    assert repo.get_portfolio("port_test_001", OWNER).max_drawdown_pct == 0.0

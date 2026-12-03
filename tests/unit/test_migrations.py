@@ -85,6 +85,8 @@ def test_pre_migration_database_keeps_its_data(engine):
         # 0003: old portfolios and reviews are kept, ownerless (so no user can reach them).
         assert conn.execute(text("SELECT owner_id FROM portfolios WHERE id='p-old'")).scalar() is None
         assert conn.execute(text("SELECT author_id FROM reviews WHERE id='r-old'")).scalar() is None
+        # 0004: the drawdown column is NULL for old rows (read back as 0.0).
+        assert conn.execute(text("SELECT max_drawdown_pct FROM portfolios WHERE id='p-old'")).scalar() is None
     assert {"alerts", "push_subscriptions", "refresh_tokens"} <= set(inspect(engine).get_table_names())
 
 

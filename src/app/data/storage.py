@@ -21,6 +21,16 @@ from app.schemas.basket import RiskPersona
 from app.schemas.portfolio import BenchmarkComparisonLive, PortfolioHolding, PortfolioState
 
 
+def max_drawdown(values: List[float]) -> float:
+    """Worst peak-to-trough fall of a value series as a fraction (0.0 when it never fell)."""
+    worst, peak = 0.0, 0.0
+    for value in values:
+        peak = max(peak, value)
+        if peak > 0:
+            worst = min(worst, value / peak - 1.0)
+    return worst
+
+
 class PortfolioRepository:
     """Relational persistence repository for QuantNiti Virtual Portfolios."""
 
@@ -60,6 +70,7 @@ class PortfolioRepository:
                     pnl_1d_pct=portfolio.pnl_1d_pct,
                     initial_regime=getattr(portfolio.initial_regime, "value", str(portfolio.initial_regime)),
                     current_regime=getattr(portfolio.current_regime, "value", str(portfolio.current_regime)),
+                    max_drawdown_pct=portfolio.max_drawdown_pct,
                     risk_persona=getattr(portfolio.risk_persona, "value", str(portfolio.risk_persona)),
                     horizon=portfolio.horizon,
                     benchmark_nifty_return=portfolio.benchmark_comparison.nifty_return_pct if portfolio.benchmark_comparison else None,
@@ -162,6 +173,17 @@ class PortfolioRepository:
                 )
                 session.add(snap)
 
+            # The stored max drawdown is the worse of what the caller reported and what the daily
+            # value history shows, so a portfolio that has fallen can raise a drawdown alert later.
+            session.flush()
+            history = [
+                value
+                for (value,) in session.query(DailySnapshotRecord.total_value)
+                .filter_by(portfolio_id=portfolio.portfolio_id)
+                .order_by(DailySnapshotRecord.date)
+            ]
+            record.max_drawdown_pct = min(portfolio.max_drawdown_pct, max_drawdown(history))
+
             session.commit()
 
     def _build_portfolio_state(self, session: Session, record: PortfolioRecord) -> PortfolioState:
@@ -233,6 +255,7 @@ class PortfolioRepository:
             total_pnl_pct=record.total_pnl_pct,
             pnl_1d=record.pnl_1d,
             pnl_1d_pct=record.pnl_1d_pct,
+            max_drawdown_pct=record.max_drawdown_pct or 0.0,
             holdings=holdings,
             benchmark_comparison=bench_comp,
             initial_regime=reg_init,
