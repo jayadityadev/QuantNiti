@@ -1,18 +1,22 @@
+import { lazy, Suspense } from "react";
 import { useLocation, Routes, Route, Navigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
 import { RegimeProvider } from "../../context/RegimeContext";
-import { GrowPage } from "../grow/GrowPage";
-import { HomePage } from "../../pages/HomePage";
-import { LearnPage } from "../../pages/LearnPage";
-import { ExplorePage } from "../../pages/ExplorePage";
-import { ArchitecturePage } from "../../pages/ArchitecturePage";
-import { PortfolioPage } from "../portfolio/PortfolioPage";
 import { ModalRoot } from "../modals/ModalRoot";
 import { IOSInstallBanner } from "../pwa/IOSInstallBanner";
+import { AsyncState } from "../ui/AsyncState";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
+
+// Each page loads when its route is first visited, so the chart code is not part of the first download
+const HomePage = lazy(() => import("../../pages/HomePage").then((m) => ({ default: m.HomePage })));
+const LearnPage = lazy(() => import("../../pages/LearnPage").then((m) => ({ default: m.LearnPage })));
+const ExplorePage = lazy(() => import("../../pages/ExplorePage").then((m) => ({ default: m.ExplorePage })));
+const GrowPage = lazy(() => import("../grow/GrowPage").then((m) => ({ default: m.GrowPage })));
+const PortfolioPage = lazy(() => import("../portfolio/PortfolioPage").then((m) => ({ default: m.PortfolioPage })));
+const ArchitecturePage = lazy(() => import("../../pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage })));
 
 /** The signed-in or guest app: sidebar, header, routed pages, bottom nav and modals. */
 export function AppLayout() {
@@ -44,15 +48,17 @@ export function AppLayout() {
                   className="w-full h-full"
                 >
                   <ErrorBoundary>
-                    <Routes location={location}>
-                      <Route path="/home" element={<HomePage />} />
-                      <Route path="/learn" element={<LearnPage />} />
-                      <Route path="/explore" element={<ExplorePage />} />
-                      <Route path="/grow" element={<GrowPage />} />
-                      <Route path="/portfolio" element={<PortfolioPage />} />
-                      <Route path="/architecture" element={<ArchitecturePage />} />
-                      <Route path="*" element={<Navigate to="/home" replace />} />
-                    </Routes>
+                    <Suspense fallback={<AsyncState loading error={null} />}>
+                      <Routes location={location}>
+                        <Route path="/home" element={<HomePage />} />
+                        <Route path="/learn" element={<LearnPage />} />
+                        <Route path="/explore" element={<ExplorePage />} />
+                        <Route path="/grow" element={<GrowPage />} />
+                        <Route path="/portfolio" element={<PortfolioPage />} />
+                        <Route path="/architecture" element={<ArchitecturePage />} />
+                        <Route path="*" element={<Navigate to="/home" replace />} />
+                      </Routes>
+                    </Suspense>
                   </ErrorBoundary>
                 </motion.div>
               </AnimatePresence>

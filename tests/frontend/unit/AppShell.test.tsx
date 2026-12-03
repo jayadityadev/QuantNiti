@@ -13,8 +13,9 @@ describe("App Shell Integration Seam", () => {
     window.location.hash = "";
   });
 
-  it("renders mobile-first container constrained to max-w-[520px] on desktop with centered shadow", () => {
+  it("renders mobile-first container constrained to max-w-[520px] on desktop with centered shadow", async () => {
     const { container } = render(<App />);
+    await screen.findByText(/Home Page/i);
     const shellContainer = container.querySelector(".max-w-\\[520px\\]");
     expect(shellContainer).toBeInTheDocument();
   });
@@ -23,7 +24,7 @@ describe("App Shell Integration Seam", () => {
     render(<App />);
 
     expect(await screen.findByText(/Home Page/i)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /home/i })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tab", { name: /home/i })).toHaveAttribute("aria-selected", "true");
   });
 
   it("navigates smoothly across tabs (Explore, Grow, Portfolio) and updates routed views", async () => {
@@ -31,7 +32,7 @@ describe("App Shell Integration Seam", () => {
     render(<App />);
 
     // Click Explore tab
-    await user.click(screen.getByRole("tab", { name: /explore/i }));
+    await user.click(await screen.findByRole("tab", { name: /explore/i }));
     expect(await screen.findByText(/Explore Page/i)).toBeInTheDocument();
     expect(window.location.hash).toContain("explore");
 
@@ -56,7 +57,7 @@ describe("App Shell Integration Seam", () => {
     render(<App />);
 
     // Navigate to Explore
-    await user.click(screen.getByRole("tab", { name: /explore/i }));
+    await user.click(await screen.findByRole("tab", { name: /explore/i }));
     expect(await screen.findByText(/Explore Page/i)).toBeInTheDocument();
 
     // Click brand logo

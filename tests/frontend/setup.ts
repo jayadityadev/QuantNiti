@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+// Pages load lazily, so the first query after a route change can wait for a chunk to be transformed
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

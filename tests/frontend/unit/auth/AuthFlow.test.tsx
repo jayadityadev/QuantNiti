@@ -36,7 +36,7 @@ const stubAuthApi = (response: () => Response) =>
   );
 
 async function fillLogin(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Email address"), "new@example.invalid");
+  await user.type(await screen.findByLabelText("Email address"), "new@example.invalid");
   await user.type(screen.getByLabelText("Password"), "secret123");
 }
 
@@ -77,7 +77,7 @@ describe("auth pages", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.location.hash = "#/signup";
     render(<App />);
-    await user.type(screen.getByLabelText("Email address"), "not-an-email");
+    await user.type(await screen.findByLabelText("Email address"), "not-an-email");
     await user.type(screen.getByLabelText("Password"), "abc");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     const email = screen.getByLabelText("Email address");
@@ -93,7 +93,7 @@ describe("auth pages", () => {
     const user = userEvent.setup();
     window.location.hash = "#/signup";
     render(<App />);
-    expect(screen.getByLabelText("Email address")).toHaveAttribute("autocomplete", "email");
+    expect(await screen.findByLabelText("Email address")).toHaveAttribute("autocomplete", "email");
     const password = screen.getByLabelText("Password");
     expect(password).toHaveAttribute("autocomplete", "new-password");
     expect(password).toHaveAttribute("type", "password");
@@ -105,7 +105,7 @@ describe("auth pages", () => {
     const user = userEvent.setup();
     window.location.hash = "#/login";
     render(<App />);
-    await user.click(screen.getByRole("link", { name: "Create an account" }));
+    await user.click(await screen.findByRole("link", { name: "Create an account" }));
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Log in" }));
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe("auth pages", () => {
     stubAuthApi(() => new Response(JSON.stringify(authOk), { status: 200 }));
     window.location.hash = "#/signup";
     render(<App />);
-    await user.type(screen.getByLabelText("Full name"), "New User");
+    await user.type(await screen.findByLabelText("Full name"), "New User");
     await user.type(screen.getByLabelText("Email address"), "new@example.invalid");
     await user.type(screen.getByLabelText("Password"), "secret123");
     await user.click(screen.getByRole("button", { name: "Create account" }));
