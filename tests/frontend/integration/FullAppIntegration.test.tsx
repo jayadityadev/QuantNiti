@@ -74,7 +74,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
     });
 
     useAppStore.setState({
-      activeTab: "home",
       isOnboarded: false,
       riskPersona: "Balanced",
       horizon: "6M",
@@ -136,7 +135,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
       useAppStore.setState({
         isOnboarded: true,
         riskPersona: "Aggressive",
-        activeTab: "home",
       });
 
       render(<App />);
@@ -153,7 +151,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("2. Home Tab Intelligence Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("renders Market Pulse, Regime Radar, and switches Adaptive Card based on portfolio state", async () => {
@@ -199,7 +197,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("3. Explore Tab & Pro Tools Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("navigates to Explore tab, renders stock cards, filters by search, and toggles Pro Tools backtester", async () => {
@@ -239,7 +237,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("4. Grow Tab Guided Builder Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home", capital: 50000 });
+      useAppStore.setState({ isOnboarded: true, capital: 50000 });
     });
 
     it("navigates wizard steps, generates basket, and renders allocation results", async () => {
@@ -276,7 +274,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("5. Portfolio Tab Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("displays Demo Portfolio mode initially, then real portfolio when created", async () => {
@@ -320,7 +318,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("6. Tab Switching Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("switching tabs follows the URL each time", async () => {
@@ -345,7 +343,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("7. Theme Toggle Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("toggles light ↔ dark theme, persists in localStorage, and updates document attribute", async () => {
@@ -371,7 +369,7 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   describe("8. Modals & Overlays Seam", () => {
     beforeEach(() => {
       localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+      useAppStore.setState({ isOnboarded: true });
     });
 
     it("opens NitiBot modal via FAB, closes via close button", async () => {

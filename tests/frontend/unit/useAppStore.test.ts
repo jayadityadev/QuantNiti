@@ -5,7 +5,6 @@ describe("useAppStore Seam", () => {
   beforeEach(() => {
     localStorage.clear();
     useAppStore.setState({
-      activeTab: "home",
       capital: 50000,
       horizon: "6M",
       riskPersona: "Balanced",
@@ -20,7 +19,6 @@ describe("useAppStore Seam", () => {
 
   it("initializes with AppState-matching defaults", () => {
     const state = useAppStore.getState();
-    expect(state.activeTab).toBe("home");
     expect(state.capital).toBe(50000);
     expect(state.horizon).toBe("6M");
     expect(state.isOnboarded).toBe(false);
@@ -32,16 +30,12 @@ describe("useAppStore Seam", () => {
     expect(state.learnedConcepts).toBeInstanceOf(Set);
   });
 
-  it("updates activeTab, capital, horizon, riskPersona via action setters", () => {
+  it("updates capital, horizon, riskPersona via action setters", () => {
     const {
-      setActiveTab,
       setCapital,
       setHorizon,
       setRiskPersona,
     } = useAppStore.getState();
-
-    setActiveTab("grow");
-    expect(useAppStore.getState().activeTab).toBe("grow");
 
     setCapital(75000);
     expect(useAppStore.getState().capital).toBe(75000);

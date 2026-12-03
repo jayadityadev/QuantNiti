@@ -1,10 +1,8 @@
-import { useEffect } from "react";
 import { useLocation, Routes, Route, Navigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
-import { useAppStore, NavTab } from "../../store/useAppStore";
 import { RegimeProvider } from "../../context/RegimeContext";
 import { GrowPage } from "../grow/GrowPage";
 import { HomePage } from "../../pages/HomePage";
@@ -16,19 +14,10 @@ import { ModalRoot } from "../modals/ModalRoot";
 import { IOSInstallBanner } from "../pwa/IOSInstallBanner";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 
-const VALID_TABS: NavTab[] = ["home", "learn", "explore", "grow", "portfolio", "architecture"];
-
 /** The signed-in or guest app: sidebar, header, routed pages, bottom nav and modals. */
 export function AppLayout() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
-  const { activeTab, setActiveTab } = useAppStore();
-
-  useEffect(() => {
-    const rawPath = location.pathname.replace(/^\//, "").toLowerCase();
-    if (VALID_TABS.includes(rawPath as NavTab)) setActiveTab(rawPath as NavTab);
-  }, [location.pathname, setActiveTab]);
-
   const pageVariants = {
     initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
     animate: shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 },
@@ -70,7 +59,7 @@ export function AppLayout() {
             </div>
           </main>
           <div className="md:hidden">
-            <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+            <BottomNav />
           </div>
           <ModalRoot />
           <IOSInstallBanner />

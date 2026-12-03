@@ -8,10 +8,10 @@ import { mockApi, mockApiOffline } from "../support/mockApi";
 import { REGIME } from "../support/fixtures";
 import { withRegime } from "../support/withRegime";
 
-function renderHeader(props = {}) {
+function renderHeader() {
   return render(
     <ThemeProvider>
-      <HashRouter>{withRegime(<Header {...props} />)}</HashRouter>
+      <HashRouter>{withRegime(<Header />)}</HashRouter>
     </ThemeProvider>
   );
 }
@@ -71,7 +71,7 @@ describe("Header Component Seam", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
-  it("opens overflow menu containing Compare, Install PWA, and Viewport toggle", async () => {
+  it("opens overflow menu containing Compare and Install PWA, with no dead viewport item", async () => {
     const user = userEvent.setup();
     renderHeader();
 
@@ -89,7 +89,7 @@ describe("Header Component Seam", () => {
     // Verify items
     expect(screen.getByText(/compare vs competitors/i)).toBeInTheDocument();
     expect(screen.getByText(/install pwa/i)).toBeInTheDocument();
-    expect(screen.getByText(/toggle viewport/i)).toBeInTheDocument();
+    expect(screen.queryByText(/toggle viewport/i)).not.toBeInTheDocument();
 
     // Close menu when clicking outside or item
     await user.click(screen.getByText(/compare vs competitors/i));

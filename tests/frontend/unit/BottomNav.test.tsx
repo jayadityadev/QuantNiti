@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HashRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { BottomNav } from "../../../src/frontend/components/layout/BottomNav";
 
-function renderBottomNav(currentTab = "home") {
+const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
+
+function renderBottomNav(path = "/home") {
   return render(
-    <HashRouter>
-      <BottomNav activeTab={currentTab} />
-    </HashRouter>
+    <MemoryRouter initialEntries={[path]}>
+      <BottomNav />
+      <Where />
+    </MemoryRouter>
   );
 }
 
@@ -18,7 +21,7 @@ describe("BottomNav Component Seam", () => {
   });
 
   it("renders 4 tab buttons: Home, Explore, Grow, Portfolio with accessible labels", () => {
-    renderBottomNav("home");
+    renderBottomNav("/home");
 
     expect(screen.getByRole("tab", { name: /home/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /explore/i })).toBeInTheDocument();
@@ -26,17 +29,23 @@ describe("BottomNav Component Seam", () => {
     expect(screen.getByRole("tab", { name: /portfolio/i })).toBeInTheDocument();
   });
 
-  it("highlights active tab with aria-selected true and renders active pill indicator", () => {
-    renderBottomNav("grow");
+  it("highlights the tab the URL belongs to with aria-selected true and renders the active pill indicator", () => {
+    renderBottomNav("/grow");
 
-    const growTab = screen.getByRole("tab", { name: /grow/i });
-    expect(growTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /grow/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /home/i })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("active-tab-indicator")).toBeInTheDocument();
+  });
 
-    const homeTab = screen.getByRole("tab", { name: /home/i });
-    expect(homeTab).toHaveAttribute("aria-selected", "false");
+  it("navigates to the tab's page, and the highlight follows the URL", async () => {
+    const user = userEvent.setup();
+    renderBottomNav("/home");
 
-    const activePill = screen.getByTestId("active-tab-indicator");
-    expect(activePill).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /portfolio/i }));
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/portfolio");
+    expect(screen.getByRole("tab", { name: /portfolio/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /home/i })).toHaveAttribute("aria-selected", "false");
   });
 
   it("triggers haptic feedback via navigator.vibrate(12) on tab click when supported", async () => {
@@ -48,10 +57,8 @@ describe("BottomNav Component Seam", () => {
       configurable: true,
     });
 
-    renderBottomNav("home");
-
-    const exploreTab = screen.getByRole("tab", { name: /explore/i });
-    await user.click(exploreTab);
+    renderBottomNav("/home");
+    await user.click(screen.getByRole("tab", { name: /explore/i }));
 
     expect(vibrateMock).toHaveBeenCalledWith(12);
   });

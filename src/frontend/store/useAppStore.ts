@@ -3,12 +3,10 @@ import { AuthSession, loadAuthSession, saveAuthSession } from "../api/session";
 import type { BasketRecommendationResponse } from "../api/types";
 import type { PortfolioData } from "../components/portfolio/demoPortfolioData";
 
-export type NavTab = "home" | "learn" | "explore" | "grow" | "portfolio" | "architecture";
 export type TimeHorizon = "1M" | "3M" | "6M" | "12M" | string;
 export type RiskPersona = "Conservative" | "Balanced" | "Aggressive" | "ESG-Conscious";
 
 export interface AppStoreState {
-  activeTab: NavTab;
   capital: number;
   horizon: TimeHorizon;
   riskPersona: RiskPersona;
@@ -28,7 +26,6 @@ export interface AppStoreState {
   isResyncing: boolean;
 
   // Actions
-  setActiveTab: (tab: NavTab) => void;
   setCapital: (capital: number) => void;
   setHorizon: (horizon: TimeHorizon) => void;
   setRiskPersona: (persona: RiskPersona) => void;
@@ -139,7 +136,6 @@ export const selectActivePortfolio = (state: AppStoreState): PortfolioData | nul
 const initialSession = typeof window !== "undefined" ? loadAuthSession() : null;
 
 export const useAppStore = create<AppStoreState>((set) => ({
-  activeTab: "home",
   capital: 50000,
   horizon: "6M",
   riskPersona: loadRiskPersona(),
@@ -158,7 +154,6 @@ export const useAppStore = create<AppStoreState>((set) => ({
   lastTickTimestamp: null,
   isResyncing: false,
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
   setCapital: (capital) => set({ capital }),
   setHorizon: (horizon) => set({ horizon }),
   setRiskPersona: (riskPersona) => {

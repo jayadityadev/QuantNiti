@@ -8,7 +8,7 @@ describe("App Shell Integration Seam", () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem("quantniti_onboarded", "true");
-    useAppStore.setState({ isOnboarded: true, activeTab: "home" });
+    useAppStore.setState({ isOnboarded: true });
     document.documentElement.removeAttribute("data-theme");
     window.location.hash = "";
   });

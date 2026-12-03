@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sun, Moon, Bell, MoreVertical, Layers, Download, Maximize2, Cpu, LogIn, LogOut } from "lucide-react";
+import { Sun, Moon, Bell, MoreVertical, Layers, Download, Cpu, LogIn, LogOut } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppStore } from "../../store/useAppStore";
 import { useRegime } from "../../context/RegimeContext";
@@ -8,17 +8,7 @@ import { useMarketClock } from "../../hooks/useMarketClock";
 import { AnimatePresence, motion } from "framer-motion";
 import { promptPWAInstall } from "../../services/pwaService";
 
-interface HeaderProps {
-  onCompareClick?: () => void;
-  onInstallClick?: () => void;
-  onViewportToggle?: () => void;
-}
-
-export function Header({
-  onCompareClick,
-  onInstallClick,
-  onViewportToggle,
-}: HeaderProps) {
+export function Header() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const { openModal, user, isAuthenticated, logout } = useAppStore();
@@ -171,8 +161,7 @@ export function Header({
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      if (onCompareClick) onCompareClick();
-                      else openModal("competitors");
+                      openModal("competitors");
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
@@ -187,11 +176,7 @@ export function Header({
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      if (onInstallClick) {
-                        onInstallClick();
-                      } else {
-                        promptPWAInstall();
-                      }
+                      promptPWAInstall();
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
                   >
@@ -210,19 +195,6 @@ export function Header({
                   >
                     <Cpu className="w-4 h-4 text-accent shrink-0" />
                     <span>Engine &amp; Architecture</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onViewportToggle?.();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-ink hover:bg-paper-2 transition-colors whitespace-nowrap"
-                  >
-                    <Maximize2 className="w-4 h-4 text-accent shrink-0" />
-                    <span>Toggle viewport</span>
                   </button>
 
                   <button
