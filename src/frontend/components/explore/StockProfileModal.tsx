@@ -7,6 +7,7 @@ import { AsyncState } from "../ui/AsyncState";
 import { getReviews, getStockProfile } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { useAppStore } from "../../store/useAppStore";
+import { NOT_AVAILABLE, formatPercent } from "../../utils/formatters";
 
 export interface StockProfileModalProps {
   symbol: string | null;
@@ -14,7 +15,6 @@ export interface StockProfileModalProps {
   onClose: () => void;
 }
 
-const NOT_AVAILABLE = "Not available";
 
 export const StockProfileModal: React.FC<StockProfileModalProps> = ({
   symbol,
@@ -85,7 +85,7 @@ export const StockProfileModal: React.FC<StockProfileModalProps> = ({
                     }`}
                   >
                     {isPositive ? "+" : ""}
-                    {profile.day_change_pct.toFixed(2)}%
+                    {formatPercent(profile.day_change_pct, 2)}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted mt-1.5">
@@ -144,17 +144,17 @@ export const StockProfileModal: React.FC<StockProfileModalProps> = ({
                     <div className="my-1.5">
                       <span className="text-sm font-bold text-accent font-mono num">
                         {item.cone.base_pct >= 0 ? "+" : ""}
-                        {item.cone.base_pct.toFixed(1)}%
+                        {formatPercent(item.cone.base_pct, 1)}
                       </span>
                       <div className="text-[11px] text-ink-muted font-mono num">
                         ₹{item.cone.base_price.toFixed(0)}
                       </div>
                     </div>
                     <div className="text-xs text-ink-muted flex justify-between border-t border-rule pt-1.5 font-mono num">
-                      <span>{item.cone.pessimistic_pct.toFixed(0)}%</span>
+                      <span>{formatPercent(item.cone.pessimistic_pct, 0)}</span>
                       <span className="text-profit font-semibold">
                         {item.cone.optimistic_pct >= 0 ? "+" : ""}
-                        {item.cone.optimistic_pct.toFixed(0)}%
+                        {formatPercent(item.cone.optimistic_pct, 0)}
                       </span>
                     </div>
                   </div>
@@ -222,7 +222,7 @@ export const StockProfileModal: React.FC<StockProfileModalProps> = ({
                         }`}
                       >
                         {isPos ? "+" : "-"}
-                        {Math.abs(normalizedAlpha).toFixed(1)}%
+                        {formatPercent(Math.abs(normalizedAlpha), 1)}
                       </div>
                     );
                   })()}
@@ -234,7 +234,7 @@ export const StockProfileModal: React.FC<StockProfileModalProps> = ({
                     Realized Vol
                   </span>
                   <div className="text-base font-bold text-ink mt-0.5 font-mono num">
-                    {profile.factors.realized_vol_30d.toFixed(1)}%
+                    {formatPercent(profile.factors.realized_vol_30d, 1)}
                   </div>
                   <span className="text-xs text-ink-muted">30-day annualized</span>
                 </div>
@@ -244,7 +244,7 @@ export const StockProfileModal: React.FC<StockProfileModalProps> = ({
                     Max Drawdown
                   </span>
                   <div className="text-base font-bold text-loss mt-0.5 font-mono num">
-                    {profile.factors.max_drawdown_1y.toFixed(1)}%
+                    {formatPercent(profile.factors.max_drawdown_1y, 1)}
                   </div>
                   <span className="text-xs text-ink-muted">1-Year peak-to-trough</span>
                 </div>

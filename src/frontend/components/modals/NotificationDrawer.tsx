@@ -6,6 +6,7 @@ import { getAlerts } from "../../api/endpoints";
 import type { SmartAlertType } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { subscribeUserToPush } from "../../services/pwaService";
+import { formatDateTime } from "../../utils/formatters";
 
 interface NotificationDrawerProps {
   isOpen: boolean;
@@ -13,11 +14,6 @@ interface NotificationDrawerProps {
 }
 
 const POLL_INTERVAL_MS = 45000;
-
-function formatWhen(timestamp: string): string {
-  const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
-}
 
 /** Each filter pill and the backend alert types it shows */
 const CATEGORY_TYPES: Record<string, SmartAlertType[] | null> = {
@@ -190,7 +186,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                         {!isRead && (
                           <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                         )}
-                        <span className="text-[10px] text-ink-muted">{formatWhen(item.timestamp)}</span>
+                        <span className="text-[10px] text-ink-muted">{formatDateTime(item.timestamp)}</span>
                       </div>
                     </div>
 

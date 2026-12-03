@@ -15,6 +15,7 @@ import { AsyncState } from "../components/ui/AsyncState";
 import { compareStrategies, getExploreStocks } from "../api/endpoints";
 import { useApi } from "../hooks/useApi";
 import { useNavigate } from "react-router-dom";
+import { NOT_AVAILABLE, formatPercent, formatSignedPercent } from "../utils/formatters";
 
 export const LearnPage: React.FC = () => {
   const navigate = useNavigate();
@@ -159,16 +160,16 @@ export const LearnPage: React.FC = () => {
                               }`}
                             >
                               {returnVal != null
-                                ? `${returnVal > 0 ? "+" : ""}${returnVal.toFixed(1)}%`
-                                : "Not available"}
+                                ? formatSignedPercent(returnVal, 1)
+                                : NOT_AVAILABLE}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-ink">
-                              {item.sharpe_ratio != null ? item.sharpe_ratio.toFixed(2) : "Not available"}
+                              {item.sharpe_ratio != null ? item.sharpe_ratio.toFixed(2) : NOT_AVAILABLE}
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono font-tabular num text-loss">
                               {item.max_drawdown_pct != null
-                                ? `${item.max_drawdown_pct.toFixed(1)}%`
-                                : "Not available"}
+                                ? formatPercent(item.max_drawdown_pct, 1)
+                                : NOT_AVAILABLE}
                             </td>
                           </tr>
                         );

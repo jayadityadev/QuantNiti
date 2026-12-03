@@ -18,6 +18,7 @@ import { getReviews } from "../../api/endpoints";
 import type { BasketRecommendationResponse } from "../../api/types";
 import { useApi } from "../../hooks/useApi";
 import { useAppStore } from "../../store/useAppStore";
+import { formatPercent } from "../../utils/formatters";
 
 export interface Step5DeepDiveProps {
   basket: BasketRecommendationResponse;
@@ -95,7 +96,7 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
                 {key.replace(/^esg_/i, "")}
               </span>
               <span className="font-mono font-tabular text-xs font-bold text-ink mt-0.5 block">
-                {Number(val).toFixed(0)}%
+                {formatPercent(Number(val), 0)}
               </span>
             </div>
           ))}
@@ -203,7 +204,7 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
                     }`}
                   >
                     {pct >= 0 ? "+" : ""}
-                    {pct.toFixed(1)}%
+                    {formatPercent(pct, 1)}
                   </span>
                 </div>
               </div>

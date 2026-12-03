@@ -3,9 +3,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import { BIG_NUM, INNER, Reveal, SECTION_PY, SectionHead, TONES } from "../architecture/storyUi";
 import { SPRING } from "../architecture/storyMotion";
 import { COSTS } from "./landingData";
+import { formatRupees } from "../../utils/formatters";
 
 const t = TONES.light;
-const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const tradePct = COSTS.tradeBps / 100;
 
 const ROWS = [
@@ -32,7 +32,7 @@ export const CostSlider: React.FC = () => {
               Amount invested
             </label>
             <p className={`${BIG_NUM} mt-2 text-[clamp(2.75rem,8vw,4.5rem)]`} aria-live="polite">
-              {rupees(amount)}
+              {formatRupees(amount)}
             </p>
             <input
               id={id}
@@ -42,12 +42,12 @@ export const CostSlider: React.FC = () => {
               step={COSTS.amountStep}
               value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
-              aria-valuetext={rupees(amount)}
+              aria-valuetext={formatRupees(amount)}
               className="mt-6 h-11 w-full cursor-pointer accent-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
             <div className={`${BIG_NUM} mt-1 flex justify-between text-xs font-normal text-ink-muted`}>
-              <span>{rupees(COSTS.amountMin)}</span>
-              <span>{rupees(COSTS.amountMax)}</span>
+              <span>{formatRupees(COSTS.amountMin)}</span>
+              <span>{formatRupees(COSTS.amountMax)}</span>
             </div>
           </div>
           <div className="lg:col-span-7">
@@ -57,7 +57,7 @@ export const CostSlider: React.FC = () => {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <p className="text-base text-ink-2">{r.label}</p>
                     <p className={`${BIG_NUM} text-3xl sm:text-4xl`}>
-                      {rupees((amount * r.pct) / 100)}
+                      {formatRupees((amount * r.pct) / 100)}
                       <span className="ml-2 font-body text-sm font-normal tracking-normal text-ink-muted">{r.unit}</span>
                     </p>
                   </div>

@@ -5,6 +5,7 @@ import { Flame, ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
 import { GlassCard, AsyncState } from "../ui";
 import { getExploreStocks } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
+import { formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface TopRecommendationsProps {
   className?: string;
@@ -87,7 +88,7 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
 
                   <div className="flex flex-col items-end shrink-0">
                     <span className="text-xs font-semibold font-mono font-tabular text-ink">
-                      ₹{stock.current_price.toLocaleString("en-IN", { maximumFractionDigits: 1 })}
+                      {formatRupees(stock.current_price, 1)}
                     </span>
                     <span
                       className={`text-xs font-medium font-mono font-tabular flex items-center gap-0.5 ${
@@ -97,7 +98,7 @@ export const TopRecommendations: React.FC<TopRecommendationsProps> = ({ classNam
                       <GrowthIcon className="w-3 h-3 shrink-0" />
                       <span>
                         {growth >= 0 ? "+" : ""}
-                        {growth.toFixed(1)}%
+                        {formatPercent(growth, 1)}
                       </span>{" "}
                       <span className="font-body text-ink-muted">(6M)</span>
                     </span>

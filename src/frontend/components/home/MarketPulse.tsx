@@ -5,6 +5,7 @@ import { marketStream, MarketTick } from "../../services/marketStream";
 import { getQuote } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { useMarketClock } from "../../hooks/useMarketClock";
+import { formatPercent } from "../../utils/formatters";
 
 export interface MarketPulseProps {
   className?: string;
@@ -126,7 +127,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({ className = "" }) => {
               <span>
                 {isPositive ? "+" : ""}
                 {reading.change.toFixed(2)} ({isPositive ? "+" : ""}
-                {reading.changePct.toFixed(2)}%)
+                {formatPercent(reading.changePct, 2)})
               </span>
             </div>
           </div>

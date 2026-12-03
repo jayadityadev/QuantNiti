@@ -4,12 +4,11 @@ import { Radar, Sparkles, ChevronDown, ChevronUp, Clock } from "lucide-react";
 import { GlassCard, RegimeBadge, AsyncState } from "../ui";
 import { useRegime } from "../../context/RegimeContext";
 import type { CurrentRegimeResponse, MarketRegime } from "../../api/types";
+import { NOT_AVAILABLE } from "../../utils/formatters";
 
 export interface RegimeRadarProps {
   className?: string;
 }
-
-const NOT_AVAILABLE = "Not available";
 
 const PROBABILITY_ROWS = [
   { key: "bull", label: "Bull market", text: "text-profit", track: "bg-profit-dim", fill: "bg-profit", delay: 0 },

@@ -3,6 +3,7 @@ import { Layers, Trophy, Check, RefreshCw } from "lucide-react";
 import { getShootout } from "../../api/endpoints";
 import { useApi } from "../../hooks/useApi";
 import { AsyncState } from "../ui/AsyncState";
+import { formatPercent, formatSignedPercent } from "../../utils/formatters";
 
 interface ShootoutCurvePoint {
   date: string;
@@ -344,7 +345,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-ink"
                         }`}
                       >
-                        {strat.cagr > 0 ? `+${strat.cagr.toFixed(1)}%` : `${strat.cagr.toFixed(1)}%`}
+                        {formatSignedPercent(strat.cagr, 1)}
                         {bic?.cagr && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
@@ -386,7 +387,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-loss"
                         }`}
                       >
-                        {strat.max_drawdown_pct.toFixed(1)}%
+                        {formatPercent(strat.max_drawdown_pct, 1)}
                         {bic?.max_drawdown && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>
@@ -414,7 +415,7 @@ export const StrategyShootout: React.FC<StrategyShootoutProps> = React.memo(({
                             : "text-ink"
                         }`}
                       >
-                        {strat.win_rate_pct.toFixed(0)}%
+                        {formatPercent(strat.win_rate_pct, 0)}
                         {bic?.win_rate && <Check className="w-3 h-3 text-profit shrink-0" />}
                       </span>
                     </td>

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Sparkles, AlertCircle, MinusCircle } from "lucide-react";
 import { AnimatedNumber } from "../ui/AnimatedNumber";
 import type { ExploreStockSummary } from "../../api/types";
+import { formatPercent } from "../../utils/formatters";
 
 export interface StockCardProps {
   stock: ExploreStockSummary;
@@ -126,7 +127,7 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
           )}
           <span>
             {isPositive ? "+" : ""}
-            {dayChangePct.toFixed(2)}%
+            {formatPercent(dayChangePct, 2)}
           </span>
         </div>
       </div>
@@ -141,7 +142,7 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
           <span className="font-semibold text-accent">
             <span className="font-mono num">
               {basePct >= 0 ? "+" : ""}
-              {basePct.toFixed(1)}%
+              {formatPercent(basePct, 1)}
             </span>{" "}
             base
           </span>
@@ -168,13 +169,13 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
           <span>
             Low:{" "}
             <span className="font-mono num text-ink-2">
-              {pessimisticPct.toFixed(0)}%
+              {formatPercent(pessimisticPct, 0)}
             </span>
           </span>
           <span>
             High:{" "}
             <span className="font-mono num text-profit">
-              +{optimisticPct.toFixed(0)}%
+              +{formatPercent(optimisticPct, 0)}
             </span>
           </span>
         </div>

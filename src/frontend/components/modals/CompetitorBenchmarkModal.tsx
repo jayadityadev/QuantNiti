@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Check, X, Layers, Calculator, ArrowRight } from "lucide-react";
 import { ModalSheet } from "../ui/ModalSheet";
 import { PrimaryButton } from "../ui/PrimaryButton";
+import { formatRupees } from "../../utils/formatters";
 
 interface CompetitorBenchmarkModalProps {
   isOpen: boolean;
@@ -195,7 +196,7 @@ export const CompetitorBenchmarkModal: React.FC<CompetitorBenchmarkModalProps> =
                 Estimated Wealth Siphoned by Fund Fees
               </span>
               <span className="text-lg font-display font-semibold text-loss font-mono num">
-                ₹{totalFeeLost.toLocaleString("en-IN")}
+                {formatRupees(totalFeeLost)}
               </span>
             </div>
             <span className="text-[10px] text-ink-2 text-right max-w-[140px]">

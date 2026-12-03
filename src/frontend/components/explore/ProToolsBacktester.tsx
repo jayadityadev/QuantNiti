@@ -15,6 +15,7 @@ import { AsyncState } from "../ui/AsyncState";
 import { ApiError } from "../../api/client";
 import { runBacktest } from "../../api/endpoints";
 import type { BacktestResponse } from "../../api/types";
+import { formatPercent, formatRupees, formatSignedPercent } from "../../utils/formatters";
 
 const STRATEGIES = [
   { value: "MA_CROSSOVER", label: "MA Crossover" },
@@ -271,10 +272,10 @@ export const ProToolsBacktester: React.FC = () => {
                         Total return
                       </span>
                       <div className="text-base font-semibold text-profit mt-0.5 font-mono num">
-                        {backtestResult.metrics.total_return_pct >= 0 ? "+" : ""}{backtestResult.metrics.total_return_pct.toFixed(1)}%
+                        {formatSignedPercent(backtestResult.metrics.total_return_pct, 1)}
                       </div>
                       <span className="text-xs text-ink-muted">
-                        vs Bmk <span className="font-mono num">{backtestResult.metrics.benchmark_total_return_pct >= 0 ? "+" : ""}{backtestResult.metrics.benchmark_total_return_pct.toFixed(1)}%</span>
+                        vs Bmk <span className="font-mono num">{formatSignedPercent(backtestResult.metrics.benchmark_total_return_pct, 1)}</span>
                       </span>
                     </div>
 
@@ -293,7 +294,7 @@ export const ProToolsBacktester: React.FC = () => {
                         Max drawdown
                       </span>
                       <div className="text-base font-semibold text-loss mt-0.5 font-mono num">
-                        {backtestResult.metrics.max_drawdown_pct.toFixed(1)}%
+                        {formatPercent(backtestResult.metrics.max_drawdown_pct, 1)}
                       </div>
                       <span className="text-xs text-ink-muted">Peak stress</span>
                     </div>
@@ -303,7 +304,7 @@ export const ProToolsBacktester: React.FC = () => {
                         Win rate
                       </span>
                       <div className="text-base font-semibold text-ink mt-0.5 font-mono num">
-                        {backtestResult.metrics.win_rate_pct.toFixed(0)}%
+                        {formatPercent(backtestResult.metrics.win_rate_pct, 0)}
                       </div>
                       <span className="text-xs text-ink-muted">
                         <span className="font-mono num">{backtestResult.metrics.winning_trades}</span>W /{" "}
@@ -348,7 +349,7 @@ export const ProToolsBacktester: React.FC = () => {
                               <span>
                                 Strategy Equity (
                                 <span className="font-mono num font-semibold text-ink">
-                                  ₹{backtestResult.metrics.final_equity.toLocaleString("en-IN")}
+                                  {formatRupees(backtestResult.metrics.final_equity)}
                                 </span>
                                 )
                               </span>
@@ -430,11 +431,11 @@ export const ProToolsBacktester: React.FC = () => {
                               <td className="p-2.5 font-semibold text-ink">{row.regime}</td>
                               <td className="p-2.5 font-mono num text-ink-muted">{row.days_count}</td>
                               <td className={`p-2.5 font-semibold font-mono num ${row.strategy_return_pct >= 0 ? "text-profit" : "text-loss"}`}>
-                                {row.strategy_return_pct >= 0 ? "+" : ""}{row.strategy_return_pct.toFixed(1)}%
+                                {formatSignedPercent(row.strategy_return_pct, 1)}
                               </td>
                               <td className="p-2.5 font-mono num text-accent">{row.sharpe_ratio.toFixed(2)}</td>
-                              <td className="p-2.5 font-mono num text-loss">{row.max_drawdown_pct.toFixed(1)}%</td>
-                              <td className="p-2.5 font-mono num text-ink">{row.win_rate_pct.toFixed(0)}%</td>
+                              <td className="p-2.5 font-mono num text-loss">{formatPercent(row.max_drawdown_pct, 1)}</td>
+                              <td className="p-2.5 font-mono num text-ink">{formatPercent(row.win_rate_pct, 0)}</td>
                             </tr>
                           ))}
                         </tbody>

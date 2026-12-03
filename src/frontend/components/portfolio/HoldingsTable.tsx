@@ -5,6 +5,7 @@ import {
   RiskProvenanceStatStrip,
   RiskProvenanceMetrics,
 } from "./RiskProvenanceStatStrip";
+import { formatPercent, formatRupees } from "../../utils/formatters";
 
 export interface HoldingsTableProps {
   holdings: PortfolioHolding[];
@@ -75,7 +76,7 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
               {holdings.map((holding) => {
                 const is1DUp = holding.pnl_1d >= 0;
                 const isTotalUp = holding.unrealized_pnl >= 0;
-                const weightPct = (holding.weight * 100).toFixed(1);
+                const weightPct = formatPercent(holding.weight * 100, 1);
 
                 return (
                   <tr
@@ -91,14 +92,14 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                         {holding.name || holding.sector}
                       </div>
                       <div className="sm:hidden text-[11px] text-ink-muted mt-0.5">
-                        <span className="font-mono num font-medium text-ink">{weightPct}%</span> ·{" "}
+                        <span className="font-mono num font-medium text-ink">{weightPct}</span> ·{" "}
                         <span className="font-mono num">{holding.shares}</span> sh
                       </div>
                     </td>
 
                     {/* Weight & Progress Bar */}
                     <td className="hidden sm:table-cell py-3.5 px-3 text-right">
-                      <span className="font-semibold text-ink font-mono num">{weightPct}%</span>
+                      <span className="font-semibold text-ink font-mono num">{weightPct}</span>
                       <div className="w-16 h-1.5 bg-paper-3 rounded-full ml-auto mt-1.5 overflow-hidden">
                         <div
                           className="h-full bg-accent rounded-full"
@@ -113,14 +114,14 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                         <span className="font-mono num">{holding.shares}</span> shares
                       </div>
                       <div className="text-xs text-ink-muted font-mono num">
-                        @ ₹{(holding.buy_price ?? holding.avg_price ?? 0).toLocaleString("en-IN")}
+                        @ {formatRupees(holding.buy_price ?? holding.avg_price ?? 0, 2)}
                       </div>
                     </td>
 
                     {/* LTP and 1D Change */}
                     <td className="py-3.5 px-2.5 sm:px-3 text-right">
                       <div className="font-semibold text-ink font-mono num">
-                        ₹{(holding.current_price ?? 0).toLocaleString("en-IN")}
+                        {formatRupees(holding.current_price ?? 0, 2)}
                       </div>
                       <div
                         className={`inline-flex items-center gap-0.5 text-xs font-medium font-mono num ${
@@ -134,7 +135,7 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                         )}
                         <span>
                           {is1DUp ? "+" : ""}
-                          {(holding.pnl_1d_pct ?? holding.day_change_pct ?? 0).toFixed(2)}%
+                          {formatPercent(holding.pnl_1d_pct ?? holding.day_change_pct ?? 0, 2)}
                         </span>
                       </div>
                     </td>
@@ -142,19 +143,16 @@ export const HoldingsTable: React.FC<HoldingsTableProps> = ({
                     {/* Total Unrealized P&L */}
                     <td className="py-3.5 px-3 sm:px-4 text-right">
                       <div className="font-semibold text-ink font-mono num">
-                        ₹{(holding.current_value ?? (holding.shares * (holding.current_price ?? 0))).toLocaleString("en-IN")}
+                        {formatRupees(holding.current_value ?? holding.shares * (holding.current_price ?? 0), 2)}
                       </div>
                       <div
                         className={`text-xs font-medium font-mono num ${
                           isTotalUp ? "text-profit" : "text-loss"
                         }`}
                       >
-                        {isTotalUp ? "+" : ""}₹
-                        {Math.abs(holding.unrealized_pnl ?? holding.pnl ?? 0).toLocaleString("en-IN", {
-                          maximumFractionDigits: 0,
-                        })}{" "}
-                        ({isTotalUp ? "+" : ""}
-                        {(holding.unrealized_pnl_pct ?? holding.pnl_pct ?? 0).toFixed(1)}%)
+                        {isTotalUp ? "+" : ""}
+                        {formatRupees(Math.abs(holding.unrealized_pnl ?? holding.pnl ?? 0))} ({isTotalUp ? "+" : ""}
+                        {formatPercent(holding.unrealized_pnl_pct ?? holding.pnl_pct ?? 0, 1)})
                       </div>
                     </td>
                   </tr>
