@@ -4,7 +4,7 @@
 > **Infrastructure Target:** AWS Lightsail VPS (`ap-south-1` Mumbai) with Caddy v2 Reverse Proxy & Automated SSL  
 > **Standardized Production Targets:**
 > 1. **AWS Lightsail Docker Compose:** Centralized cloud engine + Vite SPA (`docker-compose.yml`, `Dockerfile`, `.github/workflows/deploy.yml`).
-> 2. **Android Capacitor APK:** Direct native mobile container build (`scripts/build_apk.py`, `.github/workflows/build-apk.yml`).
+> 2. **Android WebView APK:** Direct native mobile container build (`scripts/build_apk.py`, `.github/workflows/build-apk.yml`).
 > 3. **Progressive Web App (PWA):** Service worker offline caching & installability (`public/manifest.json`, `src/app/static/sw.js`).
 
 ---

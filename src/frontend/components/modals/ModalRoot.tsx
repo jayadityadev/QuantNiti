@@ -5,22 +5,14 @@ import { selectActivePortfolio, useAppStore } from "../../store/useAppStore";
 import { NitiBotModal } from "./NitiBotModal";
 import { NotificationDrawer } from "./NotificationDrawer";
 import { WriteReviewModal } from "./WriteReviewModal";
-import { ConceptDetailModal, ConceptDetailData } from "./ConceptDetailModal";
 import { CompetitorBenchmarkModal } from "./CompetitorBenchmarkModal";
 import { OrderSheetModal } from "./OrderSheetModal";
 import type { PortfolioData } from "../portfolio/demoPortfolioData";
-
-const PortfolioReportCard = React.lazy(() =>
-  import("./PortfolioReportCard").then((mod) => ({
-    default: mod.PortfolioReportCard,
-  }))
-);
 
 interface ModalPayloadShape {
   targetType?: "stock" | "basket" | "portfolio" | "strategy" | "platform";
   targetId?: string;
   onSuccess?: () => void;
-  concept?: ConceptDetailData | null;
   portfolio?: PortfolioData | null;
 }
 
@@ -71,14 +63,7 @@ export const ModalRoot: React.FC = () => {
         onSuccess={modalPayload?.onSuccess}
       />
 
-      {/* 4. Financial Literacy Concept Detail Modal */}
-      <ConceptDetailModal
-        isOpen={activeModal === "concept"}
-        onClose={closeModal}
-        concept={payload?.concept}
-      />
-
-      {/* 5. Competitor Benchmark Modal */}
+      {/* 4. Competitor Benchmark Modal */}
       <CompetitorBenchmarkModal
         isOpen={activeModal === "competitors"}
         onClose={closeModal}
@@ -88,23 +73,14 @@ export const ModalRoot: React.FC = () => {
         }}
       />
 
-      {/* 6. 1-Click Broker Order Sheet Modal */}
+      {/* 5. 1-Click Broker Order Sheet Modal */}
       <OrderSheetModal
         isOpen={activeModal === "orderSheet"}
         onClose={closeModal}
         portfolio={payload?.portfolio || currentPortfolio}
       />
 
-      {/* 7. Portfolio Audit Report Card */}
-      <React.Suspense fallback={null}>
-        <PortfolioReportCard
-          isOpen={activeModal === "reportCard"}
-          onClose={closeModal}
-          portfolio={payload?.portfolio || currentPortfolio}
-        />
-      </React.Suspense>
-
-      {/* 8. Floating NitiBot FAB button (Mobile only: desktop uses sidebar launcher) */}
+      {/* 6. Floating NitiBot FAB button (Mobile only: desktop uses sidebar launcher) */}
       <div className="md:hidden fixed bottom-24 right-4 z-40">
         <button
           type="button"

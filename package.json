@@ -11,14 +11,9 @@
     "test": "vitest run",
     "test:unit": "vitest run",
     "mobile:serve": "python scripts/serve_mobile.py",
-    "apk:build": "python scripts/build_apk.py",
-    "cap:sync": "cap sync android",
-    "cap:open": "cap open android"
+    "apk:build": "python scripts/build_apk.py"
   },
   "dependencies": {
-    "@capacitor/android": "^7.0.1",
-    "@capacitor/cli": "^7.0.1",
-    "@capacitor/core": "^7.0.1",
     "chart.js": "^4.4.8",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.475.0",
