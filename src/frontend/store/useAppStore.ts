@@ -48,13 +48,39 @@ export const RISK_PERSONA_STORAGE_KEY = "quantniti_risk_persona";
 export const PORTFOLIOS_STORAGE_KEY = "quantniti_portfolios";
 export const ACTIVE_PORTFOLIO_ID_STORAGE_KEY = "quantniti_active_portfolio_id";
 
-function loadPortfolios(): any[] {
+/**
+ * Earlier builds invented portfolios on the device: a Grow fallback when activation failed and goals filled with
+ * demo-priced holdings. Both used `port_<Date.now()>` ids (the server's are `port_<8 hex>`) and are dropped,
+ * as is any record missing a figure the screens read.
+ */
+const LEGACY_INVENTED_PORTFOLIO_ID = /^port_\d{12,}$/;
+const REQUIRED_PORTFOLIO_NUMBERS = [
+  "initial_capital",
+  "cash",
+  "current_value",
+  "total_pnl",
+  "total_pnl_pct",
+  "pnl_1d",
+  "pnl_1d_pct",
+] as const;
+
+function isUsablePortfolio(record: any): record is PortfolioData {
+  return (
+    typeof record?.portfolio_id === "string" &&
+    !LEGACY_INVENTED_PORTFOLIO_ID.test(record.portfolio_id) &&
+    typeof record.name === "string" &&
+    Array.isArray(record.holdings) &&
+    REQUIRED_PORTFOLIO_NUMBERS.every((key) => typeof record[key] === "number" && Number.isFinite(record[key]))
+  );
+}
+
+function loadPortfolios(): PortfolioData[] {
   if (typeof window !== "undefined" && window.localStorage) {
     try {
       const saved = window.localStorage.getItem(PORTFOLIOS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? parsed.filter(isUsablePortfolio) : [];
       }
     } catch {
       // Ignore JSON parse errors
