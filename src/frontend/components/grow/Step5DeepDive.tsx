@@ -14,6 +14,8 @@ export interface Step5DeepDiveProps {
   onTrackInPortfolio: () => void;
   /** True while the activation request is in flight: the Track button is disabled */
   isTracking?: boolean;
+  /** Replaces "Track in Virtual Paper Portfolio" (a guest is asked to sign up instead) */
+  trackLabel?: string;
 }
 
 export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
@@ -21,6 +23,7 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
   onBackToResults,
   onTrackInPortfolio,
   isTracking = false,
+  trackLabel = "Track in Virtual Paper Portfolio",
 }) => {
   return (
     <div className="space-y-6">
@@ -50,7 +53,7 @@ export const Step5DeepDive: React.FC<Step5DeepDiveProps> = ({
           loading={isTracking}
           icon={<Briefcase className="w-4 h-4" />}
         >
-          Track in Virtual Paper Portfolio
+          {trackLabel}
         </PrimaryButton>
 
         <GhostButton onClick={onBackToResults} icon={<ChevronLeft className="w-4 h-4" />}>

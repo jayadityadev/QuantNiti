@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
 import { DesktopSidebar } from "./DesktopSidebar";
+import { useAccountPortfolios } from "../../hooks/useAccountPortfolios";
 import { RegimeProvider } from "../../context/RegimeContext";
 import { ModalRoot } from "../modals/ModalRoot";
 import { IOSInstallBanner } from "../pwa/IOSInstallBanner";
@@ -20,6 +21,7 @@ const ArchitecturePage = lazy(() => import("../../pages/ArchitecturePage").then(
 
 /** The signed-in or guest app: sidebar, header, routed pages, bottom nav and modals. */
 export function AppLayout() {
+  useAccountPortfolios();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const pageVariants = {

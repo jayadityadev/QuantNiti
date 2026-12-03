@@ -19,6 +19,8 @@ export interface Step4ResultsOverviewProps {
   onBackToWizard: () => void;
   /** True while the activation request is in flight: the Track button is disabled */
   isTracking?: boolean;
+  /** Replaces "Track in virtual paper portfolio" (a guest is asked to sign up instead) */
+  trackLabel?: string;
   onSeeDeepDive?: () => void;
 }
 
@@ -36,6 +38,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
   onTrackInPortfolio,
   onBackToWizard,
   isTracking = false,
+  trackLabel = "Track in virtual paper portfolio",
   onSeeDeepDive,
 }) => {
   const allocations = basket.allocations;
@@ -224,7 +227,7 @@ export const Step4ResultsOverview: React.FC<Step4ResultsOverviewProps> = ({
           loading={isTracking}
           icon={<Briefcase className="w-4 h-4" />}
         >
-          Track in virtual paper portfolio
+          {trackLabel}
         </PrimaryButton>
 
         <div className="flex items-center justify-between gap-3">

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Check, FileText } from "lucide-react";
-import { useAppStore, RiskPersona } from "../store/useAppStore";
+import { useAppStore, RiskPersona, LOCAL_PORTFOLIO_PREFIX, isDeviceOnlyPortfolio } from "../store/useAppStore";
 import { AsyncState } from "../components/ui/AsyncState";
-import { getCompounding, getPortfolios } from "../api/endpoints";
+import { activatePortfolio, applyRebalance, deletePortfolio, getCompounding, getPortfolios, getRebalance } from "../api/endpoints";
+import { ApiError } from "../api/client";
 import { useApi } from "../hooks/useApi";
+import { useAction } from "../hooks/useAction";
 import { DemoPortfolio } from "../components/portfolio/DemoPortfolio";
 import { PortfolioHeroCard } from "../components/portfolio/PortfolioHeroCard";
 import { HoldingsTable } from "../components/portfolio/HoldingsTable";
@@ -13,11 +15,7 @@ import { CompoundingTrajectoryChart } from "../components/portfolio/CompoundingT
 import { CreatePortfolioModal } from "../components/portfolio/CreatePortfolioModal";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import type { PortfolioData } from "../api/portfolioTypes";
-import { loadDeletedPortfolioIds, rememberDeletedPortfolio } from "../components/portfolio/deletedPortfolios";
 import { useLivePortfolioPrices } from "../components/portfolio/useLivePortfolioPrices";
-
-/** Portfolios made on this device have no server record, so the server must not be asked about them. */
-const LOCAL_PORTFOLIO_PREFIX = "local_";
 
 export const PortfolioPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,18 +27,14 @@ export const PortfolioPage: React.FC = () => {
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  // Portfolios the server holds are merged into the ones saved on this device
-  const serverPortfolios = useApi(getPortfolios, []);
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const userId = useAppStore((s) => s.user?.id);
+
+  // A signed-in user's portfolios are the server's list, exactly. A guest's are the ones kept on this device.
+  const serverPortfolios = useApi(getPortfolios, [userId], { enabled: isAuthenticated });
   useEffect(() => {
-    const deleted = loadDeletedPortfolioIds();
-    const fromServer = serverPortfolios.data?.filter((p) => !deleted.has(p.portfolio_id));
-    if (!fromServer || fromServer.length === 0) return;
-    const serverIds = new Set(fromServer.map((p) => p.portfolio_id));
-    const deviceOnly = useAppStore.getState().portfolios.filter((p) => !serverIds.has(p.portfolio_id));
-    setPortfolios([...fromServer, ...deviceOnly]);
-    if (!useAppStore.getState().activePortfolioId) {
-      setActivePortfolioId(fromServer[0].portfolio_id);
-    }
+    if (!serverPortfolios.data || useAppStore.getState().user?.id !== userId) return;
+    setPortfolios(serverPortfolios.data as PortfolioData[]);
   }, [serverPortfolios.data]);
 
   // Determine active portfolio
@@ -54,14 +48,13 @@ export const PortfolioPage: React.FC = () => {
 
   // Compounding projection for the active portfolio. It is computed from the server's valuation when the server
   // holds this portfolio, so it follows a server refresh, but not every live tick.
+  const activeIsOnServer = isAuthenticated && activePortfolio !== null && !isDeviceOnlyPortfolio(activePortfolio.portfolio_id);
   const serverValue = serverPortfolios.data?.find((p) => p.portfolio_id === activePortfolio?.portfolio_id)?.current_value;
   const trajectory = useApi(
     (signal) =>
       getCompounding(
         {
-          portfolio_id: activePortfolio!.portfolio_id.startsWith(LOCAL_PORTFOLIO_PREFIX)
-            ? undefined
-            : activePortfolio!.portfolio_id,
+          portfolio_id: activeIsOnServer ? activePortfolio!.portfolio_id : undefined,
           initial_lump_sum: serverValue ?? activePortfolio!.current_value,
           tenure_years: 10,
         },
@@ -72,8 +65,28 @@ export const PortfolioPage: React.FC = () => {
   );
   const trajectoryData = trajectory.data;
 
-  // A new goal lives on this device only: it starts as cash, and Grow fills it with a real basket
-  const handleCreatePortfolio = (data: { name: string; capital: number; riskPersona: RiskPersona }) => {
+  // The server says whether the market regime has moved enough that this portfolio should be rebalanced
+  const rebalance = useApi((signal) => getRebalance(activePortfolio!.portfolio_id, signal), [activePortfolio?.portfolio_id], {
+    enabled: activeIsOnServer && !serverPortfolios.loading,
+  });
+  const rebalanceAction = useAction((portfolioId: string, signal) => applyRebalance(portfolioId, signal));
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null);
+
+  const handleCreatePortfolio = async (data: { name: string; capital: number; riskPersona: RiskPersona }) => {
+    if (isAuthenticated) {
+      // The server builds the portfolio, so it exists on every device the user signs in on
+      // A failure reaches the create sheet, which shows its message
+      const created = await activatePortfolio({
+        name: data.name,
+        capital: data.capital,
+        horizon: "6M",
+        risk_persona: data.riskPersona,
+      });
+      setPortfolios([...typedPortfolios, created as PortfolioData]);
+      setActivePortfolioId(created.portfolio_id);
+      return;
+    }
+    // A guest's goal lives on this device only: it starts as cash, and Grow fills it with a real basket
     const newPortfolio: PortfolioData = {
       portfolio_id: `${LOCAL_PORTFOLIO_PREFIX}${Date.now()}`,
       name: data.name,
@@ -97,31 +110,35 @@ export const PortfolioPage: React.FC = () => {
   };
 
   // Handle portfolio deletion
-  const handleDeleteActivePortfolio = () => {
+  const handleDeleteActivePortfolio = async () => {
     if (!activePortfolio) return;
     const confirmDelete = window.confirm(
       `Are you sure you want to delete "${activePortfolio.name}"? This action cannot be undone.`
     );
     if (!confirmDelete) return;
 
-    if (!activePortfolio.portfolio_id.startsWith(LOCAL_PORTFOLIO_PREFIX)) {
-      rememberDeletedPortfolio(activePortfolio.portfolio_id);
+    setDeleteError(null);
+    if (activeIsOnServer) {
+      try {
+        await deletePortfolio(activePortfolio.portfolio_id);
+      } catch (error) {
+        // Already gone on the server (deleted on another device): the list should drop it too
+        const alreadyGone = error instanceof ApiError && error.status === 404;
+        if (!alreadyGone) {
+          if (error instanceof ApiError) setDeleteError(error);
+          return;
+        }
+      }
     }
-
-    const remaining = typedPortfolios.filter(
-      (p) => p.portfolio_id !== activePortfolio.portfolio_id
-    );
-    setPortfolios(remaining);
+    setPortfolios(typedPortfolios.filter((p) => p.portfolio_id !== activePortfolio.portfolio_id));
   };
 
-  // Applying a rebalance only dismisses the alert on this device
-  const handleApplyRebalance = () => {
+  const handleApplyRebalance = async () => {
     if (!activePortfolio) return;
-    setPortfolios(
-      typedPortfolios.map((p) =>
-        p.portfolio_id === activePortfolio.portfolio_id ? { ...p, rebalance_alert: undefined } : p
-      )
-    );
+    const updated = await rebalanceAction.run(activePortfolio.portfolio_id);
+    if (!updated) return;
+    setPortfolios(typedPortfolios.map((p) => (p.portfolio_id === updated.portfolio_id ? (updated as PortfolioData) : p)));
+    rebalance.refetch();
   };
 
   const hasRealPortfolios = typedPortfolios.length > 0;
@@ -211,25 +228,45 @@ export const PortfolioPage: React.FC = () => {
           />
           {hasRealPortfolios && (
             <p className="text-xs text-ink-muted text-center pb-4 -mt-3">
-              Showing the portfolios saved on this device.
+              Showing the portfolios loaded earlier.
             </p>
           )}
         </div>
       )}
 
+      {deleteError && (
+        <div className="rounded-card bg-paper-2 border border-rule">
+          <AsyncState loading={false} error={deleteError} onRetry={handleDeleteActivePortfolio} urgent compact />
+        </div>
+      )}
+
       {/* Main Content Area */}
-      {!hasRealPortfolios || !activePortfolio ? (
+      {isAuthenticated && serverPortfolios.loading && !hasRealPortfolios ? (
+        <AsyncState loading error={null} compact />
+      ) : !hasRealPortfolios || !activePortfolio ? (
         <DemoPortfolio onNavigateToGrow={() => navigate("/grow")} />
       ) : (
         <div className="space-y-5">
           {/* Rebalance Banner if triggered */}
-          {activePortfolio.rebalance_alert?.is_rebalance_recommended && (
+          {rebalance.data?.is_rebalance_recommended && (
             <RebalanceBanner
               portfolioId={activePortfolio.portfolio_id}
               isRebalanceRecommended={true}
-              triggerReason={activePortfolio.rebalance_alert.trigger_reason}
+              triggerReason={rebalance.data.trigger_reason}
               onApplyRebalance={handleApplyRebalance}
+              isApplying={rebalanceAction.loading}
+              estimatedRebalanceOrders={rebalance.data.items
+                .filter((item) => item.shares_diff !== 0)
+                .map((item) => ({
+                  symbol: item.symbol,
+                  action: item.action,
+                  shares: Math.abs(item.shares_diff),
+                  price: item.current_price,
+                }))}
             />
+          )}
+          {rebalanceAction.error && (
+            <AsyncState loading={false} error={rebalanceAction.error} onRetry={handleApplyRebalance} urgent compact />
           )}
 
           {/* Hero Metric Card and Compounding Trajectory Chart in 12-col Bento summary split */}

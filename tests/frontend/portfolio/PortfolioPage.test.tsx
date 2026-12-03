@@ -7,6 +7,7 @@ import { DEMO_HOLDINGS } from "../../../src/frontend/components/portfolio/demoPo
 import type { CompoundingResponse } from "../../../src/frontend/api/types";
 import { apiError, callsTo, mockApi, mockApiOffline } from "../support/mockApi";
 import { PORTFOLIO } from "../support/fixtures";
+import { signInAs, signedOutGuest } from "../support/auth";
 
 const COMPOUNDING: CompoundingResponse = {
   initial_lump_sum: 205000,
@@ -72,8 +73,7 @@ const renderPage = () =>
 
 describe("PortfolioPage", () => {
   beforeEach(() => {
-    localStorage.clear();
-    useAppStore.setState({ portfolios: [], activePortfolioId: null });
+    signedOutGuest();
     mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": COMPOUNDING });
   });
 
@@ -93,13 +93,13 @@ describe("PortfolioPage", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/grow");
   });
 
-  it("renders a saved portfolio, with the compounding projection the server computed", async () => {
-    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
-    const fetchMock = mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": COMPOUNDING });
+  it("renders a signed-in user's portfolio from the server, with the compounding projection the server computed", async () => {
+    signInAs();
+    const fetchMock = mockApi({ "GET /api/portfolios": [realPortfolio], "POST /api/portfolio/compounding": COMPOUNDING });
     renderPage();
 
+    expect(await screen.findByText(/Retirement 2050/i)).toBeInTheDocument();
     expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
     expect(screen.getByText("₹2,05,000")).toBeInTheDocument();
     await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding")).toHaveLength(1));
     expect(callsTo(fetchMock, "POST /api/portfolio/compounding")[0].body).toEqual({
@@ -110,36 +110,87 @@ describe("PortfolioPage", () => {
   });
 
   it("shows an offline state, not a made-up projection, when the compounding request fails", async () => {
-    useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
-    mockApi({ "GET /api/portfolios": [], "POST /api/portfolio/compounding": apiError(500, "Projection engine is down.") });
+    signInAs();
+    mockApi({ "GET /api/portfolios": [realPortfolio], "POST /api/portfolio/compounding": apiError(500, "Projection engine is down.") });
     renderPage();
     expect(await screen.findByText("Projection engine is down.")).toBeInTheDocument();
     expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
   });
 
-  it("tells the reader the server cannot be reached while still showing portfolios saved on this device", async () => {
+  it("tells a signed-in reader the server cannot be reached while still showing the portfolios loaded earlier", async () => {
+    signInAs();
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
     mockApiOffline();
     renderPage();
     expect((await screen.findAllByText("Can't reach the QuantNiti server")).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Showing the portfolios saved on this device/i)).toBeInTheDocument();
+    expect(screen.getByText(/Showing the portfolios loaded earlier/i)).toBeInTheDocument();
     expect(screen.getByText(/Retirement 2050/i)).toBeInTheDocument();
   });
 
-  it("shows the offline notice above the demo when nothing is saved and the server is down", async () => {
+  it("shows the offline notice above the demo when a signed-in user has nothing loaded and the server is down", async () => {
+    signInAs();
     mockApiOffline();
     renderPage();
     expect(await screen.findByText("Can't reach the QuantNiti server")).toBeInTheDocument();
     expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
   });
 
-  it("merges the portfolios the server holds with those saved on this device", async () => {
+  it("a signed-in user's list is exactly what the server holds: nothing from the device is merged in", async () => {
+    signInAs();
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
     mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
     renderPage();
     await waitFor(() =>
-      expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([PORTFOLIO.portfolio_id, "port_real_1"])
+      expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([PORTFOLIO.portfolio_id])
     );
+    expect(useAppStore.getState().activePortfolioId).toBe(PORTFOLIO.portfolio_id);
+  });
+
+  it("a guest never asks the server for portfolios and sees no error", async () => {
+    const fetchMock = mockApi({});
+    renderPage();
+    await act(async () => {});
+    expect(callsTo(fetchMock, "GET /api/portfolios")).toHaveLength(0);
+    expect(screen.queryByText(/Can't reach/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
+  });
+
+  it("a signed-in user's new goal is created by the server and listed from its answer", async () => {
+    signInAs();
+    const created = { ...PORTFOLIO, portfolio_id: "port_new_1", name: "Dream House" };
+    const fetchMock = mockApi({
+      "GET /api/portfolios": [],
+      "POST /api/portfolios/activate": created,
+      "POST /api/portfolio/compounding": COMPOUNDING,
+    });
+    renderPage();
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    fireEvent.change(screen.getByLabelText(/Portfolio \/ Goal Name/i), { target: { value: "Dream House" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Virtual Portfolio/i }));
+
+    await waitFor(() => expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual(["port_new_1"]));
+    expect(callsTo(fetchMock, "POST /api/portfolios/activate")[0].body).toMatchObject({
+      name: "Dream House",
+      capital: 100000,
+      horizon: "6M",
+      risk_persona: "Balanced",
+    });
+    expect(callsTo(fetchMock, "POST /api/portfolios/activate")[0].body).not.toHaveProperty("basket_id");
+    // The server's portfolio is never written to this device
+    expect(localStorage.getItem("quantniti_portfolios")).toBeNull();
+  });
+
+  it("a failed create shows the server's message in the sheet and lists nothing", async () => {
+    signInAs();
+    mockApi({ "GET /api/portfolios": [], "POST /api/portfolios/activate": apiError(503, "Live market data is unavailable right now.") });
+    renderPage();
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /New Goal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Create Virtual Portfolio/i }));
+    expect(await screen.findByText("Live market data is unavailable right now.")).toBeInTheDocument();
+    expect(useAppStore.getState().portfolios).toEqual([]);
   });
 
   it("a new goal is saved on this device as cash with no holdings, and is never sent to the server", async () => {
@@ -160,7 +211,8 @@ describe("PortfolioPage", () => {
     expect(created.pnl_1d).toBe(0);
     expect(screen.queryByText(/This is a demo portfolio/i)).not.toBeInTheDocument();
     expect(screen.getByText(/No holdings in this portfolio yet/i)).toBeInTheDocument();
-    expect(callsTo(fetchMock, "POST /api/portfolios")).toHaveLength(0);
+    expect(callsTo(fetchMock, "POST /api/portfolios/activate")).toHaveLength(0);
+    expect(callsTo(fetchMock, "GET /api/portfolios")).toHaveLength(0);
 
     // the projection for a device-only goal does not name a server portfolio
     await waitFor(() => expect(callsTo(fetchMock, "POST /api/portfolio/compounding")).toHaveLength(1));
@@ -189,27 +241,84 @@ describe("PortfolioPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("a server portfolio deleted on this device does not come back from the next server fetch", async () => {
+  it("deleting a signed-in user's portfolio deletes it on the server, so it stays gone on the next visit", async () => {
     vi.spyOn(window, "confirm").mockImplementation(() => true);
-    mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
+    signInAs();
+    const portfolioList: unknown[] = [PORTFOLIO];
+    const fetchMock = mockApi({
+      "GET /api/portfolios": () => portfolioList,
+      [`DELETE /api/portfolios/${PORTFOLIO.portfolio_id}`]: () => {
+        portfolioList.length = 0;
+        return { deleted: true, portfolio_id: PORTFOLIO.portfolio_id };
+      },
+      "POST /api/portfolio/compounding": COMPOUNDING,
+    });
     const first = renderPage();
     expect(await screen.findByText(PORTFOLIO.name)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Delete Portfolio/i }));
     await waitFor(() => expect(useAppStore.getState().portfolios).toHaveLength(0));
+    expect(callsTo(fetchMock, `DELETE /api/portfolios/${PORTFOLIO.portfolio_id}`)).toHaveLength(1);
     first.unmount();
 
-    // Visiting the page again fetches the server list, which still holds the portfolio
-    const fetchMock = mockApi({ "GET /api/portfolios": [PORTFOLIO], "POST /api/portfolio/compounding": COMPOUNDING });
+    // Visiting again asks the server, which no longer holds it; no device-side list of deleted ids is involved
     renderPage();
-    await waitFor(() => expect(callsTo(fetchMock, "GET /api/portfolios")).not.toHaveLength(0));
     await act(async () => {});
     expect(useAppStore.getState().portfolios).toHaveLength(0);
     expect(screen.getByText(/This is a demo portfolio/i)).toBeInTheDocument();
+    expect(localStorage.getItem("quantniti_deleted_portfolio_ids")).toBeNull();
     vi.restoreAllMocks();
   });
 
+  it("keeps the portfolio and says so when the server cannot delete it", async () => {
+    vi.spyOn(window, "confirm").mockImplementation(() => true);
+    signInAs();
+    mockApi({
+      "GET /api/portfolios": [PORTFOLIO],
+      [`DELETE /api/portfolios/${PORTFOLIO.portfolio_id}`]: apiError(500, "Could not delete right now."),
+      "POST /api/portfolio/compounding": COMPOUNDING,
+    });
+    renderPage();
+    expect(await screen.findByText(PORTFOLIO.name)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Delete Portfolio/i }));
+    expect(await screen.findByText("Could not delete right now.")).toBeInTheDocument();
+    expect(useAppStore.getState().portfolios).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it("offers the rebalance the server recommends and applies it through the server", async () => {
+    signInAs();
+    const rebalanced = { ...PORTFOLIO, name: "Rebalanced" };
+    let recommended = true;
+    const fetchMock = mockApi({
+      "GET /api/portfolios": [PORTFOLIO],
+      [`GET /api/portfolio/${PORTFOLIO.portfolio_id}/rebalance`]: () => ({
+        portfolio_id: PORTFOLIO.portfolio_id,
+        is_rebalance_recommended: recommended,
+        previous_regime: "Low-Volatility Bull",
+        new_regime: "High-Volatility Bear",
+        trigger_reason: "The regime moved to Bear.",
+        summary: "",
+        items: [],
+        estimated_friction_inr: 0,
+        friction_bps: 0,
+      }),
+      [`POST /api/portfolio/${PORTFOLIO.portfolio_id}/rebalance/apply`]: () => {
+        recommended = false;
+        return rebalanced;
+      },
+      "POST /api/portfolio/compounding": COMPOUNDING,
+    });
+    renderPage();
+    expect(await screen.findByText("The regime moved to Bear.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Apply Rebalance/i }));
+    await waitFor(() => expect(useAppStore.getState().portfolios[0].name).toBe("Rebalanced"));
+    expect(callsTo(fetchMock, `POST /api/portfolio/${PORTFOLIO.portfolio_id}/rebalance/apply`)).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText("The regime moved to Bear.")).not.toBeInTheDocument());
+  });
+
   it("projects compounding from the server's valuation when a refresh changes it under the same id", async () => {
+    signInAs();
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
     const refreshed = { ...realPortfolio, current_value: 212345 };
     const fetchMock = mockApi({ "GET /api/portfolios": [refreshed], "POST /api/portfolio/compounding": COMPOUNDING });
@@ -222,6 +331,7 @@ describe("PortfolioPage", () => {
 
   it("follows ticks for a symbol the server swapped in at the same holdings count", async () => {
     const { marketStream } = await import("../../../src/frontend/services/marketStream");
+    signInAs();
     useAppStore.setState({ portfolios: [realPortfolio], activePortfolioId: "port_real_1" });
     const swapped = { ...realPortfolio, holdings: [...realPortfolio.holdings.slice(0, 2), { ...DEMO_HOLDINGS[3] }] };
     mockApi({ "GET /api/portfolios": [swapped], "POST /api/portfolio/compounding": COMPOUNDING });

@@ -6,6 +6,7 @@ import { GrowPage } from "../../../../src/frontend/pages/GrowPage";
 import { useAppStore } from "../../../../src/frontend/store/useAppStore";
 import { apiError, callsTo, mockApi, mockApiOffline } from "../../support/mockApi";
 import { BASKET, PORTFOLIO } from "../../support/fixtures";
+import { signInAs, signedOutGuest } from "../../support/auth";
 import type { ReviewsListResponse } from "../../../../src/frontend/api/types";
 
 const NO_REVIEWS: ReviewsListResponse = {
@@ -39,7 +40,8 @@ async function generateBasket(user: ReturnType<typeof userEvent.setup>) {
 
 describe("Grow guided flow and results", () => {
   beforeEach(() => {
-    localStorage.clear();
+    signedOutGuest();
+    signInAs();
     useAppStore.setState({
       capital: 50000,
       horizon: "6M",
@@ -190,6 +192,31 @@ describe("Grow guided flow and results", () => {
     });
     expect(useAppStore.getState().portfolios.map((p) => p.portfolio_id)).toEqual([PORTFOLIO.portfolio_id]);
     expect(useAppStore.getState().activePortfolioId).toBe(PORTFOLIO.portfolio_id);
+  });
+
+  it("a guest is asked to sign up to track a basket, and nothing is sent to the portfolio endpoints", async () => {
+    signedOutGuest();
+    useAppStore.setState({ currentBasket: BASKET });
+    const user = userEvent.setup();
+    const fetchMock = mockApi(routes());
+    renderGrow();
+
+    await user.click(await screen.findByRole("button", { name: /sign up to track this basket/i }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/signup"));
+    expect(callsTo(fetchMock, "POST /api/portfolios/activate")).toHaveLength(0);
+    expect(useAppStore.getState().portfolios).toEqual([]);
+  });
+
+  it("changing the persona on Grow saves it to the account", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({ ...routes(), "PUT /api/auth/me/persona": { id: "user-a", is_guest: false } });
+    renderGrow();
+    await user.click(screen.getByRole("button", { name: /continue to horizon/i }));
+    await user.click(await screen.findByRole("button", { name: /continue to persona/i }));
+    await user.click(await screen.findByRole("button", { name: /aggressive/i }));
+    await waitFor(() => expect(callsTo(fetchMock, "PUT /api/auth/me/persona")).toHaveLength(1));
+    expect(callsTo(fetchMock, "PUT /api/auth/me/persona")[0].body).toEqual({ persona: "Aggressive" });
+    expect(useAppStore.getState().riskPersona).toBe("Aggressive");
   });
 
   it("does not pretend a portfolio was created when activation fails: shows the error, saves nothing, stays on Grow", async () => {

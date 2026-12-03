@@ -15,7 +15,8 @@ import { Step5DeepDive } from "../components/grow/Step5DeepDive";
 import { GrowSkeleton } from "../components/grow/GrowSkeleton";
 import { GrowStepHeader } from "../components/grow/GrowStepHeader";
 import { SlideDirection, StepSlide } from "../components/grow/StepSlide";
-import { activatePortfolio, recommendBasket } from "../api/endpoints";
+import { activatePortfolio, recommendBasket, savePersona } from "../api/endpoints";
+import type { RiskPersona } from "../store/useAppStore";
 import { useAction } from "../hooks/useAction";
 
 export function GrowPage() {
@@ -31,6 +32,7 @@ export function GrowPage() {
   const portfolios = useAppStore((s) => s.portfolios);
   const setPortfolios = useAppStore((s) => s.setPortfolios);
   const setActivePortfolioId = useAppStore((s) => s.setActivePortfolioId);
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
 
   const activeBasket = currentBasket;
 
@@ -43,6 +45,12 @@ export function GrowPage() {
       signal
     )
   );
+  // The persona chosen here is the account's persona too; the screen already shows it, so a failed save is not blocking
+  const handlePersonaChange = (persona: RiskPersona) => {
+    setRiskPersona(persona);
+    if (isAuthenticated) savePersona(persona).catch(() => undefined);
+  };
+  const trackLabel = isAuthenticated ? undefined : "Sign up to track this basket";
   const isLoading = generation.loading;
   const error = generation.error ?? activation.error;
 
@@ -67,6 +75,11 @@ export function GrowPage() {
   // The server creates a portfolio per call, so a second press while one is pending must not send another
   const activationPending = useRef(false);
   const handleTrackInPortfolio = async () => {
+    // Portfolios an account holds live on the server; a guest has no account to hold one
+    if (!isAuthenticated) {
+      navigate("/signup");
+      return;
+    }
     if (!activeBasket || activationPending.current) return;
     activationPending.current = true;
     const portfolio = await activation.run(activeBasket.basket_id).finally(() => {
@@ -129,7 +142,7 @@ export function GrowPage() {
               <StepSlide key="step-3" direction={slideDirection} className="space-y-4">
                 <Step3Persona
                   riskPersona={riskPersona}
-                  onPersonaChange={setRiskPersona}
+                  onPersonaChange={handlePersonaChange}
                   onNext={handleGenerateBasket}
                   onBack={() => goToStep(2)}
                 />
@@ -142,6 +155,7 @@ export function GrowPage() {
                   basket={activeBasket}
                   onTrackInPortfolio={handleTrackInPortfolio}
                   isTracking={activation.loading}
+                  trackLabel={trackLabel}
                   onSeeDeepDive={() => goToStep(5)}
                   onBackToWizard={() => goToStep(1)}
                 />
@@ -155,6 +169,7 @@ export function GrowPage() {
                   onBackToResults={() => goToStep(4)}
                   onTrackInPortfolio={handleTrackInPortfolio}
                   isTracking={activation.loading}
+                  trackLabel={trackLabel}
                 />
               </StepSlide>
             )}
