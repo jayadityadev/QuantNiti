@@ -1,37 +1,25 @@
-"""Database module for QuantNiti."""
+"""Database package for QuantNiti: one engine, one Base, one schema (Alembic)."""
 
 from app.db.base import Base
-from app.db.models import (
-    BasketHolding,
-    PaperTradeOrder,
-    PortfolioBasket,
-    RiskCalibration,
-    User,
-    Workspace,
-)
 from app.db.session import (
-    AsyncSessionLocal,
     DATABASE_URL,
-    create_engine_for_url,
+    SessionLocal,
+    create_db_engine,
+    create_schema,
     engine,
     get_db,
-    init_db,
+    make_session_factory,
     normalize_database_url,
 )
 
 __all__ = [
     "Base",
-    "User",
-    "Workspace",
-    "PortfolioBasket",
-    "BasketHolding",
-    "RiskCalibration",
-    "PaperTradeOrder",
-    "engine",
-    "AsyncSessionLocal",
     "DATABASE_URL",
+    "SessionLocal",
+    "create_db_engine",
+    "create_schema",
+    "engine",
     "get_db",
-    "init_db",
+    "make_session_factory",
     "normalize_database_url",
-    "create_engine_for_url",
 ]

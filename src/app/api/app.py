@@ -26,7 +26,7 @@ from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
 from app.schemas.forecast import ExploreStockSummary
 from app.data.service import MarketDataService
-from app.db import init_db
+from app.db.migrate import upgrade_to_head
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
 from app.ml.backtest.service import BacktestService
@@ -52,10 +52,14 @@ def create_app(
     """Create and configure the FastAPI application instance."""
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI):
+        logger = logging.getLogger("uvicorn.error")
         try:
-            await init_db()
+            # Blocking, runs once before the server accepts requests.
+            upgrade_to_head()
         except Exception as exc:
-            logging.getLogger("uvicorn.error").warning(f"Database auto-init on startup skipped or failed: {exc}")
+            logger.error("Database migration failed: %s", type(exc).__name__)
+            if settings.environment == "production":
+                raise
         yield
 
     app = FastAPI(

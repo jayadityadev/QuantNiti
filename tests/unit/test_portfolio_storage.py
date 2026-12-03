@@ -1,6 +1,7 @@
 """Unit tests for SQLite Relational Multi-Portfolio Storage (Ticket #19)."""
 
 import pytest
+from sqlalchemy import inspect
 from app.schemas.regime import MarketRegimeType
 from app.schemas.basket import RiskPersona
 from app.schemas.portfolio import BenchmarkComparisonLive, PortfolioHolding, PortfolioState
@@ -10,9 +11,9 @@ from app.data.storage import (
 
 
 @pytest.fixture
-def repo():
-    """Create in-memory SQLite PortfolioRepository."""
-    return PortfolioRepository(database_url="sqlite:///:memory:")
+def repo(session_factory):
+    """PortfolioRepository on a private migrated SQLite database."""
+    return PortfolioRepository(session_factory)
 
 
 @pytest.fixture
@@ -82,7 +83,7 @@ def sample_portfolio_state():
 
 def test_portfolio_schema_creation(repo):
     """Verify that portfolios, holdings, transactions, and daily_snapshots tables are created."""
-    tables = repo.get_table_names()
+    tables = inspect(repo.SessionLocal.kw["bind"]).get_table_names()
     assert "portfolios" in tables
     assert "holdings" in tables
     assert "transactions" in tables

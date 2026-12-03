@@ -14,12 +14,11 @@ from app.ml.reviews.service import ReviewService
 
 
 @pytest.fixture
-def test_app(tmp_path):
+def test_app(tmp_path, session_factory):
     cache = ParquetMarketCache(cache_dir=tmp_path / "cache")
     provider = MockDataProvider()
     service = MarketDataService(provider=provider, cache=cache)
-    db_path = tmp_path / "test_api_reviews.db"
-    repo = ReviewRepository(database_url=f"sqlite:///{db_path}")
+    repo = ReviewRepository(session_factory)
     agent = ReviewVerificationAgent(default_basket_return=12.8)
     review_svc = ReviewService(repository=repo, agent=agent)
 
@@ -40,7 +39,8 @@ async def test_get_reviews_endpoint(test_app):
         assert data["target_id"] == "balanced_6m"
         assert "summary" in data
         assert "reviews" in data
-        assert data["summary"]["total_reviews"] >= 1
+        assert data["summary"]["total_reviews"] == 0  # no seeded demo reviews
+        assert data["reviews"] == []
         assert "average_rating" in data["summary"]
 
 

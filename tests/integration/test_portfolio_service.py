@@ -99,7 +99,7 @@ def test_get_nonexistent_portfolio_raises_error(portfolio_service: PortfolioServ
         portfolio_service.get_portfolio("nonexistent_id_999")
 
 
-def test_delete_during_refresh_does_not_resurrect_portfolio(tmp_path):
+def test_delete_during_refresh_does_not_resurrect_portfolio(tmp_path, session_factory):
     """GET refresh and DELETE run in the threadpool; a delete issued while a refresh is
     fetching quotes must not be undone by the refresh's save (save is an upsert)."""
     import threading
@@ -111,7 +111,7 @@ def test_delete_during_refresh_does_not_resurrect_portfolio(tmp_path):
     market_svc = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=tmp_path / "c"))
     service = PortfolioService(
         market_service=market_svc,
-        repository=PortfolioRepository(f"sqlite:///{tmp_path / 'p.db'}"),
+        repository=PortfolioRepository(session_factory),
     )
     portfolio = service.create_portfolio(
         CreatePortfolioRequest(name="Race", capital=50000.0, horizon="6M", risk_persona=RiskPersona.BALANCED)

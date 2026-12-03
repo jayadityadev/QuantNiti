@@ -1,7 +1,5 @@
 """Health check routes."""
 
-import asyncio
-
 from fastapi import APIRouter
 from sqlalchemy import text
 
@@ -11,7 +9,7 @@ router = APIRouter(tags=["Health"])
 
 
 def database_backend() -> str:
-    """Dialect of the configured async engine ("postgresql" or "sqlite"), never the URL."""
+    """Dialect of the configured engine ("postgresql" or "sqlite"), never the URL."""
     return db_session.engine.dialect.name
 
 
@@ -26,16 +24,12 @@ def health_check():
 
 
 @router.get("/health/db")
-async def database_health_check():
+def database_health_check():
     """Run SELECT 1 against the configured database and report connectivity."""
     result = {"database": database_backend(), "connected": False}
-
-    async def ping() -> None:
-        async with db_session.engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-
     try:
-        await asyncio.wait_for(ping(), timeout=10)
+        with db_session.engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
         result["connected"] = True
     except Exception as exc:
         result["error"] = type(exc).__name__

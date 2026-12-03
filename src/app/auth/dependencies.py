@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.auth.security import decode_token
 from app.db.models import User
@@ -20,9 +20,9 @@ oauth2_scheme = OAuth2PasswordBearer(
 )
 
 
-async def get_current_user(
+def get_current_user(
     token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ) -> User:
     """Strict authentication dependency requiring a valid Bearer JWT.
 
@@ -51,7 +51,7 @@ async def get_current_user(
         raise credentials_exception
 
     stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
+    result = db.execute(stmt)
     user = result.scalar_one_or_none()
 
     if user is None:
@@ -66,9 +66,9 @@ async def get_current_user(
     return user
 
 
-async def get_user_or_guest(
+def get_user_or_guest(
     token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Guest fallback for write routes: None without a token, 401 for a bad one.
 
@@ -77,12 +77,12 @@ async def get_user_or_guest(
     """
     if not token:
         return None
-    return await get_current_user(token=token, db=db)
+    return get_current_user(token=token, db=db)
 
 
-async def get_optional_user(
+def get_optional_user(
     token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Frictionless guest preview fallback dependency.
 
@@ -102,7 +102,7 @@ async def get_optional_user(
             return None
 
         stmt = select(User).where(User.id == user_id)
-        result = await db.execute(stmt)
+        result = db.execute(stmt)
         user = result.scalar_one_or_none()
 
         if user and user.is_active:

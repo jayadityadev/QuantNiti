@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_optional_user
 from app.auth.security import (
@@ -107,16 +107,16 @@ class MeResponse(BaseModel):
 
 
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-async def register(
+def register(
     payload: RegisterRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Register a new user and automatically provision an isolated default workspace."""
     clean_email = payload.email.strip().lower()
 
     # Check if user already exists
     stmt = select(User).where(User.email == clean_email)
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     existing_user = res.scalar_one_or_none()
 
     if existing_user:
@@ -134,7 +134,7 @@ async def register(
         is_active=True,
     )
     db.add(user)
-    await db.flush()  # populate user.id
+    db.flush()  # populate user.id
 
     # Auto-provision default workspace
     ws_name = f"{user.full_name or 'Personal'}'s Workspace"
@@ -144,7 +144,7 @@ async def register(
         is_default=True,
     )
     db.add(workspace)
-    await db.flush()  # populate workspace.id
+    db.flush()  # populate workspace.id
 
     # Auto-provision default Risk Calibration
     risk_cal = RiskCalibration(
@@ -164,7 +164,7 @@ async def register(
         risk_persona="Moderate",
     )
     db.add(basket)
-    await db.flush()  # populate basket.id
+    db.flush()  # populate basket.id
 
     # Add standard default holdings (grounded in Indian equity & commodity universe)
     holdings = [
@@ -173,7 +173,7 @@ async def register(
         BasketHolding(basket_id=basket.id, symbol="GOLDBEES", target_weight=0.25, actual_shares=275, avg_price=102.2),
     ]
     db.add_all(holdings)
-    await db.commit()
+    db.commit()
 
     # Generate JWT pair
     access_token = create_access_token(subject=user.id, extra_claims={"email": user.email})
@@ -189,15 +189,15 @@ async def register(
 
 
 @router.post("/auth/login", response_model=AuthResponse)
-async def login(
+def login(
     payload: LoginRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Authenticate with email and password to receive JWT credentials."""
     clean_email = payload.email.strip().lower()
 
     stmt = select(User).where(User.email == clean_email)
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     user = res.scalar_one_or_none()
 
     if not user or not verify_password(payload.password, user.hashed_password):
@@ -215,7 +215,7 @@ async def login(
 
     # Fetch default workspace
     ws_stmt = select(Workspace).where(Workspace.user_id == user.id, Workspace.is_default == True)
-    ws_res = await db.execute(ws_stmt)
+    ws_res = db.execute(ws_stmt)
     workspace = ws_res.scalar_one_or_none()
 
     access_token = create_access_token(subject=user.id, extra_claims={"email": user.email})
@@ -231,9 +231,9 @@ async def login(
 
 
 @router.post("/auth/refresh", response_model=TokenRefreshResponse)
-async def refresh_token(
+def refresh_token(
     payload: RefreshRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Exchange a valid refresh token for a new access token and refresh token."""
     try:
@@ -258,7 +258,7 @@ async def refresh_token(
         )
 
     stmt = select(User).where(User.id == user_id)
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     user = res.scalar_one_or_none()
 
     if not user or not user.is_active:
@@ -278,15 +278,15 @@ async def refresh_token(
 
 
 @router.get("/auth/me", response_model=MeResponse)
-async def get_me(
+def get_me(
     user: Optional[User] = Depends(get_optional_user),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Retrieve current user profile and workspaces, with frictionless guest fallback."""
     if user is not None:
         # Load user workspaces
         ws_stmt = select(Workspace).where(Workspace.user_id == user.id)
-        ws_res = await db.execute(ws_stmt)
+        ws_res = db.execute(ws_stmt)
         workspaces = [w.to_dict() for w in ws_res.scalars().all()]
 
         return MeResponse(

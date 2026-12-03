@@ -30,7 +30,6 @@ def load_env(path: Path = REPO_ROOT / ".env") -> Dict[str, str]:
 _ENV_VARS = {
     "environment": "ENVIRONMENT",
     "database_url": "DATABASE_URL",
-    "sqlite_url": "SQLITE_URL",
     "gemini_api_key": "GEMINI_API_KEY",
     "jwt_secret_file": "JWT_SECRET_FILE",
     "jwt_algorithm": "JWT_ALGORITHM",
@@ -53,9 +52,8 @@ class Settings(BaseModel):
     default_vix_baseline: float = 16.80
     rbi_repo_rate: float = 0.055  # 5.50% RBI Repo Rate
 
-    # Database Configuration (Neon PostgreSQL with SQLite fallback; empty DATABASE_URL means SQLite)
+    # Database Configuration (Neon PostgreSQL; empty DATABASE_URL means the SQLite file in data_dir)
     database_url: Optional[str] = None
-    sqlite_url: str = "sqlite+aiosqlite:///./quantniti.db"
 
     gemini_api_key: Optional[str] = None
 

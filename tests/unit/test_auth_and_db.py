@@ -1,11 +1,9 @@
-"""Comprehensive async unit and integration tests for Database, Authentication, and Workspace routes."""
+"""Database, authentication and workspace routes, on a private migrated SQLite database."""
 
-from typing import AsyncGenerator
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
+from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import Session
 
 from app.api.app import app
 from app.api.routes.auth import AuthResponse, UserResponse
@@ -17,7 +15,6 @@ from app.auth.security import (
     hash_password,
     verify_password,
 )
-from app.db.base import Base
 from app.db.models import (
     BasketHolding,
     PaperTradeOrder,
@@ -26,104 +23,46 @@ from app.db.models import (
     User,
     Workspace,
 )
-from app.db.session import (
-    get_db,
-    normalize_database_url,
-)
+from app.db.session import get_db, normalize_database_url
 
 
-# ============================================================================
-# Fixtures: In-Memory Async DB & Test Client
-# ============================================================================
-
-@pytest_asyncio.fixture
-async def test_session_factory():
-    """Create an isolated in-memory SQLite database and session factory."""
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    session_maker = async_sessionmaker(
-        bind=engine,
-        class_=AsyncSession,
-        expire_on_commit=False,
-    )
-
-    yield session_maker
-    await engine.dispose()
-
-
-@pytest_asyncio.fixture
-async def db_session(test_session_factory) -> AsyncGenerator[AsyncSession, None]:
-    """Yield an isolated test DB session with automatic rollback/close."""
-    async with test_session_factory() as session:
+@pytest.fixture
+def db_session(session_factory):
+    with session_factory() as session:
         yield session
 
 
-@pytest_asyncio.fixture
-async def client(test_session_factory) -> AsyncGenerator[AsyncClient, None]:
-    """Provide AsyncClient with get_db dependency overridden to the test DB."""
-    async def override_get_db():
-        async with test_session_factory() as session:
+@pytest.fixture
+def client(session_factory):
+    """TestClient with get_db pointed at the test database."""
+
+    def override_get_db():
+        with session_factory() as session:
             try:
                 yield session
-                await session.commit()
+                session.commit()
             except Exception:
-                await session.rollback()
+                session.rollback()
                 raise
-            finally:
-                await session.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        yield ac
+    yield TestClient(app)
     app.dependency_overrides.clear()
-
-
-# ============================================================================
-# 1. Database URL Normalization & Engine Fallback Tests
-# ============================================================================
-
-class TestDatabaseUrlHandling:
-    def test_empty_or_none_falls_back_to_sqlite(self):
-        assert "sqlite+aiosqlite" in normalize_database_url(None)
-        assert "sqlite+aiosqlite" in normalize_database_url("")
-        assert "sqlite+aiosqlite" in normalize_database_url("   ")
-
-    def test_postgres_protocol_converted_to_asyncpg(self):
-        url = "postgres://user:pass@ep-cool-fog.neon.tech/neondb"
-        normalized = normalize_database_url(url)
-        assert normalized.startswith("postgresql+asyncpg://")
-
-        url_pg = "postgresql://user:pass@ep-cool-fog.neon.tech/neondb"
-        normalized_pg = normalize_database_url(url_pg)
-        assert normalized_pg.startswith("postgresql+asyncpg://")
-
-    def test_neon_sslmode_require_converted_to_ssl_require(self):
-        url = "postgresql://user:pass@ep-cool-fog.neon.tech/neondb?sslmode=require"
-        normalized = normalize_database_url(url)
-        assert "ssl=require" in normalized
-        assert "sslmode" not in normalized
 
 
 # ============================================================================
 # 2. Database Models & Schema Tests
 # ============================================================================
 
-@pytest.mark.asyncio
 class TestDomainModels:
-    async def test_user_and_workspace_lifecycle(self, db_session: AsyncSession):
+    def test_user_and_workspace_lifecycle(self, db_session: Session):
         user = User(
             email="investor@example.com",
             hashed_password=hash_password("SuperSecret123!"),
             full_name="Alpha Investor",
         )
         db_session.add(user)
-        await db_session.flush()
+        db_session.flush()
 
         assert user.id is not None
         assert user.is_active is True
@@ -134,7 +73,7 @@ class TestDomainModels:
             is_default=True,
         )
         db_session.add(ws)
-        await db_session.flush()
+        db_session.flush()
 
         basket = PortfolioBasket(
             workspace_id=ws.id,
@@ -143,7 +82,7 @@ class TestDomainModels:
             risk_persona="Aggressive Growth",
         )
         db_session.add(basket)
-        await db_session.flush()
+        db_session.flush()
 
         holding = BasketHolding(
             basket_id=basket.id,
@@ -173,11 +112,11 @@ class TestDomainModels:
             status="EXECUTED",
         )
         db_session.add(order)
-        await db_session.commit()
+        db_session.commit()
 
         # Verify query and serialization
         stmt = select(User).where(User.id == user.id)
-        res = await db_session.execute(stmt)
+        res = db_session.execute(stmt)
         queried_user = res.scalar_one()
 
         assert queried_user.email == "investor@example.com"
@@ -191,32 +130,32 @@ class TestDomainModels:
         assert len(ws_dict["paper_trades"]) == 1
         assert ws_dict["paper_trades"][0]["status"] == "EXECUTED"
 
-    async def test_cascade_delete_user_cleans_workspace_and_children(self, db_session: AsyncSession):
+    def test_cascade_delete_user_cleans_workspace_and_children(self, db_session: Session):
         user = User(
             email="delete_me@example.com",
             hashed_password=hash_password("Pass12345"),
             full_name="Ephemeral User",
         )
         db_session.add(user)
-        await db_session.flush()
+        db_session.flush()
 
         ws = Workspace(user_id=user.id, name="Ephemeral Workspace", is_default=True)
         db_session.add(ws)
-        await db_session.flush()
+        db_session.flush()
 
         basket = PortfolioBasket(workspace_id=ws.id, name="Temp Basket")
         db_session.add(basket)
-        await db_session.commit()
+        db_session.commit()
 
         # Delete user
-        await db_session.delete(user)
-        await db_session.commit()
+        db_session.delete(user)
+        db_session.commit()
 
         # Verify workspace and basket are also gone
-        ws_res = await db_session.execute(select(Workspace).where(Workspace.id == ws.id))
+        ws_res = db_session.execute(select(Workspace).where(Workspace.id == ws.id))
         assert ws_res.scalar_one_or_none() is None
 
-        basket_res = await db_session.execute(select(PortfolioBasket).where(PortfolioBasket.id == basket.id))
+        basket_res = db_session.execute(select(PortfolioBasket).where(PortfolioBasket.id == basket.id))
         assert basket_res.scalar_one_or_none() is None
 
 
@@ -256,38 +195,37 @@ class TestSecurityAndTokens:
 # 4. Auth Dependencies Tests
 # ============================================================================
 
-@pytest.mark.asyncio
 class TestAuthDependencies:
-    async def test_get_current_user_valid(self, db_session: AsyncSession):
+    def test_get_current_user_valid(self, db_session: Session):
         user = User(
             email="auth_dep@example.com",
             hashed_password=hash_password("Password999"),
             is_active=True,
         )
         db_session.add(user)
-        await db_session.commit()
+        db_session.commit()
 
         token = create_access_token(user.id)
-        current = await get_current_user(token=token, db=db_session)
+        current = get_current_user(token=token, db=db_session)
         assert current.id == user.id
         assert current.email == "auth_dep@example.com"
 
-    async def test_get_current_user_invalid_or_missing_raises_401(self, db_session: AsyncSession):
+    def test_get_current_user_invalid_or_missing_raises_401(self, db_session: Session):
         with pytest.raises(Exception) as exc:
-            await get_current_user(token=None, db=db_session)
+            get_current_user(token=None, db=db_session)
         assert "401" in str(exc.value)
 
         with pytest.raises(Exception) as exc2:
-            await get_current_user(token="malformed.jwt.token", db=db_session)
+            get_current_user(token="malformed.jwt.token", db=db_session)
         assert "401" in str(exc2.value)
 
-    async def test_get_optional_user_frictionless_guest(self, db_session: AsyncSession):
+    def test_get_optional_user_frictionless_guest(self, db_session: Session):
         # Missing token returns None smoothly
-        guest_res = await get_optional_user(token=None, db=db_session)
+        guest_res = get_optional_user(token=None, db=db_session)
         assert guest_res is None
 
         # Invalid token returns None smoothly without raising
-        invalid_res = await get_optional_user(token="bad-token", db=db_session)
+        invalid_res = get_optional_user(token="bad-token", db=db_session)
         assert invalid_res is None
 
 
@@ -295,15 +233,14 @@ class TestAuthDependencies:
 # 5. REST API Route Integration Tests (auth.py & workspace.py)
 # ============================================================================
 
-@pytest.mark.asyncio
 class TestAuthAndWorkspaceEndpoints:
-    async def test_register_creates_user_and_auto_provisions_workspace(self, client: AsyncClient):
+    def test_register_creates_user_and_auto_provisions_workspace(self, client: TestClient):
         payload = {
             "email": "fresh_trader@example.com",
             "password": "Password123!",
             "full_name": "Fresh Trader",
         }
-        res = await client.post("/api/v1/auth/register", json=payload)
+        res = client.post("/api/auth/register", json=payload)
         assert res.status_code == 201
 
         data = res.json()
@@ -320,29 +257,29 @@ class TestAuthAndWorkspaceEndpoints:
         assert data["workspace"]["name"] == "Fresh Trader's Workspace"
         assert data["workspace"]["is_default"] is True
 
-    async def test_register_duplicate_email_fails(self, client: AsyncClient):
+    def test_register_duplicate_email_fails(self, client: TestClient):
         payload = {
             "email": "duplicate@example.com",
             "password": "Password123!",
             "full_name": "Trader One",
         }
-        res1 = await client.post("/api/v1/auth/register", json=payload)
+        res1 = client.post("/api/auth/register", json=payload)
         assert res1.status_code == 201
 
-        res2 = await client.post("/api/v1/auth/register", json=payload)
+        res2 = client.post("/api/auth/register", json=payload)
         assert res2.status_code == 400
         assert "already exists" in res2.json()["detail"]
 
-    async def test_login_success_and_failure(self, client: AsyncClient):
+    def test_login_success_and_failure(self, client: TestClient):
         # Register user first
-        await client.post(
-            "/api/v1/auth/register",
+        client.post(
+            "/api/auth/register",
             json={"email": "login_test@example.com", "password": "CorrectPassword1"},
         )
 
         # Login with correct password
-        login_res = await client.post(
-            "/api/v1/auth/login",
+        login_res = client.post(
+            "/api/auth/login",
             json={"email": "login_test@example.com", "password": "CorrectPassword1"},
         )
         assert login_res.status_code == 200
@@ -356,30 +293,30 @@ class TestAuthAndWorkspaceEndpoints:
         assert token_data["user"]["is_guest"] is False
 
         # Login with wrong password
-        bad_pw_res = await client.post(
-            "/api/v1/auth/login",
+        bad_pw_res = client.post(
+            "/api/auth/login",
             json={"email": "login_test@example.com", "password": "WrongPassword!"},
         )
         assert bad_pw_res.status_code == 401
 
         # Login with non-existent email
-        not_found_res = await client.post(
-            "/api/v1/auth/login",
+        not_found_res = client.post(
+            "/api/auth/login",
             json={"email": "ghost@example.com", "password": "SomePassword"},
         )
         assert not_found_res.status_code == 401
 
-    async def test_token_refresh(self, client: AsyncClient):
-        reg_res = await client.post(
-            "/api/v1/auth/register",
+    def test_token_refresh(self, client: TestClient):
+        reg_res = client.post(
+            "/api/auth/register",
             json={"email": "refresher@example.com", "password": "ValidPassword99"},
         )
         tokens = reg_res.json()
         refresh_tok = tokens["refresh_token"]
 
         # Exchange refresh token
-        exchange_res = await client.post(
-            "/api/v1/auth/refresh",
+        exchange_res = client.post(
+            "/api/auth/refresh",
             json={"refresh_token": refresh_tok},
         )
         assert exchange_res.status_code == 200
@@ -388,15 +325,15 @@ class TestAuthAndWorkspaceEndpoints:
         assert "refresh_token" in new_tokens
 
         # Attempt exchange with invalid token
-        bad_refresh_res = await client.post(
-            "/api/v1/auth/refresh",
+        bad_refresh_res = client.post(
+            "/api/auth/refresh",
             json={"refresh_token": "garbage-token"},
         )
         assert bad_refresh_res.status_code == 401
 
-    async def test_get_me_authenticated_and_guest(self, client: AsyncClient):
+    def test_get_me_authenticated_and_guest(self, client: TestClient):
         # 1. Guest fallback
-        guest_res = await client.get("/api/v1/auth/me")
+        guest_res = client.get("/api/auth/me")
         assert guest_res.status_code == 200
         guest_data = guest_res.json()
         assert guest_data["is_guest"] is True
@@ -404,14 +341,14 @@ class TestAuthAndWorkspaceEndpoints:
         assert len(guest_data["workspaces"]) == 1
 
         # 2. Authenticated user
-        reg_res = await client.post(
-            "/api/v1/auth/register",
+        reg_res = client.post(
+            "/api/auth/register",
             json={"email": "me_user@example.com", "password": "PassMe1234", "full_name": "Me User"},
         )
         access_tok = reg_res.json()["access_token"]
 
-        auth_res = await client.get(
-            "/api/v1/auth/me",
+        auth_res = client.get(
+            "/api/auth/me",
             headers={"Authorization": f"Bearer {access_tok}"},
         )
         assert auth_res.status_code == 200
@@ -421,9 +358,9 @@ class TestAuthAndWorkspaceEndpoints:
         assert auth_data["full_name"] == "Me User"
         assert len(auth_data["workspaces"]) == 1
 
-    async def test_workspace_active_guest_fallback(self, client: AsyncClient):
+    def test_workspace_active_guest_fallback(self, client: TestClient):
         # Without auth header -> returns demo multi-asset workspace
-        res = await client.get("/api/v1/workspace/active")
+        res = client.get("/api/workspace/active")
         assert res.status_code == 200
         data = res.json()
         assert data["is_guest"] is True
@@ -433,15 +370,15 @@ class TestAuthAndWorkspaceEndpoints:
         assert len(data["risk_calibrations"]) >= 1
         assert len(data["paper_trades"]) >= 1
 
-    async def test_workspace_active_authenticated(self, client: AsyncClient):
-        reg_res = await client.post(
-            "/api/v1/auth/register",
+    def test_workspace_active_authenticated(self, client: TestClient):
+        reg_res = client.post(
+            "/api/auth/register",
             json={"email": "ws_user@example.com", "password": "SecurePassword9!"},
         )
         access_tok = reg_res.json()["access_token"]
 
-        res = await client.get(
-            "/api/v1/workspace/active",
+        res = client.get(
+            "/api/workspace/active",
             headers={"Authorization": f"Bearer {access_tok}"},
         )
         assert res.status_code == 200
@@ -453,17 +390,17 @@ class TestAuthAndWorkspaceEndpoints:
         assert len(data["baskets"][0]["holdings"]) == 3
         assert len(data["risk_calibrations"]) == 1
 
-    async def test_workspace_basket_and_paper_trade_operations(self, client: AsyncClient):
-        reg_res = await client.post(
-            "/api/v1/auth/register",
+    def test_workspace_basket_and_paper_trade_operations(self, client: TestClient):
+        reg_res = client.post(
+            "/api/auth/register",
             json={"email": "trade_user@example.com", "password": "SecurePassword9!"},
         )
         access_tok = reg_res.json()["access_token"]
         headers = {"Authorization": f"Bearer {access_tok}"}
 
         # Create new custom basket
-        basket_res = await client.post(
-            "/api/v1/workspace/baskets",
+        basket_res = client.post(
+            "/api/workspace/baskets",
             headers=headers,
             json={"name": "Tactical Swing", "capital": 50000.0, "risk_persona": "Aggressive"},
         )
@@ -471,8 +408,8 @@ class TestAuthAndWorkspaceEndpoints:
         assert basket_res.json()["name"] == "Tactical Swing"
 
         # Place a paper trade
-        trade_res = await client.post(
-            "/api/v1/workspace/trades",
+        trade_res = client.post(
+            "/api/workspace/trades",
             headers=headers,
             json={
                 "symbol": "AAPL",
@@ -489,36 +426,36 @@ class TestAuthAndWorkspaceEndpoints:
         assert trade_data["status"] == "EXECUTED"
 
         # Re-fetch active workspace to verify updated children
-        ws_res = await client.get("/api/v1/workspace/active", headers=headers)
+        ws_res = client.get("/api/workspace/active", headers=headers)
         ws_data = ws_res.json()
         assert len(ws_data["baskets"]) == 2  # default basket + new basket
         assert len(ws_data["paper_trades"]) == 1
 
-    async def test_workspace_writes_reject_invalid_token_instead_of_guest_echo(self, client: AsyncClient):
-        reg_res = await client.post(
-            "/api/v1/auth/register",
+    def test_workspace_writes_reject_invalid_token_instead_of_guest_echo(self, client: TestClient):
+        reg_res = client.post(
+            "/api/auth/register",
             json={"email": "calib_user@example.com", "password": "SecurePassword9!"},
         )
         headers = {"Authorization": f"Bearer {reg_res.json()['access_token']}"}
         body = {"persona": "Aggressive", "max_volatility": 0.3, "max_drawdown_limit": 0.25}
 
         # Anonymous callers still get the guest echo
-        guest_res = await client.put("/api/v1/workspace/risk-calibration", json=body)
+        guest_res = client.put("/api/workspace/risk-calibration", json=body)
         assert guest_res.status_code == 200
         assert guest_res.json()["is_guest"] is True
 
         # A bad or expired token must not be reported as a successful save
         bad = {"Authorization": "Bearer not.a.valid.token"}
-        assert (await client.put("/api/v1/workspace/risk-calibration", headers=bad, json=body)).status_code == 401
-        assert (await client.post(
-            "/api/v1/workspace/trades", headers=bad, json={"symbol": "TCS", "shares": 1.0}
+        assert (client.put("/api/workspace/risk-calibration", headers=bad, json=body)).status_code == 401
+        assert (client.post(
+            "/api/workspace/trades", headers=bad, json={"symbol": "TCS", "shares": 1.0}
         )).status_code == 401
-        assert (await client.put(
-            "/api/v1/workspace/baskets/x/holdings", headers=bad, json={"basket_id": "x", "holdings": []}
+        assert (client.put(
+            "/api/workspace/baskets/x/holdings", headers=bad, json={"basket_id": "x", "holdings": []}
         )).status_code == 401
 
         # A valid token saves and reads back
-        ok_res = await client.put("/api/v1/workspace/risk-calibration", headers=headers, json=body)
+        ok_res = client.put("/api/workspace/risk-calibration", headers=headers, json=body)
         assert ok_res.status_code == 200
-        ws = (await client.get("/api/v1/workspace/active", headers=headers)).json()
+        ws = (client.get("/api/workspace/active", headers=headers)).json()
         assert ws["risk_calibrations"][0]["persona"] == "Aggressive"

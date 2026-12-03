@@ -190,7 +190,7 @@ def test_alert_service_deduplication():
     assert len(service.get_alerts()) == 1
 
 
-def test_micro_batch_evaluates_portfolios_stored_in_repository():
+def test_micro_batch_evaluates_portfolios_stored_in_repository(session_factory):
     """After a restart the in-memory cache is empty; stored portfolios must still be evaluated."""
     from app.data.cache import ParquetMarketCache
     from app.data.provider import MockDataProvider
@@ -200,7 +200,7 @@ def test_micro_batch_evaluates_portfolios_stored_in_repository():
 
     market = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=Path(tempfile.mkdtemp())))
     portfolio_service = PortfolioService(
-        market_service=market, repository=PortfolioRepository(database_url="sqlite:///:memory:")
+        market_service=market, repository=PortfolioRepository(session_factory)
     )
     portfolio_service.repository.save_portfolio(
         PortfolioState(

@@ -1,203 +1,31 @@
-"""Persistent Multi-Portfolio Storage Engine (Ticket #19).
+"""Portfolio persistence: portfolios, holdings, ledger transactions and daily snapshots.
 
-Provides SQLite relational schema and SQLAlchemy 2.0 repository for multi-portfolio
-management, holdings tracking, ledger transactions, and daily MTM snapshots.
+Runs on the application's one database through a session factory (see app.db.session).
 """
 
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 import uuid
 
-from sqlalchemy import (
-    Float,
-    ForeignKey,
-    Integer,
-    String,
-    create_engine,
-    event,
-    inspect,
-)
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    Mapped,
-    Session,
-    mapped_column,
-    relationship,
-    sessionmaker,
-)
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import settings
+from app.db.models import (
+    DailySnapshotRecord,
+    HoldingRecord,
+    PortfolioRecord,
+    TransactionRecord,
+)
+from app.db.session import SessionLocal
 from app.schemas.regime import MarketRegimeType
 from app.schemas.basket import RiskPersona
 from app.schemas.portfolio import BenchmarkComparisonLive, PortfolioHolding, PortfolioState
 
 
-class Base(DeclarativeBase):
-    pass
-
-
-class PortfolioRecord(Base):
-    """Relational table storing top-level portfolio goals and valuation metrics."""
-
-    __tablename__ = "portfolios"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    name: Mapped[str] = mapped_column(String(128), nullable=False)
-    initial_capital: Mapped[float] = mapped_column(Float, default=0.0)
-    cash: Mapped[float] = mapped_column(Float, default=0.0)
-    invested_capital: Mapped[float] = mapped_column(Float, default=0.0)
-    current_value: Mapped[float] = mapped_column(Float, default=0.0)
-    total_pnl: Mapped[float] = mapped_column(Float, default=0.0)
-    total_pnl_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    initial_regime: Mapped[str] = mapped_column(String(64), default="Low-Volatility Bull")
-    current_regime: Mapped[str] = mapped_column(String(64), default="Low-Volatility Bull")
-    risk_persona: Mapped[str] = mapped_column(String(32), default="Balanced")
-    horizon: Mapped[str] = mapped_column(String(16), default="6M")
-    benchmark_nifty_return: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    benchmark_fd_return: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    alpha_vs_nifty: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    alpha_vs_fd: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    created_at: Mapped[str] = mapped_column(String(32), default="")
-    updated_at: Mapped[str] = mapped_column(String(32), default="")
-    as_of_date: Mapped[str] = mapped_column(String(32), default="")
-
-    holdings: Mapped[List["HoldingRecord"]] = relationship(
-        "HoldingRecord", back_populates="portfolio", cascade="all, delete-orphan"
-    )
-    transactions: Mapped[List["TransactionRecord"]] = relationship(
-        "TransactionRecord", back_populates="portfolio", cascade="all, delete-orphan"
-    )
-    daily_snapshots: Mapped[List["DailySnapshotRecord"]] = relationship(
-        "DailySnapshotRecord", back_populates="portfolio", cascade="all, delete-orphan"
-    )
-
-
-class HoldingRecord(Base):
-    """Relational table storing individual asset holdings within a portfolio."""
-
-    __tablename__ = "holdings"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    portfolio_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("portfolios.id", ondelete="CASCADE"), index=True
-    )
-    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
-    name: Mapped[str] = mapped_column(String(128), nullable=False)
-    sector: Mapped[str] = mapped_column(String(64), default="Unknown")
-    shares: Mapped[int] = mapped_column(Integer, default=0)
-    buy_price: Mapped[float] = mapped_column(Float, default=0.0)
-    current_price: Mapped[float] = mapped_column(Float, default=0.0)
-    prev_close_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    invested_amount: Mapped[float] = mapped_column(Float, default=0.0)
-    current_value: Mapped[float] = mapped_column(Float, default=0.0)
-    unrealized_pnl: Mapped[float] = mapped_column(Float, default=0.0)
-    unrealized_pnl_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    weight: Mapped[float] = mapped_column(Float, default=0.0)
-    updated_at: Mapped[str] = mapped_column(String(32), default="")
-
-    portfolio: Mapped["PortfolioRecord"] = relationship("PortfolioRecord", back_populates="holdings")
-
-
-class TransactionRecord(Base):
-    """Relational table storing ledger transactions (BUY, SELL, REBALANCE)."""
-
-    __tablename__ = "transactions"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    portfolio_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("portfolios.id", ondelete="CASCADE"), index=True
-    )
-    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
-    action: Mapped[str] = mapped_column(String(16), nullable=False)  # BUY, SELL, DEPOSIT, WITHDRAW
-    shares: Mapped[int] = mapped_column(Integer, default=0)
-    price: Mapped[float] = mapped_column(Float, default=0.0)
-    amount: Mapped[float] = mapped_column(Float, default=0.0)
-    fee: Mapped[float] = mapped_column(Float, default=0.0)
-    timestamp: Mapped[str] = mapped_column(String(32), default="")
-    notes: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
-
-    portfolio: Mapped["PortfolioRecord"] = relationship("PortfolioRecord", back_populates="transactions")
-
-
-class DailySnapshotRecord(Base):
-    """Relational table tracking historical daily mark-to-market snapshots."""
-
-    __tablename__ = "daily_snapshots"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    portfolio_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("portfolios.id", ondelete="CASCADE"), index=True
-    )
-    date: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
-    total_value: Mapped[float] = mapped_column(Float, default=0.0)
-    invested_capital: Mapped[float] = mapped_column(Float, default=0.0)
-    cash: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d: Mapped[float] = mapped_column(Float, default=0.0)
-    pnl_1d_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    total_pnl: Mapped[float] = mapped_column(Float, default=0.0)
-    total_pnl_pct: Mapped[float] = mapped_column(Float, default=0.0)
-    benchmark_nifty_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    regime: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-
-    portfolio: Mapped["PortfolioRecord"] = relationship("PortfolioRecord", back_populates="daily_snapshots")
-
-
-class ReviewRecord(Base):
-    """Relational table storing verified user reviews and fact-checking audit logs (Ticket #21)."""
-
-    __tablename__ = "reviews"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    target_type: Mapped[str] = mapped_column(String(32), index=True)
-    target_id: Mapped[str] = mapped_column(String(64), index=True)
-    user_name: Mapped[str] = mapped_column(String(128), nullable=False)
-    rating: Mapped[int] = mapped_column(Integer, nullable=False)
-    review_text: Mapped[str] = mapped_column(String(2048), nullable=False)
-    claimed_return_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    claimed_duration: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    actual_return_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    return_discrepancy_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    status: Mapped[str] = mapped_column(String(32), index=True, default="APPROVED")
-    verification_badge: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
-    rejection_reason: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
-
-
 class PortfolioRepository:
     """Relational persistence repository for QuantNiti Virtual Portfolios."""
 
-    def __init__(self, database_url: Optional[str] = None):
-        if not database_url:
-            db_dir = Path(settings.data_dir)
-            db_dir.mkdir(parents=True, exist_ok=True)
-            db_path = db_dir / "quantniti.db"
-            database_url = f"sqlite:///{db_path}"
-
-        self.database_url = database_url
-        self.engine = create_engine(
-            self.database_url,
-            connect_args={"check_same_thread": False} if "sqlite" in self.database_url else {},
-        )
-
-        # Enforce foreign key constraints on SQLite
-        if "sqlite" in self.database_url:
-            @event.listens_for(self.engine, "connect")
-            def set_sqlite_pragma(dbapi_connection, connection_record):
-                cursor = dbapi_connection.cursor()
-                cursor.execute("PRAGMA foreign_keys=ON")
-                cursor.close()
-
-        Base.metadata.create_all(self.engine)
-        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
-
-    def get_table_names(self) -> List[str]:
-        """Return list of existing database tables."""
-        return inspect(self.engine).get_table_names()
+    def __init__(self, session_factory: Optional["sessionmaker[Session]"] = None):
+        self.SessionLocal = session_factory or SessionLocal
 
     def save_portfolio(self, portfolio: PortfolioState) -> None:
         """Persist or update portfolio record, holdings, transactions, and daily snapshot."""

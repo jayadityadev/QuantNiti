@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import get_current_user, get_optional_user, get_user_or_guest
@@ -143,10 +143,10 @@ def build_demo_workspace() -> Dict[str, Any]:
 
 
 @router.get("/workspace/active")
-async def get_active_workspace(
+def get_active_workspace(
     workspace_id: Optional[str] = Query(None, description="Specific workspace ID to retrieve"),
     user: Optional[User] = Depends(get_optional_user),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Retrieve active workspace with baskets, holdings, risk calibrations, and paper trades.
 
@@ -171,7 +171,7 @@ async def get_active_workspace(
     else:
         stmt = stmt.order_by(Workspace.is_default.desc(), Workspace.created_at.asc())
 
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     workspace = res.scalars().first()
 
     if not workspace:
@@ -182,7 +182,7 @@ async def get_active_workspace(
             is_default=True,
         )
         db.add(workspace)
-        await db.flush()
+        db.flush()
 
         risk_cal = RiskCalibration(
             workspace_id=workspace.id,
@@ -192,10 +192,10 @@ async def get_active_workspace(
             esg_preference=False,
         )
         db.add(risk_cal)
-        await db.commit()
+        db.commit()
 
         # Re-fetch with loaded relationships
-        res = await db.execute(
+        res = db.execute(
             select(Workspace)
             .options(
                 selectinload(Workspace.baskets).selectinload(PortfolioBasket.holdings),
@@ -212,9 +212,9 @@ async def get_active_workspace(
 
 
 @router.get("/workspaces")
-async def list_workspaces(
+def list_workspaces(
     user: Optional[User] = Depends(get_optional_user),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """List all workspaces owned by the user, with guest demo fallback."""
     if user is None:
@@ -229,30 +229,30 @@ async def list_workspaces(
         ]
 
     stmt = select(Workspace).where(Workspace.user_id == user.id).order_by(Workspace.created_at.asc())
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     workspaces = res.scalars().all()
     return [w.to_dict(include_children=False) for w in workspaces]
 
 
 @router.post("/workspace/baskets", status_code=status.HTTP_201_CREATED)
-async def create_basket(
+def create_basket(
     payload: CreateBasketRequest,
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Create a new portfolio basket in the user's workspace."""
     target_ws_id = payload.workspace_id
 
     if not target_ws_id:
         stmt = select(Workspace).where(Workspace.user_id == user.id, Workspace.is_default == True)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         ws = res.scalar_one_or_none()
         if not ws:
             raise HTTPException(status_code=404, detail="Workspace not found")
         target_ws_id = ws.id
     else:
         stmt = select(Workspace).where(Workspace.id == target_ws_id, Workspace.user_id == user.id)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         if not res.scalar_one_or_none():
             raise HTTPException(status_code=403, detail="Unauthorized workspace access")
 
@@ -263,17 +263,17 @@ async def create_basket(
         risk_persona=payload.risk_persona,
     )
     db.add(basket)
-    await db.commit()
-    await db.refresh(basket)
+    db.commit()
+    db.refresh(basket)
 
     return basket.to_dict(include_holdings=False)
 
 
 @router.post("/workspace/trades", status_code=status.HTTP_201_CREATED)
-async def place_paper_trade(
+def place_paper_trade(
     payload: PaperTradeRequest,
     user: Optional[User] = Depends(get_user_or_guest),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Execute a simulated paper trade order within the active workspace."""
     if user is None:
@@ -293,14 +293,14 @@ async def place_paper_trade(
     target_ws_id = payload.workspace_id
     if not target_ws_id:
         stmt = select(Workspace).where(Workspace.user_id == user.id, Workspace.is_default == True)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         ws = res.scalar_one_or_none()
         if not ws:
             raise HTTPException(status_code=404, detail="Workspace not found")
         target_ws_id = ws.id
     else:
         stmt = select(Workspace).where(Workspace.id == target_ws_id, Workspace.user_id == user.id)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         if not res.scalar_one_or_none():
             raise HTTPException(status_code=403, detail="Unauthorized workspace access")
 
@@ -314,18 +314,18 @@ async def place_paper_trade(
         status="EXECUTED",
     )
     db.add(order)
-    await db.commit()
-    await db.refresh(order)
+    db.commit()
+    db.refresh(order)
 
     return order.to_dict()
 
 
 @router.put("/workspace/baskets/{basket_id}/holdings")
-async def update_basket_holdings(
+def update_basket_holdings(
     basket_id: str,
     payload: UpdateHoldingsRequest,
     user: Optional[User] = Depends(get_user_or_guest),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Replace and update holdings for a specific portfolio basket."""
     if user is None:
@@ -342,16 +342,16 @@ async def update_basket_holdings(
         .join(Workspace, PortfolioBasket.workspace_id == Workspace.id)
         .where(PortfolioBasket.id == basket_id, Workspace.user_id == user.id)
     )
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     basket = res.scalar_one_or_none()
     if not basket:
         raise HTTPException(status_code=404, detail="Basket not found or unauthorized")
 
     # Delete existing holdings
     del_stmt = select(BasketHolding).where(BasketHolding.basket_id == basket_id)
-    existing_res = await db.execute(del_stmt)
+    existing_res = db.execute(del_stmt)
     for h in existing_res.scalars().all():
-        await db.delete(h)
+        db.delete(h)
 
     # Insert new holdings
     new_holdings = []
@@ -366,7 +366,7 @@ async def update_basket_holdings(
         db.add(holding)
         new_holdings.append(holding)
 
-    await db.commit()
+    db.commit()
     return {
         "basket_id": basket_id,
         "status": "SUCCESS",
@@ -376,10 +376,10 @@ async def update_basket_holdings(
 
 
 @router.put("/workspace/risk-calibration")
-async def update_risk_calibration(
+def update_risk_calibration(
     payload: RiskCalibrationRequest,
     user: Optional[User] = Depends(get_user_or_guest),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """Update risk calibration settings for user's workspace."""
     if user is None:
@@ -395,19 +395,19 @@ async def update_risk_calibration(
     target_ws_id = payload.workspace_id
     if not target_ws_id:
         stmt = select(Workspace).where(Workspace.user_id == user.id, Workspace.is_default == True)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         ws = res.scalar_one_or_none()
         if not ws:
             raise HTTPException(status_code=404, detail="Default workspace not found")
         target_ws_id = ws.id
     else:
         stmt = select(Workspace).where(Workspace.id == target_ws_id, Workspace.user_id == user.id)
-        res = await db.execute(stmt)
+        res = db.execute(stmt)
         if not res.scalar_one_or_none():
             raise HTTPException(status_code=403, detail="Unauthorized workspace access")
 
     stmt = select(RiskCalibration).where(RiskCalibration.workspace_id == target_ws_id)
-    res = await db.execute(stmt)
+    res = db.execute(stmt)
     calib = res.scalar_one_or_none()
     if not calib:
         calib = RiskCalibration(
@@ -424,6 +424,6 @@ async def update_risk_calibration(
         calib.max_drawdown_limit = payload.max_drawdown_limit
         calib.esg_preference = payload.esg_preference
 
-    await db.commit()
-    await db.refresh(calib)
+    db.commit()
+    db.refresh(calib)
     return calib.to_dict()

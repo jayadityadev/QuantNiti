@@ -8,9 +8,8 @@ from app.ml.reviews.service import ReviewService
 
 
 @pytest.fixture
-def review_service(tmp_path):
-    db_path = tmp_path / "test_reviews.db"
-    repo = ReviewRepository(database_url=f"sqlite:///{db_path}")
+def review_service(session_factory):
+    repo = ReviewRepository(session_factory)
     agent = ReviewVerificationAgent(default_basket_return=12.8)
     return ReviewService(repository=repo, agent=agent)
 
