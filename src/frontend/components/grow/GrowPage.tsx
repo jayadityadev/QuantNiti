@@ -182,6 +182,7 @@ export function GrowPage() {
           loading={false}
           error={error}
           onRetry={generation.error ? handleGenerateBasket : handleTrackInPortfolio}
+          urgent
           compact
         />
       )}

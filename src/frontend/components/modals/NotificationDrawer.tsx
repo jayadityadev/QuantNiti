@@ -124,10 +124,17 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </p>
         )}
 
+        {/* A failed background refresh keeps the list already loaded and says so here */}
+        {alerts.data && alerts.error && (
+          <p role="status" className="text-xs text-ink-muted">
+            Could not refresh alerts. Showing the last list loaded.
+          </p>
+        )}
+
         {/* Notification List */}
         <AsyncState
           loading={alerts.loading && !alerts.data}
-          error={alerts.error}
+          error={alerts.data ? null : alerts.error}
           onRetry={alerts.refetch}
           isEmpty={notifications.length === 0}
           emptyTitle="No alerts right now"

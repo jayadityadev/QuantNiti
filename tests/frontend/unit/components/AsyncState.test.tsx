@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AsyncState } from "../../../../src/frontend/components/ui";
 import { ApiError, UNREACHABLE_MESSAGE } from "../../../../src/frontend/api/client";
 
@@ -47,5 +48,38 @@ describe("<AsyncState />", () => {
       </AsyncState>
     );
     expect(screen.getByText("Real data")).toBeInTheDocument();
+  });
+
+  it("announces a failed widget politely, and a failed user action assertively", () => {
+    render(
+      <>
+        <AsyncState loading={false} error={new ApiError("unreachable", UNREACHABLE_MESSAGE)} />
+        <AsyncState loading={false} error={new ApiError("http", "Could not generate.", 500)} />
+        <AsyncState urgent loading={false} error={new ApiError("http", "Could not save.", 500)} />
+      </>
+    );
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save.");
+  });
+
+  it("keeps focus inside the widget after Try again replaces the failure with content", async () => {
+    function Widget() {
+      const [failed, setFailed] = useState(true);
+      return (
+        <section data-testid="card">
+          <AsyncState loading={false} error={failed ? new ApiError("http", "Nope", 500) : null} onRetry={() => setFailed(false)}>
+            <p>Real data</p>
+          </AsyncState>
+        </section>
+      );
+    }
+    render(<Widget />);
+    const retry = screen.getByRole("button", { name: /try again/i });
+    retry.focus();
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("Real data")).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("card")));
   });
 });

@@ -214,7 +214,7 @@ export const ProToolsBacktester: React.FC = () => {
                 </PrimaryButton>
               </div>
 
-              {runError && !isLoading && <AsyncState loading={false} error={runError} onRetry={handleRunBacktest} compact />}
+              {runError && !isLoading && <AsyncState loading={false} error={runError} onRetry={handleRunBacktest} urgent compact />}
 
               {/* Backtest Results Area */}
               {backtestResult && (
