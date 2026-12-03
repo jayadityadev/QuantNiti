@@ -126,6 +126,22 @@ uv run uvicorn src.app.api.app:app --port 8000
 ```
 Open [http://localhost:8000](http://localhost:8000) in your browser. (Toggle Chrome DevTools Device Mode for the mobile experience).
 
+### Deployment
+
+Production is one container behind Caddy (`docker-compose.yml`, `Caddyfile`), deployed by `.github/workflows/deploy.yml` on every push to `main`. The workflow SSHes to the server, resets to `origin/main`, and runs `docker compose up -d --build`; it refuses to deploy if the server's `.env` lacks `SECRET_KEY` or `DATABASE_URL`.
+
+Set these in the server's `.env` (template: `.env.example`):
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `ENVIRONMENT=production` | yes | Enables the production guards; no simulated prices exist outside `test`. |
+| `SECRET_KEY` | yes | Token signing key. The app refuses to start in production without it. Keep it stable across deploys. |
+| `DATABASE_URL` | yes | Neon PostgreSQL connection string. Migrations apply at startup. |
+| `GEMINI_API_KEY` | no | NitiBot copilot. |
+| `ADMIN_API_KEY` | no | `X-Admin-Key` for `POST /api/market/sync` and `POST /api/regime/train`. |
+
+All endpoints live under `/api` (`/api/health` is the health probe). Back up the database before a first deploy of a new schema; the migrations only add tables and columns.
+
 ### 4. Running the Native Android App
 
 #### Option A: Direct APK Download

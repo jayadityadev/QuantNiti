@@ -22,11 +22,10 @@ from app.api.routes.portfolio import router as portfolio_router
 from app.api.routes.regime import router as regime_router
 from app.api.routes.reviews import router as reviews_router
 from app.api.routes.stream import router as stream_router
-from app.api.routes.workspace import router as workspace_router
 from app.core.config import settings
-from app.schemas.forecast import ExploreStockSummary
-from app.data.service import MarketDataService
-from app.db import init_db
+from app.data.service import MarketDataService, MarketDataUnavailableError
+from app.data.streaming import MarketTickStream
+from app.db.migrate import upgrade_to_head
 from app.ml.alerts.service import AlertService
 from app.ml.assistant.service import NitiBotService
 from app.ml.backtest.service import BacktestService
@@ -52,10 +51,14 @@ def create_app(
     """Create and configure the FastAPI application instance."""
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI):
+        logger = logging.getLogger("uvicorn.error")
         try:
-            await init_db()
+            # Blocking, runs once before the server accepts requests.
+            upgrade_to_head()
         except Exception as exc:
-            logging.getLogger("uvicorn.error").warning(f"Database auto-init on startup skipped or failed: {exc}")
+            logger.error("Database migration failed: %s", type(exc).__name__)
+            if settings.environment == "production":
+                raise
         yield
 
     app = FastAPI(
@@ -99,6 +102,13 @@ def create_app(
             },
         )
 
+    @app.exception_handler(MarketDataUnavailableError)
+    async def market_data_unavailable_handler(request: Request, exc: MarketDataUnavailableError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Live market data is unavailable right now and no recent copy is stored. Please try again shortly."},
+        )
+
     @app.exception_handler(PortfolioNotFoundError)
     async def portfolio_not_found_handler(request: Request, exc: PortfolioNotFoundError):
         return JSONResponse(
@@ -129,7 +139,7 @@ def create_app(
         grow_service=grow_svc,
     )
 
-    alert_svc = alert_service or AlertService(seed_defaults=True)
+    alert_svc = alert_service or AlertService()
     review_svc = review_service or ReviewService(
         agent=ReviewVerificationAgent(
             grow_service=grow_svc,
@@ -148,9 +158,7 @@ def create_app(
     app.state.nitibot_service = nitibot_svc
     app.state.alert_service = alert_svc
     app.state.review_service = review_svc
-    # The tick generator is built on the first /stream/ticks request (see api/deps.py):
-    # seeding it fetches a quote per baseline symbol, which must not run at startup.
-    app.state.tick_generator = None
+    app.state.tick_stream = MarketTickStream(market_service=market_svc)
 
     # Static assets directory - Vite React SPA bundle
     static_dir = Path(__file__).resolve().parent.parent / "static"
@@ -210,12 +218,10 @@ def create_app(
 
 
 
-    # Register routers under api prefixes (supporting both default /api and /api/v1)
-    api_prefixes = tuple(dict.fromkeys([settings.api_v1_prefix, "/api/v1"]))
+    # Every operation is mounted once, under settings.api_prefix ("/api")
     for router in [
         health_router,
         auth_router,
-        workspace_router,
         market_router,
         regime_router,
         explore_router,
@@ -228,18 +234,7 @@ def create_app(
         alerts_router,
         reviews_router,
     ]:
-        for prefix in api_prefixes:
-            app.include_router(router, prefix=prefix)
-
-    # Convenience aliases for frontend compatibility
-    @app.get("/api/v1/stocks/explore", response_model=List[ExploreStockSummary], include_in_schema=False)
-    @app.get("/api/stocks/explore", response_model=List[ExploreStockSummary], include_in_schema=False)
-    def stocks_explore_alias(
-        sector: Optional[str] = None,
-        search: Optional[str] = None,
-        asset_class: Optional[str] = None,
-    ) -> List[ExploreStockSummary]:
-        return app.state.explore_service.list_explore_stocks(sector=sector, search=search, asset_class=asset_class)
+        app.include_router(router, prefix=settings.api_prefix)
 
     if static_dir.exists() and vite_index.exists():
         @app.get("/{full_path:path}", response_class=FileResponse, include_in_schema=False)

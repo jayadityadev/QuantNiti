@@ -177,20 +177,24 @@ def test_trigger_6_factor_score_anomaly():
     assert evaluate_factor_anomaly("ITC", "Momentum", 0.55, 0.50, 0.15, 2.0) is None
 
 
-def test_alert_service_deduplication():
-    """AlertService should not duplicate identical alerts within cooldown window."""
-    service = AlertService()
+def test_alert_service_deduplication(session_factory, make_user):
+    """AlertService should not duplicate identical alerts within a user's cooldown window."""
+    user_a, _ = make_user("a@example.com")
+    user_b, _ = make_user("b@example.com")
+    service = AlertService(session_factory)
     alert1 = evaluate_rsi_extreme("RELIANCE", rsi=22.0)
-    assert service.add_alert(alert1) is True
+    assert service.add_alert(user_a, alert1) is True
 
     # Immediate duplicate should be rejected
     alert2 = evaluate_rsi_extreme("RELIANCE", rsi=21.5)
-    assert service.add_alert(alert2) is False
+    assert service.add_alert(user_a, alert2) is False
 
-    assert len(service.get_alerts()) == 1
+    assert len(service.get_alerts(user_a)) == 1
+    # The cooldown is per user: the same signal still reaches another user.
+    assert service.add_alert(user_b, evaluate_rsi_extreme("RELIANCE", rsi=21.0)) is True
 
 
-def test_micro_batch_evaluates_portfolios_stored_in_repository():
+def test_micro_batch_evaluates_portfolios_stored_in_repository(session_factory, make_user):
     """After a restart the in-memory cache is empty; stored portfolios must still be evaluated."""
     from app.data.cache import ParquetMarketCache
     from app.data.provider import MockDataProvider
@@ -200,8 +204,9 @@ def test_micro_batch_evaluates_portfolios_stored_in_repository():
 
     market = MarketDataService(provider=MockDataProvider(), cache=ParquetMarketCache(cache_dir=Path(tempfile.mkdtemp())))
     portfolio_service = PortfolioService(
-        market_service=market, repository=PortfolioRepository(database_url="sqlite:///:memory:")
+        market_service=market, repository=PortfolioRepository(session_factory)
     )
+    user_id, _ = make_user()
     portfolio_service.repository.save_portfolio(
         PortfolioState(
             portfolio_id="port-risk",
@@ -236,10 +241,10 @@ def test_micro_batch_evaluates_portfolios_stored_in_repository():
                     unrealized_pnl_pct=0.0,
                 )
             ],
-        )
+        ),
+        user_id,
     )
-    assert portfolio_service._portfolios == {}
 
-    alerts = AlertService(seed_defaults=False).evaluate_micro_batch(portfolio_service=portfolio_service)
+    alerts = AlertService(session_factory).evaluate_micro_batch(user_id, portfolio_service=portfolio_service)
 
     assert [a.type for a in alerts] == [SmartAlertType.PORTFOLIO_DRIFT]

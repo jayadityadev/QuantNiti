@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.app import create_app
 from app.data.service import MarketDataService
+from app.data.storage import PortfolioRepository
 from app.ml.forecasting.service import ExploreService
 from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
@@ -12,7 +13,7 @@ from app.ml.simulation.service import PortfolioService
 
 
 @pytest.fixture
-def app_instance():
+def app_instance(session_factory, bind_db):
     """Create FastAPI application with PortfolioService attached."""
     market_svc = MarketDataService()
     regime_svc = RegimeService(market_service=market_svc)
@@ -26,6 +27,7 @@ def app_instance():
         market_service=market_svc,
         regime_service=regime_svc,
         grow_service=grow_svc,
+        repository=PortfolioRepository(session_factory),
     )
     app = create_app(
         service=market_svc,
@@ -34,15 +36,16 @@ def app_instance():
         grow_service=grow_svc,
         portfolio_service=portfolio_svc,
     )
-    return app
+    return bind_db(app)
 
 
 @pytest.mark.asyncio
-async def test_compounding_endpoint_standalone_post(app_instance):
-    """POST /api/v1/portfolio/compounding returns exact compounding calculations and GBM cones."""
+async def test_compounding_endpoint_standalone_post(app_instance, auth_headers):
+    """POST /api/portfolio/compounding returns exact compounding calculations and GBM cones."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         payload = {
             "initial_lump_sum": 100000.0,
@@ -52,7 +55,7 @@ async def test_compounding_endpoint_standalone_post(app_instance):
             "step_up_pct": 10.0,
             "annual_volatility_pct": 15.0,
         }
-        res = await client.post("/api/v1/portfolio/compounding", json=payload)
+        res = await client.post("/api/portfolio/compounding", json=payload)
         assert res.status_code == 200
         data = res.json()
 
@@ -92,18 +95,19 @@ async def test_compounding_endpoint_standalone_post(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_compounding_endpoint_mounted_at_both_prefixes(app_instance):
-    """Ensure both /api/v1/portfolio/compounding and /api/portfolio/compounding respond identically."""
+async def test_compounding_endpoint_mounted_at_both_prefixes(app_instance, auth_headers):
+    """Ensure both /api/portfolio/compounding and /api/portfolio/compounding respond identically."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         payload = {
             "monthly_sip": 5000.0,
             "tenure_years": 5,
             "expected_return_pct": 12.0,
         }
-        res_v1 = await client.post("/api/v1/portfolio/compounding", json=payload)
+        res_v1 = await client.post("/api/portfolio/compounding", json=payload)
         res_api = await client.post("/api/portfolio/compounding", json=payload)
 
         assert res_v1.status_code == 200
@@ -112,11 +116,12 @@ async def test_compounding_endpoint_mounted_at_both_prefixes(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_compounding_endpoint_with_portfolio_id(app_instance):
-    """POST /api/v1/portfolio/compounding with active portfolio_id links active capital and returns."""
+async def test_compounding_endpoint_with_portfolio_id(app_instance, auth_headers):
+    """POST /api/portfolio/compounding with active portfolio_id links active capital and returns."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         # 1. Create a portfolio first
         create_res = await client.post(
@@ -134,7 +139,7 @@ async def test_compounding_endpoint_with_portfolio_id(app_instance):
 
         # 2. Call compounding endpoint with portfolio_id
         comp_res = await client.post(
-            "/api/v1/portfolio/compounding",
+            "/api/portfolio/compounding",
             json={
                 "portfolio_id": pid,
                 "tenure_years": 10,
@@ -148,22 +153,23 @@ async def test_compounding_endpoint_with_portfolio_id(app_instance):
 
 
 @pytest.mark.asyncio
-async def test_compounding_endpoint_validation_errors(app_instance):
+async def test_compounding_endpoint_validation_errors(app_instance, auth_headers):
     """Invalid parameters return HTTP 422."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
+        headers=auth_headers,
     ) as client:
         # Negative monthly SIP
         res_neg = await client.post(
-            "/api/v1/portfolio/compounding",
+            "/api/portfolio/compounding",
             json={"monthly_sip": -100.0},
         )
         assert res_neg.status_code == 422
 
         # Tenure exceeding 10 years
         res_tenure = await client.post(
-            "/api/v1/portfolio/compounding",
+            "/api/portfolio/compounding",
             json={"tenure_years": 15},
         )
         assert res_tenure.status_code == 422

@@ -148,7 +148,10 @@ def test_guardrails_liquidity_reviews_assistant_alerts():
     assert alert is not None
 
 
-def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
+def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "environment", "development")  # synthetic stand-ins exist only under test
     from app.data.cache import ParquetMarketCache
     from app.data.provider import MarketDataProvider
     from app.data.service import MarketDataService
@@ -175,7 +178,7 @@ def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
     )
     cache.save_history("RELIANCE", real_df)
 
-    svc = MarketDataService(provider=FailingProvider(), cache=cache, allow_synthetic=False)
+    svc = MarketDataService(provider=FailingProvider(), cache=cache)
     hist = svc.get_history("RELIANCE")
     assert not hist.empty
     assert hist.attrs.get("is_synthetic") is False
@@ -189,7 +192,6 @@ def test_market_data_stale_cache_first_and_synthetic_gating(tmp_path):
 def test_reviews_alerts_context_and_rebalance_hardening():
     from app.schemas.backtest import BacktestRequest
     from app.schemas.reviews import ReviewStatus, ReviewSubmissionRequest, ReviewTargetType
-    from app.ml.alerts.service import AlertService
     from app.ml.portfolio.allocation import DiscreteAllocationEngine
     from app.ml.reviews.agent import ReviewVerificationAgent
     from app.ml.simulation.rebalance import compute_rebalance_diff
@@ -197,9 +199,13 @@ def test_reviews_alerts_context_and_rebalance_hardening():
     # 1. BacktestRequest default cost_bps >= 15.0
     assert BacktestRequest().cost_bps >= 15.0
 
-    # 2. AlertService seeded alerts have no SEBI BUY/SELL SIGNAL wording
-    alert_svc = AlertService(seed_defaults=True)
-    for a in alert_svc.get_alerts():
+    # 2. Alert wording (the evaluators write every alert; there are no seeded alerts) has no
+    #    SEBI-sensitive BUY/SELL SIGNAL language
+    from app.ml.alerts.evaluator import evaluate_rsi_extreme
+
+    for rsi in (15.0, 85.0):
+        a = evaluate_rsi_extreme("TCS", rsi=rsi)
+        assert a is not None
         assert "BUY SIGNAL" not in a.title.upper()
         assert "SELL SIGNAL" not in a.title.upper()
 

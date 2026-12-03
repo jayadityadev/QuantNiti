@@ -14,41 +14,41 @@ from app.ml.reviews.service import ReviewService
 
 
 @pytest.fixture
-def test_app(tmp_path):
+def test_app(tmp_path, session_factory, bind_db):
     cache = ParquetMarketCache(cache_dir=tmp_path / "cache")
     provider = MockDataProvider()
     service = MarketDataService(provider=provider, cache=cache)
-    db_path = tmp_path / "test_api_reviews.db"
-    repo = ReviewRepository(database_url=f"sqlite:///{db_path}")
+    repo = ReviewRepository(session_factory)
     agent = ReviewVerificationAgent(default_basket_return=12.8)
     review_svc = ReviewService(repository=repo, agent=agent)
 
     app = create_app(service=service)
     app.state.review_service = review_svc
-    return app
+    return bind_db(app)
 
 
 @pytest.mark.asyncio
-async def test_get_reviews_endpoint(test_app):
-    """Verify GET /api/v1/reviews/{target_type}/{target_id} returns review list and summary."""
+async def test_get_reviews_endpoint(test_app, auth_headers):
+    """Verify GET /api/reviews/{target_type}/{target_id} returns review list and summary."""
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        resp = await client.get(f"{settings.api_v1_prefix}/reviews/basket/balanced_6m")
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
+        resp = await client.get(f"{settings.api_prefix}/reviews/basket/balanced_6m")
         assert resp.status_code == 200
         data = resp.json()
         assert data["target_type"] == "basket"
         assert data["target_id"] == "balanced_6m"
         assert "summary" in data
         assert "reviews" in data
-        assert data["summary"]["total_reviews"] >= 1
+        assert data["summary"]["total_reviews"] == 0  # no seeded demo reviews
+        assert data["reviews"] == []
         assert "average_rating" in data["summary"]
 
 
 @pytest.mark.asyncio
-async def test_submit_verified_review(test_app):
-    """Verify POST /api/v1/reviews/submit approves authentic return claim within tolerance."""
+async def test_submit_verified_review(test_app, auth_headers):
+    """Verify POST /api/reviews/submit approves authentic return claim within tolerance."""
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         payload = {
             "target_type": "basket",
             "target_id": "balanced_6m",
@@ -56,7 +56,7 @@ async def test_submit_verified_review(test_app):
             "rating": 5,
             "review_text": "Great portfolio resilience! Gained +13.2% over 6 months with minimal volatility.",
         }
-        resp = await client.post(f"{settings.api_v1_prefix}/reviews/submit", json=payload)
+        resp = await client.post(f"{settings.api_prefix}/reviews/submit", json=payload)
         assert resp.status_code == 200
         data = resp.json()
         assert data["is_approved"] is True
@@ -66,10 +66,10 @@ async def test_submit_verified_review(test_app):
 
 
 @pytest.mark.asyncio
-async def test_submit_exaggerated_review_rejected(test_app):
-    """Verify POST /api/v1/reviews/submit rejects exaggerated return claim."""
+async def test_submit_exaggerated_review_rejected(test_app, auth_headers):
+    """Verify POST /api/reviews/submit rejects exaggerated return claim."""
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         payload = {
             "target_type": "basket",
             "target_id": "balanced_6m",
@@ -77,7 +77,7 @@ async def test_submit_exaggerated_review_rejected(test_app):
             "rating": 5,
             "review_text": "I made +75% return in 2 weeks! Unstoppable algorithm!",
         }
-        resp = await client.post(f"{settings.api_v1_prefix}/reviews/submit", json=payload)
+        resp = await client.post(f"{settings.api_prefix}/reviews/submit", json=payload)
         assert resp.status_code == 200
         data = resp.json()
         assert data["is_approved"] is False
@@ -86,10 +86,10 @@ async def test_submit_exaggerated_review_rejected(test_app):
 
 
 @pytest.mark.asyncio
-async def test_submit_prohibited_spam_rejected(test_app):
-    """Verify POST /api/v1/reviews/submit blocks prohibited contact solicitations."""
+async def test_submit_prohibited_spam_rejected(test_app, auth_headers):
+    """Verify POST /api/reviews/submit blocks prohibited contact solicitations."""
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         payload = {
             "target_type": "basket",
             "target_id": "balanced_6m",
@@ -97,7 +97,7 @@ async def test_submit_prohibited_spam_rejected(test_app):
             "rating": 1,
             "review_text": "Join our VIP WhatsApp group 9876543210 for daily stock tips!",
         }
-        resp = await client.post(f"{settings.api_v1_prefix}/reviews/submit", json=payload)
+        resp = await client.post(f"{settings.api_prefix}/reviews/submit", json=payload)
         assert resp.status_code == 200
         data = resp.json()
         assert data["is_approved"] is False
@@ -106,12 +106,12 @@ async def test_submit_prohibited_spam_rejected(test_app):
 
 
 @pytest.mark.asyncio
-async def test_stock_review_flow(test_app):
+async def test_stock_review_flow(test_app, auth_headers):
     """Verify end-to-end GET and POST reviews for individual stocks (TargetType.STOCK)."""
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         # 1. GET initial reviews for RELIANCE
-        resp = await client.get(f"{settings.api_v1_prefix}/reviews/stock/RELIANCE")
+        resp = await client.get(f"{settings.api_prefix}/reviews/stock/RELIANCE")
         assert resp.status_code == 200
         data = resp.json()
         assert data["target_type"] == "stock"
@@ -128,7 +128,7 @@ async def test_stock_review_flow(test_app):
             "claimed_return_pct": 12.4,
             "claimed_duration": "6M",
         }
-        post_resp = await client.post(f"{settings.api_v1_prefix}/reviews/submit", json=payload)
+        post_resp = await client.post(f"{settings.api_prefix}/reviews/submit", json=payload)
         assert post_resp.status_code == 200
         post_data = post_resp.json()
         assert post_data["is_approved"] is True
@@ -136,7 +136,7 @@ async def test_stock_review_flow(test_app):
         assert "✅ Verified" in post_data["verification_badge"]
 
         # 3. GET reviews again and verify new review appears in list
-        resp2 = await client.get(f"{settings.api_v1_prefix}/reviews/stock/RELIANCE")
+        resp2 = await client.get(f"{settings.api_prefix}/reviews/stock/RELIANCE")
         assert resp2.status_code == 200
         data2 = resp2.json()
         user_names = [r["user_name"] for r in data2["reviews"]]

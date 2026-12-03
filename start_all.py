@@ -81,7 +81,7 @@ def find_android_tool(tool_name: str) -> Optional[Path]:
 
 def is_server_ready(port: int = 8000) -> bool:
     """Check if the backend FastAPI server is listening and returning HTTP 200."""
-    url = f"http://127.0.0.1:{port}/api/v1/health"
+    url = f"http://127.0.0.1:{port}/api/health"
     try:
         with urllib.request.urlopen(url, timeout=1.5) as resp:
             return resp.status == 200

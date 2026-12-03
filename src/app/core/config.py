@@ -30,8 +30,8 @@ def load_env(path: Path = REPO_ROOT / ".env") -> Dict[str, str]:
 _ENV_VARS = {
     "environment": "ENVIRONMENT",
     "database_url": "DATABASE_URL",
-    "sqlite_url": "SQLITE_URL",
     "gemini_api_key": "GEMINI_API_KEY",
+    "admin_api_key": "ADMIN_API_KEY",
     "jwt_secret_file": "JWT_SECRET_FILE",
     "jwt_algorithm": "JWT_ALGORITHM",
     "jwt_access_expire_minutes": "JWT_ACCESS_EXPIRE_MINUTES",
@@ -44,7 +44,7 @@ class Settings(BaseModel):
     (see _ENV_VARS), then the repo .env file, then these defaults; keyword arguments win over all."""
 
     environment: str = "development"
-    api_v1_prefix: str = "/api"
+    api_prefix: str = "/api"
     data_dir: Path = Path("./data")
     cache_dir: Path = Path("./data/cache")
     cache_ttl_seconds: int = 3600 * 12  # 12 hours cache TTL
@@ -53,11 +53,14 @@ class Settings(BaseModel):
     default_vix_baseline: float = 16.80
     rbi_repo_rate: float = 0.055  # 5.50% RBI Repo Rate
 
-    # Database Configuration (Neon PostgreSQL with SQLite fallback; empty DATABASE_URL means SQLite)
+    # Database Configuration (Neon PostgreSQL; empty DATABASE_URL means the SQLite file in data_dir)
     database_url: Optional[str] = None
-    sqlite_url: str = "sqlite+aiosqlite:///./quantniti.db"
 
     gemini_api_key: Optional[str] = None
+
+    # Operator routes (/market/sync, /regime/train) need this key in the X-Admin-Key header.
+    # Unset means those routes are switched off.
+    admin_api_key: Optional[str] = None
 
     # JWT Authentication Configuration
     # With no SECRET_KEY/JWT_SECRET set, a random secret is generated once into this file
@@ -109,6 +112,11 @@ class Settings(BaseModel):
             raise RuntimeError(
                 "SECRET_KEY/JWT_SECRET is set to the default secret published in this repository. "
                 "Set a private value, or unset it to have one generated."
+            )
+        if not self.jwt_secret and self.environment == "production":
+            raise RuntimeError(
+                "SECRET_KEY is required when ENVIRONMENT=production: a secret generated into a file "
+                "would differ per container and be lost on redeploy, logging every user out."
             )
         if not self.jwt_secret:
             self.jwt_secret = self._load_or_create_jwt_secret(self.jwt_secret_file)

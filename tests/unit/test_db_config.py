@@ -1,11 +1,12 @@
-"""DATABASE_URL plumbing: .env loading, asyncpg URL normalization, DB health routes. No network."""
+"""DATABASE_URL plumbing: .env loading, URL normalization, DB health routes. No network."""
 
 import os
 
 import pytest
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import create_async_engine
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
 from app.api.routes import health
 from app.core.config import Settings, load_env
@@ -18,17 +19,34 @@ NEON_URL = (
 )
 
 
-def test_neon_url_drops_channel_binding_for_asyncpg():
+def test_neon_url_uses_psycopg_and_keeps_libpq_parameters():
     normalized = normalize_database_url(NEON_URL)
-    assert normalized.startswith("postgresql+asyncpg://")
-    assert "channel_binding" not in normalized
-    assert "sslmode" not in normalized
-    assert normalized.endswith("?ssl=require")
+    assert normalized.startswith("postgresql+psycopg://")
+    # psycopg (libpq) understands both, so nothing is rewritten or dropped.
+    assert normalized.endswith("?sslmode=require&channel_binding=require")
 
 
-def test_neon_url_keeps_asyncpg_params():
-    normalized = normalize_database_url(NEON_URL + "&target_session_attrs=read-write")
-    assert "target_session_attrs=read-write" in normalized
+def test_postgres_scheme_alias_is_accepted():
+    assert normalize_database_url("postgres://u:p@h/db").startswith("postgresql+psycopg://")
+
+
+def test_urls_written_for_the_old_async_drivers_still_work():
+    assert normalize_database_url("postgresql+asyncpg://u:p@h/db?ssl=require") == (
+        "postgresql+psycopg://u:p@h/db?sslmode=require"
+    )
+    assert normalize_database_url("sqlite+aiosqlite:///./data/x.db") == "sqlite:///./data/x.db"
+    # sslmode itself is left alone.
+    assert normalize_database_url("postgresql://u:p@h/db?sslmode=require").endswith("?sslmode=require")
+
+
+def test_unset_database_url_uses_the_one_sqlite_file():
+    from app.core.config import settings
+
+    for unset in (None, "", "   "):
+        url = normalize_database_url(unset)
+        assert url.startswith("sqlite:///")
+        assert url.endswith("/quantniti.db")
+        assert str(settings.data_dir.name) in url
 
 
 def test_load_env_reads_file_without_overriding_environment(tmp_path, monkeypatch):
@@ -83,17 +101,15 @@ def test_settings_read_environment_and_prefer_keyword_arguments(monkeypatch, tmp
 
 @pytest.fixture
 def health_client(monkeypatch):
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_engine("sqlite://", poolclass=StaticPool)
     monkeypatch.setattr(health.db_session, "engine", engine)
     app = FastAPI()
     app.include_router(health.router, prefix="/api")
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_health_reports_backend_without_url(health_client):
-    async with health_client as client:
-        resp = await client.get("/api/health")
+def test_health_reports_backend_without_url(health_client):
+    resp = health_client.get("/api/health")
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "healthy"
@@ -101,24 +117,34 @@ async def test_health_reports_backend_without_url(health_client):
     assert "://" not in resp.text
 
 
-@pytest.mark.asyncio
-async def test_health_db_runs_select_one(health_client):
-    async with health_client as client:
-        resp = await client.get("/api/health/db")
+def test_health_db_runs_select_one(health_client):
+    resp = health_client.get("/api/health/db")
     assert resp.status_code == 200
     assert resp.json() == {"database": "sqlite", "connected": True}
 
 
-@pytest.mark.asyncio
-async def test_health_db_reports_failure_without_leaking_url(monkeypatch):
-    bad = create_async_engine("sqlite+aiosqlite:////nonexistent-dir/qn-secret.db")
+def test_health_db_reports_failure_without_leaking_url(monkeypatch):
+    bad = create_engine("sqlite:////nonexistent-dir/qn-secret.db")
     monkeypatch.setattr(health.db_session, "engine", bad)
     app = FastAPI()
     app.include_router(health.router, prefix="/api")
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get("/api/health/db")
+    resp = TestClient(app).get("/api/health/db")
     body = resp.json()
     assert resp.status_code == 200
     assert body["connected"] is False
     assert "error" in body
     assert "qn-secret" not in resp.text
+
+
+def test_production_requires_secret_key(tmp_path):
+    from app.core.config import Settings
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY is required"):
+        Settings(environment="production", jwt_secret="", jwt_secret_file=tmp_path / "s")
+    assert not (tmp_path / "s").exists()  # nothing was generated
+
+    ok = Settings(environment="production", jwt_secret="given", jwt_secret_file=tmp_path / "s")
+    assert ok.jwt_secret == "given"
+    # development still generates a stable secret file
+    dev = Settings(environment="development", jwt_secret="", jwt_secret_file=tmp_path / "s")
+    assert dev.jwt_secret

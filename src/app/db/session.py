@@ -1,146 +1,100 @@
-"""SQLAlchemy 2.0 Async Database Engine & Sessionmaker for QuantNiti.
+"""The one database engine, session factory and request-scoped session for QuantNiti.
 
-Provides seamless support for Neon Serverless PostgreSQL (`postgresql+asyncpg://`)
-with automatic zero-hurdle fallback to local async SQLite (`sqlite+aiosqlite://`).
+One synchronous SQLAlchemy engine serves auth, portfolios, reviews, alerts and push
+subscriptions: Neon PostgreSQL (psycopg) when DATABASE_URL is set, otherwise a single
+SQLite file under the data directory. Request handlers run in FastAPI's threadpool, so a
+plain synchronous engine is all the heavy (pandas, sklearn) code needs.
+
+The schema is owned by Alembic (see app.db.migrate); tests build it with `create_schema`.
 """
 
 import logging
-from typing import AsyncGenerator, Optional
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+import re
+from pathlib import Path
+from typing import Iterator, Optional
 
-from sqlalchemy import event
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
 from app.db.base import Base
 
 logger = logging.getLogger("quantniti.db")
 
-LIBPQ_ONLY_PARAMS = frozenset({
-    "channel_binding",
-    "gssencmode",
-    "sslcompression",
-    "sslsni",
-    "sslcrl",
-    "requiressl",
-})
+
+def sqlite_fallback_url() -> str:
+    """The single SQLite file used when DATABASE_URL is not set."""
+    data_dir = Path(settings.data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return f"sqlite:///{(data_dir / 'quantniti.db').as_posix()}"
 
 
 def normalize_database_url(url: Optional[str]) -> str:
-    """Normalize database URL for async drivers (asyncpg for PG, aiosqlite for SQLite).
+    """Return the SQLAlchemy URL for DATABASE_URL: psycopg for PostgreSQL, SQLite when unset.
 
-    Handles Neon PostgreSQL connection strings, replacing driver prefixes and
-    converting `sslmode=require` to `ssl=require` for asyncpg compatibility.
+    libpq query parameters such as sslmode and channel_binding (present in Neon URLs) are
+    understood by psycopg, so the query string is left alone.
     """
     if not url or not url.strip():
-        # Fallback to local async SQLite
-        return settings.sqlite_url
-
-    raw_url = url.strip()
-
-    # Convert PostgreSQL driver to asyncpg
-    if raw_url.startswith("postgres://"):
-        raw_url = "postgresql+asyncpg://" + raw_url[len("postgres://"):]
-    elif raw_url.startswith("postgresql://") and not raw_url.startswith("postgresql+asyncpg://"):
-        raw_url = "postgresql+asyncpg://" + raw_url[len("postgresql://"):]
-
-    # Parse query parameters for Neon / asyncpg SSL settings
-    try:
-        parsed = urlparse(raw_url)
-        if parsed.scheme.startswith("postgresql"):
-            query_params = parse_qs(parsed.query, keep_blank_values=True)
-            # asyncpg accepts ssl=require, not sslmode=require
-            if "sslmode" in query_params:
-                ssl_val = query_params.pop("sslmode")
-                if "ssl" not in query_params:
-                    # Map 'require', 'verify-ca', 'verify-full' to 'require' for asyncpg
-                    query_params["ssl"] = ["require"] if ssl_val and ssl_val[0] in ("require", "verify-ca", "verify-full") else ssl_val
-
-            # SQLAlchemy hands every query param to asyncpg.connect() as a kwarg, and
-            # asyncpg rejects libpq-only ones (Neon URLs carry channel_binding=require).
-            for libpq_only in LIBPQ_ONLY_PARAMS.intersection(query_params):
-                query_params.pop(libpq_only)
-                logger.info(f"Dropped libpq-only parameter '{libpq_only}' from DATABASE_URL for asyncpg.")
-
-            # Flatten list params back to standard query string
-            flat_params = {k: v[0] if len(v) == 1 else v for k, v in query_params.items()}
-            new_query = urlencode(flat_params, doseq=True)
-            raw_url = urlunparse(parsed._replace(query=new_query))
-    except Exception as exc:
-        logger.warning(f"Error parsing database URL parameters: {exc}. Using raw URL.")
-
-    return raw_url
+        return sqlite_fallback_url()
+    raw = url.strip()
+    # The async drivers (asyncpg, aiosqlite) are gone; URLs written for them still work.
+    for prefix in ("postgres://", "postgresql://", "postgresql+asyncpg://"):
+        if raw.startswith(prefix):
+            raw = "postgresql+psycopg://" + raw[len(prefix):]
+            # asyncpg spelled libpq's sslmode as ssl; psycopg rejects "ssl".
+            return re.sub(r"([?&])ssl=", r"\1sslmode=", raw)
+    if raw.startswith("sqlite+aiosqlite://"):
+        return "sqlite://" + raw[len("sqlite+aiosqlite://"):]
+    return raw
 
 
-def create_engine_for_url(db_url: str, echo: bool = False) -> AsyncEngine:
-    """Create an AsyncEngine with appropriate driver arguments."""
-    is_sqlite = db_url.startswith("sqlite")
-    connect_args = {}
-
-    if is_sqlite:
-        connect_args["check_same_thread"] = False
-        eng = create_async_engine(
-            db_url,
+def create_db_engine(url: str, echo: bool = False) -> Engine:
+    """Create an engine with the right options for the database behind `url`."""
+    if url.startswith("sqlite"):
+        in_memory = url in ("sqlite://", "sqlite:///:memory:")
+        engine = create_engine(
+            url,
             echo=echo,
-            connect_args=connect_args,
+            connect_args={"check_same_thread": False},
+            # One shared connection keeps an in-memory database alive across threads.
+            poolclass=StaticPool if in_memory else None,
         )
 
-        @event.listens_for(eng.sync_engine, "connect")
-        def set_sqlite_pragma(dbapi_connection, connection_record):
-            try:
-                cursor = dbapi_connection.cursor()
-                cursor.execute("PRAGMA foreign_keys=ON")
-                cursor.close()
-            except Exception:
-                pass
+        @event.listens_for(engine, "connect")
+        def _sqlite_pragmas(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            if not in_memory:
+                cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.close()
 
-        return eng
-
-    # PostgreSQL / Neon async engine with PgBouncer statement_cache_size=0 support
-    connect_args["statement_cache_size"] = 0
-    return create_async_engine(
-        db_url,
-        echo=echo,
-        pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
-        connect_args=connect_args,
-    )
+        return engine
+    return create_engine(url, echo=echo, pool_pre_ping=True, pool_size=5, max_overflow=10,
+                         connect_args={"connect_timeout": 10})
 
 
-# Active engine & sessionmaker singleton
+def make_session_factory(bind: Engine) -> "sessionmaker[Session]":
+    return sessionmaker(bind=bind, expire_on_commit=False, autoflush=False)
+
+
 DATABASE_URL = normalize_database_url(settings.database_url)
-engine: AsyncEngine = create_engine_for_url(DATABASE_URL)
-AsyncSessionLocal = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
-)
+engine: Engine = create_db_engine(DATABASE_URL)
+SessionLocal = make_session_factory(engine)
 
 
-async def init_db(target_engine: Optional[AsyncEngine] = None) -> None:
-    """Initialize database tables for all registered models."""
-    eng = target_engine or engine
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    logger.info("QuantNiti database schema successfully initialized.")
+def create_schema(target: Optional[Engine] = None) -> None:
+    """Create every table straight from the ORM metadata. For tests; deployments use Alembic."""
+    Base.metadata.create_all(target or engine)
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """FastAPI dependency yielding an async database session."""
-    async with AsyncSessionLocal() as session:
+def get_db() -> Iterator[Session]:
+    """FastAPI dependency yielding a session, committed when the request succeeds."""
+    with SessionLocal() as session:
         try:
             yield session
-            await session.commit()
+            session.commit()
         except Exception:
-            await session.rollback()
+            session.rollback()
             raise
-        finally:
-            await session.close()

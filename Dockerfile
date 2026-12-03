@@ -40,7 +40,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
 COPY scripts/ ./scripts/
-RUN mkdir -p /app/data /app/data/cache
+RUN mkdir -p /app/data/cache
 
 # Install Python dependencies and app package
 RUN pip install --no-cache-dir --upgrade pip \
@@ -62,7 +62,7 @@ EXPOSE 8000
 
 # Healthcheck probe against FastAPI health endpoint
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/api/v1/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8000}/api/health || exit 1
 
 # Launch production server entrypoint
 CMD ["python", "scripts/serve_production.py"]

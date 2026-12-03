@@ -1,10 +1,11 @@
 """Market Data REST API Routes."""
 
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.api.deps import MarketServiceDep
+from app.auth.dependencies import require_admin
 from app.schemas.market import (
     MarketHistoryResponse,
     OHLCVBar,
@@ -149,12 +150,12 @@ def get_returns_matrix(
     )
 
 
-@router.post("/sync", response_model=SyncResult)
+@router.post("/sync", response_model=SyncResult, dependencies=[Depends(require_admin)])
 def sync_universe(
     service: MarketServiceDep,
     payload: Optional[SyncRequest] = None,
 ):
-    """Trigger ingestion and caching for universe stocks."""
+    """Trigger ingestion and caching for universe stocks. Operator only (X-Admin-Key)."""
     syms = payload.symbols if payload and payload.symbols else None
     if syms and len(syms) > 100:
         raise HTTPException(status_code=400, detail="Maximum 100 symbols allowed per sync batch")

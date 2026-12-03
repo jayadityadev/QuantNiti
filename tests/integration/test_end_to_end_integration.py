@@ -7,18 +7,20 @@ from app.api.app import create_app
 from app.data.cache import ParquetMarketCache
 from app.data.provider import MockDataProvider
 from app.data.service import MarketDataService
+from app.data.storage import PortfolioRepository
+from app.ml.simulation.service import PortfolioService
 
 
 @pytest.fixture
-def test_app(tmp_path):
+def test_app(tmp_path, session_factory, bind_db):
     cache = ParquetMarketCache(cache_dir=tmp_path / "cache")
     provider = MockDataProvider()
     service = MarketDataService(provider=provider, cache=cache)
-    return create_app(service=service)
+    return bind_db(create_app(service=service, portfolio_service=PortfolioService(market_service=service, repository=PortfolioRepository(session_factory))))
 
 
 @pytest.mark.asyncio
-async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app):
+async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app, auth_headers):
     """End-to-End Journey 1:
     1. Check Market Regime.
     2. Generate AI Basket recommendation (Grow Tab).
@@ -30,7 +32,7 @@ async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app):
     8. Generate 1-Click Broker Order Sheet (Zerodha CSV / Groww Text).
     """
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         # Step 1: Check Current Market Regime
         regime_resp = await client.get("/api/regime/current")
         assert regime_resp.status_code == 200
@@ -117,7 +119,7 @@ async def test_e2e_grow_basket_to_virtual_portfolio_lifecycle(test_app):
 
 
 @pytest.mark.asyncio
-async def test_e2e_explore_stock_to_quant_lab_backtest_journey(test_app):
+async def test_e2e_explore_stock_to_quant_lab_backtest_journey(test_app, auth_headers):
     """End-to-End Journey 2:
     1. Search & Filter stocks in Explore Tab.
     2. Retrieve 360° Stock Intelligence Profile for a selected stock (e.g. INFY).
@@ -127,7 +129,7 @@ async def test_e2e_explore_stock_to_quant_lab_backtest_journey(test_app):
        and historical regime attribution breakdown.
     """
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         # Step 1: List & Search stocks in Explore Tab
         explore_resp = await client.get("/api/explore/stocks?sector=Information Technology")
         assert explore_resp.status_code == 200
@@ -180,7 +182,7 @@ async def test_e2e_explore_stock_to_quant_lab_backtest_journey(test_app):
 
 
 @pytest.mark.asyncio
-async def test_e2e_quant_lab_multi_strategy_suite(test_app):
+async def test_e2e_quant_lab_multi_strategy_suite(test_app, auth_headers):
     """End-to-End Journey 3:
     Verifies that all 5 technical trading strategies supported in Quant Lab Studio
     execute smoothly with valid equity curves, drawdowns, and regime breakdowns.
@@ -194,7 +196,7 @@ async def test_e2e_quant_lab_multi_strategy_suite(test_app):
         "Dual Momentum",
     ]
 
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         for strat in strategies:
             payload = {
                 "symbol": "^NSEI",
@@ -211,12 +213,12 @@ async def test_e2e_quant_lab_multi_strategy_suite(test_app):
 
 
 @pytest.mark.asyncio
-async def test_e2e_regime_radar_history_endpoint(test_app):
+async def test_e2e_regime_radar_history_endpoint(test_app, auth_headers):
     """End-to-End Journey 4:
     Verifies Market Regime radar and historical timeline series for UI rendering.
     """
     transport = ASGITransport(app=test_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as client:
         hist_resp = await client.get("/api/regime/history")
         assert hist_resp.status_code == 200
         hist_data = hist_resp.json()

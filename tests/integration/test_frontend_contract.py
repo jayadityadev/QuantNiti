@@ -26,6 +26,7 @@ FRONTEND_OPERATIONS = [
     ("post", "/auth/register"),
     ("get", "/auth/me"),
     ("post", "/auth/refresh"),
+    ("put", "/auth/me/persona"),
     ("get", "/regime/current"),
     ("get", "/market/quote/{symbol}"),
     ("get", "/explore/stocks"),
@@ -47,7 +48,7 @@ FRONTEND_OPERATIONS = [
     ("get", "/reviews/{target_type}/{target_id}"),
     ("get", "/stream/ticks"),
 ]
-PREFIXES = ("/api", "/api/v1")
+PREFIX = "/api"  # the one prefix: nothing is mounted under /api/v1
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +75,7 @@ def _build_snapshot(openapi):
     operations = {}
     needed = set()
     for method, path in FRONTEND_OPERATIONS:
-        op = openapi["paths"]["/api/v1" + path][method]
+        op = openapi["paths"][PREFIX + path][method]
         entry = {
             "parameters": op.get("parameters", []),
             "requestBody": op.get("requestBody"),
@@ -103,25 +104,31 @@ def test_frontend_operations_match_snapshot(app):
     assert current == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
 
 
-def test_frontend_operations_exist_on_both_prefixes(app):
+def test_frontend_operations_exist_under_the_one_prefix(app):
     paths = app.openapi()["paths"]
-    for prefix in PREFIXES:
-        for method, path in FRONTEND_OPERATIONS:
-            assert method in paths[prefix + path], f"{method.upper()} {prefix}{path}"
+    for method, path in FRONTEND_OPERATIONS:
+        assert method in paths[PREFIX + path], f"{method.upper()} {PREFIX}{path}"
 
 
-def test_stocks_explore_alias_is_routed(app):
+def test_no_api_v1_mount_and_no_duplicate_operations(app):
+    paths = app.openapi()["paths"]
+    assert not [p for p in paths if p.startswith("/api/v1")]
     client = TestClient(app)
-    for prefix in PREFIXES:
-        response = client.get(prefix + "/stocks/explore")
-        assert response.status_code == 200
-        assert isinstance(response.json(), list)
+    assert "healthy" not in client.get("/api/v1/health").text  # (a built SPA answers unknown paths with index.html)
+    alias = client.get("/api/stocks/explore")  # the alias of /api/explore/stocks is gone
+    assert alias.status_code == 404 or alias.headers["content-type"].startswith("text/html")
+    # No two registered routes serve the same method and path.
+    seen = set()
+    for route in app.routes:
+        for method in getattr(route, "methods", None) or ():
+            assert (method, route.path) not in seen, f"{method} {route.path} is registered twice"
+            seen.add((method, route.path))
 
 
 # Runtime responses, which the OpenAPI snapshot does not freeze: status and top-level keys of
 # the cheap GETs the frontend makes, and the error statuses and bodies it can receive.
 RUNTIME_GETS = {
-    "/auth/me": {"created_at", "email", "full_name", "id", "is_active", "is_guest", "workspaces"},
+    "/auth/me": {"created_at", "email", "full_name", "id", "is_active", "is_guest", "risk_persona"},
     "/regime/current": {
         "as_of_date", "confidence", "description", "markov_analysis", "metrics",
         "probabilities", "recommended_strategy", "regime", "regime_id",
@@ -138,10 +145,24 @@ RUNTIME_GETS = {
     },
     "/chat/status": {"available", "message", "model"},
     "/literacy/all": {"cards", "categories", "total"},
-    "/alerts": {"alerts", "total", "unread_count"},
     "/notifications/vapid-public-key": {"public_key"},
     "/reviews/basket/balanced_6m": {"reviews", "summary", "target_id", "target_type"},
 }
+# Reads that need a signed-in user (401 for guests): status and top-level keys with a valid token.
+AUTHED_GETS = {
+    "/alerts": {"alerts", "total", "unread_count"},
+}
+# Every user-data operation: (method, path relative to the prefix) -> a guest gets 401.
+GUEST_REFUSED = [
+    ("get", "/portfolios"),
+    ("post", "/portfolios/activate"),
+    ("get", "/portfolios/p1"),
+    ("delete", "/portfolios/p1"),
+    ("get", "/alerts"),
+    ("post", "/notifications/subscribe"),
+    ("post", "/reviews/submit"),
+    ("put", "/auth/me/persona"),
+]
 EXPLORE_ITEM_KEYS = {
     "asset_class", "current_price", "day_change", "day_change_pct", "esg_badge", "esg_composite",
     "growth_6m_base_pct", "growth_6m_optimistic_pct", "growth_6m_pessimistic_pct", "name",
@@ -158,14 +179,31 @@ def test_frontend_gets_answer_with_expected_keys(app):
     stocks = client.get("/api/explore/stocks")
     assert stocks.status_code == 200
     assert set(stocks.json()[0]) == EXPLORE_ITEM_KEYS
-    portfolios = client.get("/api/portfolios")
-    assert portfolios.status_code == 200 and isinstance(portfolios.json(), list)
+
+    tokens = client.post("/api/auth/register", json={"email": "contract@example.com", "password": "Password123!"}).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    for path, keys in AUTHED_GETS.items():
+        response = client.get("/api" + path, headers=headers)
+        assert response.status_code == 200, path
+        assert set(response.json()) == keys, path
+    portfolios = client.get("/api/portfolios", headers=headers)
+    assert portfolios.status_code == 200 and portfolios.json() == []
+
+
+def test_user_data_operations_refuse_guests(app):
+    client = TestClient(app)
+    for method, path in GUEST_REFUSED:
+        kwargs = {} if method in ("get", "delete") else {"json": {}}
+        response = getattr(client, method)("/api" + path, **kwargs)
+        assert response.status_code == 401, f"{method.upper()} {path}"
 
 
 def test_frontend_error_statuses_and_bodies(app):
     client = TestClient(app, raise_server_exceptions=False)
 
-    missing = client.post("/api/portfolio/compounding", json={"portfolio_id": "nope"})
+    tokens = client.post("/api/auth/register", json={"email": "errors@example.com", "password": "Password123!"}).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    missing = client.post("/api/portfolio/compounding", json={"portfolio_id": "nope"}, headers=headers)
     assert missing.status_code == 404
     assert missing.json() == {"detail": "Portfolio with ID 'nope' was not found."}
 

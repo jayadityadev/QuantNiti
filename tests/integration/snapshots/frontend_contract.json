@@ -343,7 +343,7 @@
         "items": {
          "$ref": "#/components/schemas/ExploreStockSummary"
         },
-        "title": "Response List Explore Stocks Api V1 Explore Stocks Get",
+        "title": "Response List Explore Stocks Api Explore Stocks Get",
         "type": "array"
        }
       }
@@ -468,7 +468,7 @@
         "items": {
          "$ref": "#/components/schemas/PortfolioState"
         },
-        "title": "Response List Portfolios Endpoint Api V1 Portfolios Get",
+        "title": "Response List Portfolios Endpoint Api Portfolios Get",
         "type": "array"
        }
       }
@@ -563,15 +563,15 @@
      }
     },
     {
-     "description": "Tick broadcast interval in seconds",
+     "description": "Seconds between polls of the quotes during market hours",
      "in": "query",
      "name": "interval",
      "required": false,
      "schema": {
-      "default": 3.0,
-      "description": "Tick broadcast interval in seconds",
-      "maximum": 60.0,
-      "minimum": 0.01,
+      "default": 15.0,
+      "description": "Seconds between polls of the quotes during market hours",
+      "maximum": 300.0,
+      "minimum": 5.0,
       "title": "Interval",
       "type": "number"
      }
@@ -584,6 +584,7 @@
      "schema": {
       "anyOf": [
        {
+        "minimum": 1,
         "type": "integer"
        },
        {
@@ -964,6 +965,41 @@
      "description": "Validation Error"
     }
    }
+  },
+  "PUT /auth/me/persona": {
+   "parameters": [],
+   "requestBody": {
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/RiskPersonaRequest"
+      }
+     }
+    },
+    "required": true
+   },
+   "responses": {
+    "200": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserResponse"
+       }
+      }
+     },
+     "description": "Successful Response"
+    },
+    "422": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HTTPValidationError"
+       }
+      }
+     },
+     "description": "Validation Error"
+    }
+   }
   }
  },
  "schemas": {
@@ -995,18 +1031,6 @@
     },
     "user": {
      "$ref": "#/components/schemas/UserResponse"
-    },
-    "workspace": {
-     "anyOf": [
-      {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "title": "Workspace"
     }
    },
    "required": [
@@ -2806,14 +2830,15 @@
      "title": "Is Guest",
      "type": "boolean"
     },
-    "workspaces": {
-     "default": [],
-     "items": {
-      "additionalProperties": true,
-      "type": "object"
-     },
-     "title": "Workspaces",
-     "type": "array"
+    "risk_persona": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/RiskPersona"
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [
@@ -3069,10 +3094,14 @@
   "PushSubscriptionKeys": {
    "properties": {
     "auth": {
+     "maxLength": 256,
+     "minLength": 1,
      "title": "Auth",
      "type": "string"
     },
     "p256dh": {
+     "maxLength": 256,
+     "minLength": 1,
      "title": "P256Dh",
      "type": "string"
     }
@@ -3087,23 +3116,13 @@
   "PushSubscriptionRequest": {
    "properties": {
     "endpoint": {
+     "maxLength": 2048,
+     "minLength": 1,
      "title": "Endpoint",
      "type": "string"
     },
     "keys": {
      "$ref": "#/components/schemas/PushSubscriptionKeys"
-    },
-    "user_id": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": "default_user",
-     "title": "User Id"
     }
    },
    "required": [
@@ -3634,6 +3653,18 @@
    ],
    "title": "RiskPersona",
    "type": "string"
+  },
+  "RiskPersonaRequest": {
+   "properties": {
+    "persona": {
+     "$ref": "#/components/schemas/RiskPersona"
+    }
+   },
+   "required": [
+    "persona"
+   ],
+   "title": "RiskPersonaRequest",
+   "type": "object"
   },
   "RupeeGrowthTier": {
    "properties": {
@@ -4623,6 +4654,16 @@
      "default": false,
      "title": "Is Guest",
      "type": "boolean"
+    },
+    "risk_persona": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/RiskPersona"
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [

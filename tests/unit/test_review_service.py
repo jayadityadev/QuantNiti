@@ -8,9 +8,8 @@ from app.ml.reviews.service import ReviewService
 
 
 @pytest.fixture
-def review_service(tmp_path):
-    db_path = tmp_path / "test_reviews.db"
-    repo = ReviewRepository(database_url=f"sqlite:///{db_path}")
+def review_service(session_factory):
+    repo = ReviewRepository(session_factory)
     agent = ReviewVerificationAgent(default_basket_return=12.8)
     return ReviewService(repository=repo, agent=agent)
 
@@ -24,7 +23,7 @@ def test_service_submits_and_stores_verified_review(review_service):
         rating=5,
         review_text="Steady gains: returned +13.0% over 6 months with great downside control.",
     )
-    resp = review_service.submit_review(req)
+    resp = review_service.submit_review(req, "author-1")
     assert resp.is_approved is True
     assert resp.status == ReviewStatus.VERIFIED
     assert "✅ Verified" in resp.verification_badge
@@ -46,7 +45,7 @@ def test_service_rejects_and_does_not_publish_exaggerated_review(review_service)
         rating=5,
         review_text="This basket made me +80% in 1 month! Buy now!",
     )
-    resp = review_service.submit_review(req)
+    resp = review_service.submit_review(req, "author-1")
     assert resp.is_approved is False
     assert resp.status == ReviewStatus.REJECTED
 

@@ -1,28 +1,39 @@
 """FastAPI dependencies for authentication and authorization."""
 
+import hmac
 import logging
 from typing import Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.auth.security import decode_token
+from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
 
 logger = logging.getLogger("quantniti.auth")
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/api/v1/auth/login",
+    tokenUrl="/api/auth/login",
     auto_error=False,
 )
 
 
-async def get_current_user(
+def _load_user(db: Session, user_id: str) -> Optional[User]:
+    """The user with this id. Ends the read transaction so the request's session hands its pooled
+    connection back: the repositories open their own sessions, and holding this one meanwhile
+    would let a burst of signed-in requests take every connection and wait for one more."""
+    user = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    db.commit()  # expire_on_commit=False: the loaded user stays usable
+    return user
+
+
+def get_current_user(
     token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ) -> User:
     """Strict authentication dependency requiring a valid Bearer JWT.
 
@@ -50,10 +61,7 @@ async def get_current_user(
         logger.debug(f"JWT decode error: {exc}")
         raise credentials_exception
 
-    stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-
+    user = _load_user(db, user_id)
     if user is None:
         raise credentials_exception
 
@@ -66,23 +74,22 @@ async def get_current_user(
     return user
 
 
-async def get_user_or_guest(
-    token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
-) -> Optional[User]:
-    """Guest fallback for write routes: None without a token, 401 for a bad one.
+def require_admin(x_admin_key: Optional[str] = Header(default=None)) -> None:
+    """Operator-only routes: the X-Admin-Key header must equal the ADMIN_API_KEY setting.
 
-    A client that sends an expired token must learn it is signed out; treating it
-    as a guest would report its write as saved while discarding it.
+    With no key configured the routes are off for everyone, so an anonymous visitor can never
+    trigger them. 403 (not 401) either way: no user login grants this.
     """
-    if not token:
-        return None
-    return await get_current_user(token=token, db=db)
+    configured = settings.admin_api_key
+    if not configured or not x_admin_key or not hmac.compare_digest(
+        x_admin_key.encode("utf-8"), configured.encode("utf-8")
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrator access required.")
 
 
-async def get_optional_user(
+def get_optional_user(
     token: Optional[str] = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Frictionless guest preview fallback dependency.
 
@@ -101,10 +108,7 @@ async def get_optional_user(
         if not user_id:
             return None
 
-        stmt = select(User).where(User.id == user_id)
-        result = await db.execute(stmt)
-        user = result.scalar_one_or_none()
-
+        user = _load_user(db, user_id)
         if user and user.is_active:
             return user
         return None

@@ -21,20 +21,26 @@ services:
     container_name: quantniti-server
     restart: unless-stopped
     ports:
-      - "${PORT:-8000}:8000"
+      - "127.0.0.1:${PORT:-8000}:8000"  # Caddy is the public entry point
+    volumes:
+      - quantniti_data:/app/data  # market-data cache; the database is Neon
     environment:
       - PORT=8000
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set in .env}
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}
       - QUANTNITI_USE_VITE=1
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL must be set in .env (the Neon connection string)}
       - WEB_CONCURRENCY=${WEB_CONCURRENCY:-1}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
 
 volumes:
+  quantniti_data:
   caddy_data:
   caddy_config:

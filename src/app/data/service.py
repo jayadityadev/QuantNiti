@@ -18,15 +18,23 @@ from app.universe import (
 )
 
 
+class MarketDataUnavailableError(RuntimeError):
+    """A real quote or history could not be fetched and no real cached copy exists."""
+
+
 class MarketDataService:
-    """Core public service boundary for NIFTY 50 universe market data."""
+    """Core public service boundary for NIFTY 50 universe market data.
+
+    Prices are real or absent. When the provider fails the service serves the last real cached
+    data, marked provenance="stale_cache", or reports the data as unavailable. Synthetic
+    random-walk data is produced only when ENVIRONMENT=test.
+    """
 
     def __init__(
         self,
         provider: Optional[MarketDataProvider] = None,
         cache: Optional[ParquetMarketCache] = None,
         auto_cache: bool = True,
-        allow_synthetic: Optional[bool] = None,
     ):
         if provider is None:
             if settings.environment == "test":
@@ -36,7 +44,6 @@ class MarketDataService:
         self.provider = provider
         self.cache = cache or ParquetMarketCache()
         self.auto_cache = auto_cache
-        self.allow_synthetic = allow_synthetic
         self._quote_cache: Dict[str, tuple] = {}
 
     def get_universe(
@@ -66,14 +73,9 @@ class MarketDataService:
         from app.universe import get_esg_score_for_symbol
         return get_esg_score_for_symbol(symbol)
 
-    def _is_synthetic_allowed(self, allow_synthetic: Optional[bool] = None) -> bool:
-        """Return True when synthetic mock fallback is explicitly permitted."""
-        if isinstance(self.provider, MockDataProvider):
-            return True
-        effective = self.allow_synthetic if allow_synthetic is None else allow_synthetic
-        if effective is not None:
-            return bool(effective)
-        return settings.environment in ("development", "test")
+    def _is_synthetic_allowed(self) -> bool:
+        """Synthetic data stands in for a failed real fetch only in tests."""
+        return isinstance(self.provider, MockDataProvider) or settings.environment == "test"
 
     def _load_real_stale_cache(self, canonical: str) -> Optional[pd.DataFrame]:
         """Load cached parquet ignoring TTL, returning None if empty or synthetic."""
@@ -175,7 +177,6 @@ class MarketDataService:
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
         force_refresh: bool = False,
-        allow_synthetic: Optional[bool] = None,
     ) -> pd.DataFrame:
         """Get cleaned, validated OHLCV history with returns computed.
 
@@ -183,7 +184,8 @@ class MarketDataService:
         1. Valid (unexpired) local Parquet cache (unless ``force_refresh=True``).
         2. Configured provider fetch (caching valid real data when eligible).
         3. Stale real local Parquet cache (ignoring TTL) when provider fails/empty.
-        4. Synthetic ``MockDataProvider`` fallback only when explicitly allowed.
+        4. Synthetic ``MockDataProvider`` fallback only when ENVIRONMENT=test; otherwise an empty
+           frame with provenance "unavailable".
         """
         canonical = normalize_symbol(symbol)
         df: Optional[pd.DataFrame] = None
@@ -227,7 +229,7 @@ class MarketDataService:
                     df = stale_df
                     is_synthetic = False
                     provenance = "stale_cache"
-                elif not isinstance(self.provider, MockDataProvider) and self._is_synthetic_allowed(allow_synthetic):
+                elif not isinstance(self.provider, MockDataProvider) and self._is_synthetic_allowed():
                     mock_df = MockDataProvider().fetch_history(
                         canonical, start_date=start_date, end_date=end_date
                     )
@@ -271,15 +273,18 @@ class MarketDataService:
         self,
         symbol: str,
         ttl_seconds: float = 60.0,
-        allow_synthetic: Optional[bool] = None,
     ) -> StockQuote:
-        """Retrieve latest real-time/EOD quote for a ticker with in-memory caching."""
+        """Retrieve the latest real quote for a ticker with in-memory caching.
+
+        Falls back to the last real cached close (provenance "stale_cache"); raises
+        MarketDataUnavailableError when there is none (never a simulated price outside tests).
+        """
         canonical = normalize_symbol(symbol)
         now = time.time()
         if canonical in self._quote_cache:
             ts, cached_quote = self._quote_cache[canonical]
             if (now - ts) < ttl_seconds:
-                if not cached_quote.is_synthetic or self._is_synthetic_allowed(allow_synthetic):
+                if not cached_quote.is_synthetic or self._is_synthetic_allowed():
                     return cached_quote
 
         quote_dict: Optional[Dict[str, Any]] = None
@@ -297,12 +302,12 @@ class MarketDataService:
                     is_synthetic=False,
                     provenance="stale_cache",
                 )
-            elif not isinstance(self.provider, MockDataProvider) and self._is_synthetic_allowed(allow_synthetic):
+            elif not isinstance(self.provider, MockDataProvider) and self._is_synthetic_allowed():
                 quote_dict = MockDataProvider().fetch_quote(canonical)
                 quote_dict["is_synthetic"] = True
                 quote_dict["provenance"] = "synthetic_mock"
             else:
-                raise ValueError(f"No live or cached data available for {canonical}")
+                raise MarketDataUnavailableError(f"No live or cached data available for {canonical}")
 
         quote = StockQuote(**quote_dict)
         self._quote_cache[canonical] = (now, quote)
