@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, Sparkles, AlertCircle, MinusCircle } from "lu
 import { AnimatedNumber } from "../ui/AnimatedNumber";
 import type { ExploreStockSummary } from "../../api/types";
 import { formatPercent } from "../../utils/formatters";
+import { regimeFit, type RegimeFitBand } from "../../utils/signalWording";
 
 export interface StockCardProps {
   stock: ExploreStockSummary;
@@ -16,41 +17,23 @@ interface RegimeBadgeStyle {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-function getRegimeBadgeStyle(regimeBadge: string): RegimeBadgeStyle {
-  const badgeLower = regimeBadge.toLowerCase();
+const BAND_STYLES: Record<RegimeFitBand, Omit<RegimeBadgeStyle, "label">> = {
+  high: { badgeClass: "bg-profit-dim text-profit", icon: Sparkles },
+  moderate: { badgeClass: "bg-warning-subtle text-warning", icon: MinusCircle },
+  low: { badgeClass: "bg-loss-dim text-loss", icon: AlertCircle },
+};
 
-  if (badgeLower.includes("strong buy") || badgeLower.includes("buy")) {
-    return {
-      label: "Strong Buy",
-      badgeClass: "bg-profit-dim text-profit",
-      icon: Sparkles,
-    };
-  }
-
-  if (
-    badgeLower.includes("caution") ||
-    badgeLower.includes("reduce") ||
-    badgeLower.includes("sell")
-  ) {
-    return {
-      label: "Caution",
-      badgeClass: "bg-loss-dim text-loss",
-      icon: AlertCircle,
-    };
-  }
-
-  return {
-    label: "Hold",
-    badgeClass: "bg-warning-subtle text-warning",
-    icon: MinusCircle,
-  };
+/** Describes how well the stock fits the current regime, from the model's suitability score; never an instruction. */
+function getRegimeBadgeStyle(score: number): RegimeBadgeStyle {
+  const { band, label } = regimeFit(score);
+  return { label, ...BAND_STYLES[band] };
 }
 
 export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
   const dayChangePct = stock.day_change_pct;
   const isPositive = dayChangePct >= 0;
 
-  const badgeConfig = getRegimeBadgeStyle(stock.regime_badge);
+  const badgeConfig = getRegimeBadgeStyle(stock.regime_suitability_score);
   const BadgeIcon = badgeConfig.icon;
 
   // Calculate 6M forecast bar percentage bounds
@@ -101,6 +84,7 @@ export const StockCard: React.FC<StockCardProps> = ({ stock, onSelect }) => {
         {/* Tonal Regime Suitability Badge */}
         <div
           className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap ${badgeConfig.badgeClass}`}
+          title={stock.regime_badge}
         >
           <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
           <span>{badgeConfig.label}</span>

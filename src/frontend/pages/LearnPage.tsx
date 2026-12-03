@@ -17,6 +17,7 @@ import { useApi } from "../hooks/useApi";
 import { useNavigate } from "react-router-dom";
 import { NOT_AVAILABLE, formatPercent, formatSignedPercent } from "../utils/formatters";
 import { IconTile } from "../components/ui";
+import { STRATEGY_COMPARISON_HEADING, STRATEGY_LAB_SUBTITLE } from "../utils/signalWording";
 
 export const LearnPage: React.FC = () => {
   const navigate = useNavigate();
@@ -65,7 +66,7 @@ export const LearnPage: React.FC = () => {
                     Algorithmic Strategy Lab
                   </h2>
                   <p className="text-xs text-ink-muted">
-                    Multi-strategy backtesting & stance recommender
+                    {STRATEGY_LAB_SUBTITLE}
                   </p>
                 </div>
               </div>
@@ -111,11 +112,11 @@ export const LearnPage: React.FC = () => {
             >
               {comparisonResult && (
               <div className="space-y-4">
-                {/* Stance Recommendation Well */}
+                {/* Best-scoring strategy well */}
                 <div className="p-4 rounded-input bg-accent-dim">
                   <div className="flex items-center gap-1.5 text-xs font-medium text-accent mb-1">
                     <Award className="w-4 h-4 text-warning shrink-0" />
-                    <span>Recommended trading stance</span>
+                    <span>{STRATEGY_COMPARISON_HEADING}</span>
                   </div>
                   <p className="font-display text-base font-semibold text-ink">
                     {comparisonResult.recommended_strategy}

@@ -43,7 +43,7 @@ const MOCK_STOCKS: ExploreStockSummary[] = [
     growth_6m_optimistic_pct: 22.0,
     growth_6m_pessimistic_pct: 4.2,
     regime_suitability_score: 88.5,
-    regime_badge: "Strong Buy",
+    regime_badge: "High-Beta Momentum: Outperforms in Bull Regimes",
     volume: 12500000,
     asset_class: "EQUITY",
     esg_composite: 74.0,
@@ -59,8 +59,8 @@ const MOCK_STOCKS: ExploreStockSummary[] = [
     growth_6m_base_pct: 11.2,
     growth_6m_optimistic_pct: 18.4,
     growth_6m_pessimistic_pct: 2.1,
-    regime_suitability_score: 72.0,
-    regime_badge: "Hold",
+    regime_suitability_score: 62.0,
+    regime_badge: "Growth Participant: Moderate Bull Alignment",
     volume: 3800000,
     asset_class: "EQUITY",
     esg_composite: 82.5,
@@ -77,7 +77,7 @@ const MOCK_STOCKS: ExploreStockSummary[] = [
     growth_6m_optimistic_pct: 20.5,
     growth_6m_pessimistic_pct: 3.5,
     regime_suitability_score: 82.0,
-    regime_badge: "Strong Buy",
+    regime_badge: "High-Beta Momentum: Outperforms in Bull Regimes",
     volume: 18200000,
     asset_class: "EQUITY",
     esg_composite: 78.0,
@@ -93,8 +93,8 @@ const MOCK_STOCKS: ExploreStockSummary[] = [
     growth_6m_base_pct: 6.5,
     growth_6m_optimistic_pct: 12.0,
     growth_6m_pessimistic_pct: -2.0,
-    regime_suitability_score: 55.0,
-    regime_badge: "Caution",
+    regime_suitability_score: 40.0,
+    regime_badge: "Lagging Defensive: Low Upside Sensitivity",
     volume: 9500000,
     asset_class: "EQUITY",
     esg_composite: 68.0,
@@ -162,7 +162,7 @@ const MOCK_PROFILE_RELIANCE: StockIntelligenceProfile = {
   },
   suitability: {
     score: 88.5,
-    badge: "Strong Buy",
+    badge: "High-Beta Momentum: Outperforms in Bull Regimes",
     primary_regime: "Low-Volatility Bull",
     description: "High relative strength and strong upward momentum in current trending regime.",
   },
@@ -222,7 +222,7 @@ const MOCK_PROFILE_TCS: StockIntelligenceProfile = {
   current_price: 4120.0,
   suitability: {
     score: 72.0,
-    badge: "Hold",
+    badge: "Growth Participant: Moderate Bull Alignment",
     primary_regime: "Sideways Consolidation",
     description: "Consolidating near resistance with neutral momentum.",
   },
@@ -332,12 +332,10 @@ describe("ExplorePage Component Seam (Ticket 07)", () => {
     expect(screen.getByText("RELIANCE.NS")).toBeDefined();
     expect(screen.getByText("Tata Consultancy Services")).toBeDefined();
 
-    // Check regime suitability badges (Strong Buy, Hold, Caution)
-    const strongBuyBadges = screen.getAllByText("Strong Buy");
-    expect(strongBuyBadges.length).toBeGreaterThanOrEqual(1);
-
-    expect(screen.getByText("Hold")).toBeDefined();
-    expect(screen.getByText("Caution")).toBeDefined();
+    // Regime-fit wording comes from the model's score bands, never from an instruction to buy or sell
+    expect(screen.getAllByText("High regime fit")).toHaveLength(2);
+    expect(screen.getByText("Moderate regime fit")).toBeDefined();
+    expect(screen.getByText("Low regime fit")).toBeDefined();
 
     // 6M forecast visual bar elements
     const forecastBars = screen.getAllByTestId("forecast-6m-bar");

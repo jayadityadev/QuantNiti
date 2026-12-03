@@ -46,6 +46,10 @@ _Avoid_: Buy signal, Sell signal, Hot tip, Trading alert
 A regime-conditioned composite ranking of assets across four quantitative factor pillars (Quality, Value, Momentum, Low Volatility) with regime-adaptive factor weights, used to surface top picks for the current market conditions.
 _Avoid_: Stock tip, Buy list, Hot pick
 
+**Regime fit**:
+How well a stock's factors suit the current market regime, shown as High, Moderate or Low from the Regime Suitability score (75 and 50 are the cut-offs). Describes the strength of a model signal; it is never worded as an instruction.
+_Avoid_: Strong Buy, Hold, Caution (as badges), Recommended trading stance
+
 **Virtual Paper Portfolio**:
 A simulated investment tracker that calculates live mark-to-market performance, tracks benchmark alpha, surfaces regime-shift rebalance recommendations, and supports multiple named portfolios per user.
 _Avoid_: Demo wallet, Mock account
