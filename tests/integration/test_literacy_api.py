@@ -21,7 +21,7 @@ def app(tmp_path):
 async def test_get_all_literacy_cards_v1(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/literacy/all")
+        response = await client.get("/api/literacy/all")
         assert response.status_code == 200
         data = response.json()
         assert "cards" in data
@@ -36,7 +36,7 @@ async def test_get_all_literacy_cards_v1(app):
 async def test_get_all_literacy_cards_category_filter(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/literacy/all?category=quant")
+        response = await client.get("/api/literacy/all?category=quant")
         assert response.status_code == 200
         data = response.json()
         assert len(data["cards"]) > 0
@@ -47,7 +47,7 @@ async def test_get_all_literacy_cards_category_filter(app):
 async def test_get_literacy_card_by_valid_key(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/literacy/hrp_diversification")
+        response = await client.get("/api/literacy/hrp_diversification")
         assert response.status_code == 200
         data = response.json()
         assert data["key"] == "hrp_diversification"
@@ -62,7 +62,7 @@ async def test_get_literacy_card_by_valid_key(app):
 async def test_get_literacy_card_by_unknown_key_returns_404(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/literacy/non_existent_concept_xyz")
+        response = await client.get("/api/literacy/non_existent_concept_xyz")
         assert response.status_code == 404
         data = response.json()
         assert "detail" in data
@@ -70,10 +70,9 @@ async def test_get_literacy_card_by_unknown_key_returns_404(app):
 
 
 @pytest.mark.asyncio
-async def test_dual_routing_api_prefix(app):
+async def test_literacy_all_and_single_card(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # Check standard /api/literacy/all as well as /api/v1/literacy/all
         response = await client.get("/api/literacy/all")
         assert response.status_code == 200
         data = response.json()

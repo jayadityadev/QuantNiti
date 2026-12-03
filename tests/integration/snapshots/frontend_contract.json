@@ -343,7 +343,7 @@
         "items": {
          "$ref": "#/components/schemas/ExploreStockSummary"
         },
-        "title": "Response List Explore Stocks Api V1 Explore Stocks Get",
+        "title": "Response List Explore Stocks Api Explore Stocks Get",
         "type": "array"
        }
       }
@@ -468,7 +468,7 @@
         "items": {
          "$ref": "#/components/schemas/PortfolioState"
         },
-        "title": "Response List Portfolios Endpoint Api V1 Portfolios Get",
+        "title": "Response List Portfolios Endpoint Api Portfolios Get",
         "type": "array"
        }
       }

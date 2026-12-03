@@ -47,5 +47,5 @@ jobs:
           docker run -d --name quantniti-test-instance -p 8000:8000 quantniti:test
           sleep 10
           docker logs quantniti-test-instance
-          curl --fail --retry 5 --retry-delay 3 http://localhost:8000/api/v1/health || exit 1
+          curl --fail --retry 5 --retry-delay 3 http://localhost:8000/api/health || exit 1
           docker stop quantniti-test-instance

@@ -44,8 +44,8 @@ def unconfigured_app(tmp_path, monkeypatch):
 async def test_chat_status_endpoint(configured_app):
     transport = ASGITransport(app=configured_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # Check both /api/chat/status and /api/v1/chat/status
-        resp_v1 = await client.get("/api/v1/chat/status")
+        # Check both /api/chat/status and /api/chat/status
+        resp_v1 = await client.get("/api/chat/status")
         assert resp_v1.status_code == 200
         data_v1 = resp_v1.json()
         assert data_v1["available"] is True
@@ -60,7 +60,7 @@ async def test_chat_status_endpoint(configured_app):
 async def test_chat_status_endpoint_when_disabled(unconfigured_app):
     transport = ASGITransport(app=unconfigured_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/chat/status")
+        response = await client.get("/api/chat/status")
         assert response.status_code == 200
         data = response.json()
         assert data["available"] is False
@@ -76,8 +76,8 @@ async def test_chat_endpoint_success(configured_app):
             "context": {"custom_tag": "test"},
             "session_id": "session_integ_1",
         }
-        # Test /api/v1/chat
-        response = await client.post("/api/v1/chat", json=payload)
+        # Test /api/chat
+        response = await client.post("/api/chat", json=payload)
         assert response.status_code == 200
         data = response.json()
         assert "reply" in data
@@ -96,7 +96,7 @@ async def test_chat_endpoint_graceful_degradation_503(unconfigured_app):
     transport = ASGITransport(app=unconfigured_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         payload = {"message": "Explain my portfolio"}
-        response = await client.post("/api/v1/chat", json=payload)
+        response = await client.post("/api/chat", json=payload)
         assert response.status_code == 503
         data = response.json()
         assert "detail" in data

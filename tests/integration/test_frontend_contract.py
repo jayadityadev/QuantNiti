@@ -48,7 +48,7 @@ FRONTEND_OPERATIONS = [
     ("get", "/reviews/{target_type}/{target_id}"),
     ("get", "/stream/ticks"),
 ]
-PREFIXES = ("/api", "/api/v1")
+PREFIX = "/api"  # the one prefix: nothing is mounted under /api/v1
 
 
 @pytest.fixture(scope="module")
@@ -75,7 +75,7 @@ def _build_snapshot(openapi):
     operations = {}
     needed = set()
     for method, path in FRONTEND_OPERATIONS:
-        op = openapi["paths"]["/api/v1" + path][method]
+        op = openapi["paths"][PREFIX + path][method]
         entry = {
             "parameters": op.get("parameters", []),
             "requestBody": op.get("requestBody"),
@@ -104,19 +104,25 @@ def test_frontend_operations_match_snapshot(app):
     assert current == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
 
 
-def test_frontend_operations_exist_on_both_prefixes(app):
+def test_frontend_operations_exist_under_the_one_prefix(app):
     paths = app.openapi()["paths"]
-    for prefix in PREFIXES:
-        for method, path in FRONTEND_OPERATIONS:
-            assert method in paths[prefix + path], f"{method.upper()} {prefix}{path}"
+    for method, path in FRONTEND_OPERATIONS:
+        assert method in paths[PREFIX + path], f"{method.upper()} {PREFIX}{path}"
 
 
-def test_stocks_explore_alias_is_routed(app):
+def test_no_api_v1_mount_and_no_duplicate_operations(app):
+    paths = app.openapi()["paths"]
+    assert not [p for p in paths if p.startswith("/api/v1")]
     client = TestClient(app)
-    for prefix in PREFIXES:
-        response = client.get(prefix + "/stocks/explore")
-        assert response.status_code == 200
-        assert isinstance(response.json(), list)
+    assert "healthy" not in client.get("/api/v1/health").text  # (a built SPA answers unknown paths with index.html)
+    alias = client.get("/api/stocks/explore")  # the alias of /api/explore/stocks is gone
+    assert alias.status_code == 404 or alias.headers["content-type"].startswith("text/html")
+    # No two registered routes serve the same method and path.
+    seen = set()
+    for route in app.routes:
+        for method in getattr(route, "methods", None) or ():
+            assert (method, route.path) not in seen, f"{method} {route.path} is registered twice"
+            seen.add((method, route.path))
 
 
 # Runtime responses, which the OpenAPI snapshot does not freeze: status and top-level keys of

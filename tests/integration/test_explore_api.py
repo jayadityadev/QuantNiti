@@ -84,8 +84,8 @@ async def test_get_growth_forecast_route(app):
 async def test_get_ticker_esg_endpoint(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # Test both /api/v1/explore/esg/{ticker} and /api/explore/esg/{ticker}
-        for prefix in ("/api/v1/explore", "/api/explore"):
+        # Test both /api/explore/esg/{ticker} and /api/explore/esg/{ticker}
+        for prefix in ("/api/explore", "/api/explore"):
             response = await client.get(f"{prefix}/esg/INFY")
             assert response.status_code == 200, f"Failed on prefix {prefix}"
             data = response.json()
@@ -100,7 +100,7 @@ async def test_get_ticker_esg_endpoint(app):
             assert "BRSR" in data["source"]
 
         # Invalid ticker returns 404
-        res_404 = await client.get("/api/v1/explore/esg/INVALIDTICKER")
+        res_404 = await client.get("/api/explore/esg/INVALIDTICKER")
         assert res_404.status_code == 404
 
 

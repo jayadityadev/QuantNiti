@@ -49,13 +49,13 @@ async def test_explore_stocks_total_and_asset_class_filter(integration_app):
     transport = ASGITransport(app=integration_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # Full universe
-        res = await client.get(f"{settings.api_v1_prefix}/explore/stocks")
+        res = await client.get(f"{settings.api_prefix}/explore/stocks")
         assert res.status_code == 200
         all_stocks = res.json()
         assert len(all_stocks) == 58
 
         # Filter by COMMODITY_ETF
-        res_etf = await client.get(f"{settings.api_v1_prefix}/explore/stocks?asset_class=COMMODITY_ETF")
+        res_etf = await client.get(f"{settings.api_prefix}/explore/stocks?asset_class=COMMODITY_ETF")
         assert res_etf.status_code == 200
         etfs = res_etf.json()
         assert len(etfs) == 2
@@ -71,7 +71,7 @@ async def test_explore_theme_filter_chips(integration_app):
     transport = ASGITransport(app=integration_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # Defense
-        res_def = await client.get(f"{settings.api_v1_prefix}/explore/stocks?sector=Defense")
+        res_def = await client.get(f"{settings.api_prefix}/explore/stocks?sector=Defense")
         assert res_def.status_code == 200
         defense_stocks = res_def.json()
         assert len(defense_stocks) == 5
@@ -79,7 +79,7 @@ async def test_explore_theme_filter_chips(integration_app):
         assert def_symbols == {"HAL", "BEL", "BDL", "MAZDOCK", "COCHINSHIP"}
 
         # Commodities
-        res_com = await client.get(f"{settings.api_v1_prefix}/explore/stocks?sector=Commodities")
+        res_com = await client.get(f"{settings.api_prefix}/explore/stocks?sector=Commodities")
         assert res_com.status_code == 200
         com_stocks = res_com.json()
         assert len(com_stocks) == 2
@@ -87,7 +87,7 @@ async def test_explore_theme_filter_chips(integration_app):
         assert com_symbols == {"GOLDBEES", "SILVERBEES"}
 
         # Metals
-        res_met = await client.get(f"{settings.api_v1_prefix}/explore/stocks?sector=Metals")
+        res_met = await client.get(f"{settings.api_prefix}/explore/stocks?sector=Metals")
         assert res_met.status_code == 200
         metals_stocks = res_met.json()
         assert len(metals_stocks) >= 5
@@ -102,7 +102,7 @@ async def test_explore_profiles_for_etf_and_defense(integration_app):
     transport = ASGITransport(app=integration_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # GOLDBEES Profile
-        res_gold = await client.get(f"{settings.api_v1_prefix}/explore/profile/GOLDBEES")
+        res_gold = await client.get(f"{settings.api_prefix}/explore/profile/GOLDBEES")
         assert res_gold.status_code == 200
         gold_data = res_gold.json()
         assert gold_data["symbol"] == "GOLDBEES"
@@ -112,7 +112,7 @@ async def test_explore_profiles_for_etf_and_defense(integration_app):
         assert "factors" in gold_data
 
         # HAL Profile
-        res_hal = await client.get(f"{settings.api_v1_prefix}/explore/profile/HAL")
+        res_hal = await client.get(f"{settings.api_prefix}/explore/profile/HAL")
         assert res_hal.status_code == 200
         hal_data = res_hal.json()
         assert hal_data["symbol"] == "HAL"

@@ -17,7 +17,7 @@ from app.db.session import get_db
 logger = logging.getLogger("quantniti.auth")
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/api/v1/auth/login",
+    tokenUrl="/api/auth/login",
     auto_error=False,
 )
 

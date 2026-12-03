@@ -50,7 +50,7 @@ def main():
   [Host Binding] : {host}:{port}
   [Workers]      : {default_workers}
   [Vite SPA]     : Enabled (src/app/static/dist)
-  [Health Check] : http://{host}:{port}/api/v1/health
+  [Health Check] : http://{host}:{port}/api/health
   [Swagger Docs] : http://{host}:{port}/docs
 ======================================================================
 """

@@ -55,7 +55,7 @@ async def test_portfolio_full_lifecycle_api(app_instance, auth_headers):
             "horizon": "6M",
             "risk_persona": "Balanced",
         }
-        res_create = await client.post(f"{settings.api_v1_prefix}/portfolios/activate", json=create_payload)
+        res_create = await client.post(f"{settings.api_prefix}/portfolios/activate", json=create_payload)
         assert res_create.status_code == 200
         p_data = res_create.json()
         pid = p_data["portfolio_id"]
@@ -63,24 +63,24 @@ async def test_portfolio_full_lifecycle_api(app_instance, auth_headers):
         assert len(p_data["holdings"]) >= 4
 
         # 2. Get Portfolio Status
-        res_get = await client.get(f"{settings.api_v1_prefix}/portfolios/{pid}")
+        res_get = await client.get(f"{settings.api_prefix}/portfolios/{pid}")
         assert res_get.status_code == 200
         assert res_get.json()["portfolio_id"] == pid
 
         # 3. Get Rebalance Diff
-        res_diff = await client.get(f"{settings.api_v1_prefix}/portfolio/{pid}/rebalance")
+        res_diff = await client.get(f"{settings.api_prefix}/portfolio/{pid}/rebalance")
         assert res_diff.status_code == 200
         diff_data = res_diff.json()
         assert diff_data["portfolio_id"] == pid
         assert "items" in diff_data
 
         # 4. Apply Rebalance
-        res_apply = await client.post(f"{settings.api_v1_prefix}/portfolio/{pid}/rebalance/apply")
+        res_apply = await client.post(f"{settings.api_prefix}/portfolio/{pid}/rebalance/apply")
         assert res_apply.status_code == 200
         assert res_apply.json()["portfolio_id"] == pid
 
         # 5. Get Order Sheet
-        res_order = await client.get(f"{settings.api_v1_prefix}/portfolio/{pid}/order-sheet")
+        res_order = await client.get(f"{settings.api_prefix}/portfolio/{pid}/order-sheet")
         assert res_order.status_code == 200
         sheet = res_order.json()
         assert sheet["portfolio_id"] == pid
@@ -97,5 +97,5 @@ async def test_portfolio_not_found_errors(app_instance, auth_headers):
         base_url="http://test",
         headers=auth_headers,
     ) as client:
-        res = await client.get(f"{settings.api_v1_prefix}/portfolios/nonexistent_123")
+        res = await client.get(f"{settings.api_prefix}/portfolios/nonexistent_123")
         assert res.status_code == 404

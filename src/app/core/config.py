@@ -44,7 +44,7 @@ class Settings(BaseModel):
     (see _ENV_VARS), then the repo .env file, then these defaults; keyword arguments win over all."""
 
     environment: str = "development"
-    api_v1_prefix: str = "/api"
+    api_prefix: str = "/api"
     data_dir: Path = Path("./data")
     cache_dir: Path = Path("./data/cache")
     cache_ttl_seconds: int = 3600 * 12  # 12 hours cache TTL

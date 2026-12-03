@@ -37,7 +37,7 @@ def app_instance(tmp_path):
 
 @pytest.mark.asyncio
 async def test_post_grow_recommend_success(app_instance):
-    """POST /api/v1/grow/recommend returns 200 with complete recommendation schema."""
+    """POST /api/grow/recommend returns 200 with complete recommendation schema."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
@@ -47,7 +47,7 @@ async def test_post_grow_recommend_success(app_instance):
             "horizon": "6M",
             "risk_persona": "Balanced",
         }
-        response = await client.post(f"{settings.api_v1_prefix}/grow/recommend", json=payload)
+        response = await client.post(f"{settings.api_prefix}/grow/recommend", json=payload)
         assert response.status_code == 200
         data = response.json()
         assert data["capital"] == 50000.0
@@ -69,21 +69,21 @@ async def test_grow_recommend_validation_errors(app_instance):
     ) as client:
         # Invalid capital < 1000
         resp1 = await client.post(
-            f"{settings.api_v1_prefix}/grow/recommend",
+            f"{settings.api_prefix}/grow/recommend",
             json={"capital": 100.0, "horizon": "6M", "risk_persona": "Balanced"},
         )
         assert resp1.status_code == 422
 
         # Invalid horizon
         resp2 = await client.post(
-            f"{settings.api_v1_prefix}/grow/recommend",
+            f"{settings.api_prefix}/grow/recommend",
             json={"capital": 50000.0, "horizon": "5Y", "risk_persona": "Balanced"},
         )
         assert resp2.status_code == 422
 
         # Invalid persona
         resp3 = await client.post(
-            f"{settings.api_v1_prefix}/grow/recommend",
+            f"{settings.api_prefix}/grow/recommend",
             json={"capital": 50000.0, "horizon": "6M", "risk_persona": "Gambler"},
         )
         assert resp3.status_code == 422
@@ -91,7 +91,7 @@ async def test_grow_recommend_validation_errors(app_instance):
 
 @pytest.mark.asyncio
 async def test_grow_recommend_esg_conscious_api(app_instance):
-    """POST /api/v1/grow/recommend with ESG-Conscious persona returns valid basket with portfolio ESG."""
+    """POST /api/grow/recommend with ESG-Conscious persona returns valid basket with portfolio ESG."""
     async with AsyncClient(
         transport=ASGITransport(app=app_instance),
         base_url="http://test",
@@ -101,7 +101,7 @@ async def test_grow_recommend_esg_conscious_api(app_instance):
             "horizon": "6M",
             "risk_persona": "ESG-Conscious",
         }
-        response = await client.post(f"{settings.api_v1_prefix}/grow/recommend", json=payload)
+        response = await client.post(f"{settings.api_prefix}/grow/recommend", json=payload)
         assert response.status_code == 200
         data = response.json()
         assert data["risk_persona"] == "ESG-Conscious"
