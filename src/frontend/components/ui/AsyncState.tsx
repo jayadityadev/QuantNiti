@@ -48,6 +48,12 @@ export const AsyncState: React.FC<AsyncStateProps> = ({
   useEffect(() => {
     const container = retryContainer.current;
     if (!container) return;
+    // The user has moved on while the retry was in flight: leave their focus where it is
+    const active = document.activeElement;
+    if (active && active !== document.body && !container.contains(active)) {
+      retryContainer.current = null;
+      return;
+    }
     if (frameRef.current) {
       frameRef.current.focus({ preventScroll: true });
       if (loading) return;

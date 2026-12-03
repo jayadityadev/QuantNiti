@@ -82,4 +82,35 @@ describe("<AsyncState />", () => {
     expect(await screen.findByText("Real data")).toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("card")));
   });
+  it("leaves focus alone when the user moved elsewhere before the retried request finished", async () => {
+    function Widget() {
+      const [state, setState] = useState<"failed" | "loading" | "done">("failed");
+      return (
+        <>
+          <section data-testid="card">
+            <AsyncState
+              loading={state === "loading"}
+              error={state === "failed" ? new ApiError("http", "Nope", 500) : null}
+              onRetry={() => setState("loading")}
+            >
+              <p>Real data</p>
+            </AsyncState>
+          </section>
+          <button type="button" onClick={() => setState("done")}>Elsewhere</button>
+        </>
+      );
+    }
+    render(<Widget />);
+    const retry = screen.getByRole("button", { name: /try again/i });
+    retry.focus();
+    fireEvent.click(retry);
+    await screen.findByTestId("async-loading");
+
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    fireEvent.click(elsewhere);
+
+    expect(await screen.findByText("Real data")).toBeInTheDocument();
+    expect(document.activeElement).toBe(elsewhere);
+  });
 });
