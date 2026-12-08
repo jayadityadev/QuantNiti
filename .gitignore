@@ -50,3 +50,9 @@ dist/
 build/
 .tmp/
 .audit/
+
+# Agent / tool scratch & local artifacts
+.hallmark/
+.scratch/
+.opencode/
+brag-output/

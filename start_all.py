@@ -1,26 +1,20 @@
 #!/usr/bin/env python3
-"""QuantNiti End-to-End Pipeline Runner.
+"""QuantNiti Runner.
 
-Cross-platform runner that:
-1. Ensures production web bundle is built (Vite React PWA).
-2. Starts the backend FastAPI server on port 8000 (0.0.0.0), reclaiming the port if needed.
-3. Boots the Android emulator on screen (if not already running with a visible GUI).
-4. Opens QuantNiti directly on the Android emulator screen.
-5. Keeps terminal occupied until Ctrl+C, then gracefully cleans up.
+Builds the Vite React bundle if missing or stale, starts the FastAPI server
+on 0.0.0.0:8000 (reclaiming the port if needed), and cleans up on Ctrl+C.
 """
 
 import os
-import shutil
 import socket
 import subprocess
 import sys
-import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Optional
 
 REPO_ROOT = Path(__file__).resolve().parent
+DIST_INDEX = REPO_ROOT / "src" / "app" / "static" / "dist" / "index.html"
 
 
 def get_lan_ip() -> str:
@@ -49,36 +43,6 @@ def get_python_exe() -> str:
     return str(candidate) if candidate.exists() else sys.executable
 
 
-def find_android_tool(tool_name: str) -> Optional[Path]:
-    """Find an Android SDK CLI tool across PATH and standard platform SDK directories."""
-    # 1. System PATH
-    found = shutil.which(tool_name)
-    if found:
-        return Path(found)
-
-    # 2. Known SDK directories
-    candidates = [
-        os.environ.get("ANDROID_HOME"),
-        os.environ.get("ANDROID_SDK_ROOT"),
-        Path.home() / "AppData" / "Local" / "Android" / "Sdk",
-        Path.home() / "Android" / "Sdk",
-        Path.home() / "Library" / "Android" / "sdk",
-        Path("/opt/android-sdk"),
-    ]
-    ext = ".exe" if sys.platform == "win32" else ""
-    for candidate in candidates:
-        if not candidate:
-            continue
-        sdk_path = Path(candidate)
-        if not sdk_path.is_dir():
-            continue
-        for subdir in ["platform-tools", "emulator", "tools", "cmdline-tools/latest/bin"]:
-            target = sdk_path / subdir / f"{tool_name}{ext}"
-            if target.is_file():
-                return target
-    return None
-
-
 def is_server_ready(port: int = 8000) -> bool:
     """Check if the backend FastAPI server is listening and returning HTTP 200."""
     url = f"http://127.0.0.1:{port}/api/health"
@@ -90,7 +54,7 @@ def is_server_ready(port: int = 8000) -> bool:
 
 
 def kill_process_on_port(port: int = 8000) -> None:
-    """Terminate any existing process bound to the target port to ensure fresh ownership."""
+    """Terminate any existing process bound to the target port."""
     current_pid = str(os.getpid())
     if sys.platform == "win32":
         try:
@@ -118,24 +82,39 @@ def kill_process_on_port(port: int = 8000) -> None:
     time.sleep(0.5)
 
 
+def is_web_bundle_stale() -> bool:
+    """Return True if dist/index.html is missing or older than any frontend source file."""
+    if not DIST_INDEX.exists():
+        return True
+    dist_mtime = DIST_INDEX.stat().st_mtime
+    watch_paths = [
+        REPO_ROOT / "index.html",
+        REPO_ROOT / "package.json",
+        REPO_ROOT / "vite.config.ts",
+    ]
+    frontend_dir = REPO_ROOT / "src" / "frontend"
+    if frontend_dir.is_dir():
+        watch_paths.extend(p for p in frontend_dir.rglob("*") if p.is_file())
+    return any(p.exists() and p.stat().st_mtime > dist_mtime for p in watch_paths)
+
+
 def build_web_assets_if_needed() -> None:
-    """Build Vite production bundle if not already present."""
-    dist_index = REPO_ROOT / "src" / "app" / "static" / "dist" / "index.html"
-    if not dist_index.exists():
-        print("[1/4] Building web production assets (Vite)...", flush=True)
+    """Build Vite production bundle if missing or stale."""
+    if is_web_bundle_stale():
+        print("[1/2] Building web production assets (Vite)...", flush=True)
         npm_cmd = "npm.cmd" if sys.platform == "win32" else "npm"
         subprocess.run([npm_cmd, "run", "build"], cwd=REPO_ROOT, check=True)
     else:
-        print("[1/4] Production Vite bundle verified (dist/index.html).", flush=True)
+        print("[1/2] Production Vite bundle up to date (dist/index.html).", flush=True)
 
 
 def start_backend_server(port: int = 8000) -> subprocess.Popen:
-    """Launch the FastAPI server in background, ensuring this script owns the process."""
+    """Launch the FastAPI server, reclaiming the port if already in use."""
     if is_server_ready(port):
-        print(f"[2/4] Reclaiming port {port} for fresh pipeline session...", flush=True)
+        print(f"[2/2] Reclaiming port {port} for fresh session...", flush=True)
         kill_process_on_port(port)
 
-    print(f"[2/4] Starting QuantNiti FastAPI server on 0.0.0.0:{port}...", flush=True)
+    print(f"[2/2] Starting QuantNiti FastAPI server on 0.0.0.0:{port}...", flush=True)
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO_ROOT / "src")
 
@@ -161,83 +140,16 @@ def start_backend_server(port: int = 8000) -> subprocess.Popen:
         str(port),
     ]
 
-    proc = subprocess.Popen(
-        server_cmd,
-        cwd=REPO_ROOT,
-        env=env,
-    )
+    proc = subprocess.Popen(server_cmd, cwd=REPO_ROOT, env=env)
 
-    # Wait for server ready
     for _ in range(40):
         if is_server_ready(port):
-            print("      FastAPI backend is healthy and listening on port 8000.", flush=True)
+            print(f"      FastAPI backend is healthy and listening on port {port}.", flush=True)
             return proc
         time.sleep(0.5)
 
     print("Warning: Backend server started but healthcheck timed out.", flush=True)
     return proc
-
-
-def get_running_devices(adb_bin: Path) -> list[str]:
-    """List online Android devices/emulators via ADB."""
-    try:
-        res = subprocess.run([str(adb_bin), "devices"], capture_output=True, text=True, timeout=5)
-        devices = []
-        for line in res.stdout.splitlines()[1:]:
-            parts = line.strip().split()
-            if len(parts) >= 2 and parts[1] == "device":
-                devices.append(parts[0])
-        return devices
-    except Exception:
-        return []
-
-
-def auto_open_emulator_in_background(adb_bin: Optional[Path], port: int = 8000) -> None:
-    """Watch in background for an emulator/device to boot up, then auto-open QuantNiti on its screen."""
-    if not adb_bin:
-        return
-
-    def _watcher() -> None:
-        guest_url = f"http://10.0.2.2:{port}/"
-        # Poll periodically for up to 10 minutes while the session is active
-        for _ in range(300):
-            devices = get_running_devices(adb_bin)
-            if devices:
-                try:
-                    check = subprocess.run(
-                        [str(adb_bin), "shell", "getprop", "sys.boot_completed"],
-                        capture_output=True,
-                        text=True,
-                        timeout=5,
-                    )
-                    if check.stdout.strip() == "1":
-                        time.sleep(1)
-                        pkg_check = subprocess.run(
-                            [str(adb_bin), "shell", "pm", "list", "packages", "com.quantniti.app"],
-                            capture_output=True,
-                            text=True,
-                            timeout=5,
-                        )
-                        if "com.quantniti.app" in pkg_check.stdout:
-                            subprocess.run(
-                                [str(adb_bin), "shell", "am", "start", "-n", "com.quantniti.app/.MainActivity"],
-                                capture_output=True,
-                                timeout=5,
-                            )
-                        else:
-                            subprocess.run(
-                                [str(adb_bin), "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", guest_url],
-                                capture_output=True,
-                                timeout=5,
-                            )
-                        print(f"\n[Android Emulator] Connected ({devices[0]}) — opened {guest_url} on emulator screen!\n", flush=True)
-                        return
-                except Exception:
-                    pass
-            time.sleep(2)
-
-    thread = threading.Thread(target=_watcher, daemon=True)
-    thread.start()
 
 
 def main() -> None:
@@ -246,39 +158,30 @@ def main() -> None:
     lan_ip = get_lan_ip()
 
     print("==================================================================", flush=True)
-    print("                 QuantNiti Full Pipeline Runner                   ", flush=True)
+    print("                     QuantNiti App Runner                         ", flush=True)
     print("==================================================================", flush=True)
-
-    adb_bin = find_android_tool("adb")
 
     build_web_assets_if_needed()
     server_proc = start_backend_server(port)
 
-    # Listen in background so whenever you click Play in Android Studio, QuantNiti opens automatically
-    auto_open_emulator_in_background(adb_bin, port)
-
     print("\n==================================================================", flush=True)
-    print("                   Pipeline Successfully Running!                 ", flush=True)
+    print("                         App Running!                             ", flush=True)
     print("==================================================================", flush=True)
-    print(f"  [Host PC Browser]   : http://localhost:{port}/", flush=True)
-    print("                        (Open this URL in Chrome / Edge on your PC)", flush=True)
-    print(f"  [Mobile on LAN]     : http://{lan_ip}:{port}/", flush=True)
-    print("                        (Open on any phone connected to the same Wi-Fi)", flush=True)
-    print("  [Android Emulator]  : Launch your device from Android Studio Device Manager", flush=True)
-    print(f"                        (QuantNiti will auto-open at http://10.0.2.2:{port}/)", flush=True)
+    print(f"  [Local]  : http://localhost:{port}/", flush=True)
+    print(f"  [LAN]    : http://{lan_ip}:{port}/", flush=True)
     print("==================================================================", flush=True)
-    print("Press Ctrl+C at any time to stop the backend server.\n", flush=True)
+    print("Press Ctrl+C at any time to stop the server.\n", flush=True)
 
     try:
         server_proc.wait()
     except KeyboardInterrupt:
-        print("\nShutting down QuantNiti backend server...", flush=True)
+        print("\nShutting down QuantNiti server...", flush=True)
         server_proc.terminate()
         try:
             server_proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             server_proc.kill()
-        print("Backend server stopped. Port 8000 released.", flush=True)
+        print(f"Server stopped. Port {port} released.", flush=True)
 
 
 if __name__ == "__main__":

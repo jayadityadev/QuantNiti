@@ -1,18 +1,16 @@
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from start_all import (
-    auto_open_emulator_in_background,
-    find_android_tool,
     get_lan_ip,
     get_python_exe,
-    get_running_devices,
     is_server_ready,
+    is_web_bundle_stale,
     kill_process_on_port,
 )
 
@@ -29,32 +27,14 @@ def test_get_python_exe():
     assert Path(exe).exists()
 
 
-def test_find_android_tool():
-    # adb should either be resolved or return None
-    res = find_android_tool("adb")
-    if res is not None:
-        assert isinstance(res, Path)
-        assert res.exists()
-
-
 def test_is_server_ready_when_closed():
-    # Arbitrary unopened high port should return False without exception
     assert is_server_ready(port=59999) is False
 
 
-def test_get_running_devices_parsing():
-    mock_res = MagicMock()
-    mock_res.stdout = "List of devices attached\nemulator-5554\tdevice\noffline-device\toffline\n\n"
-    with patch("subprocess.run", return_value=mock_res):
-        devices = get_running_devices(Path("fake_adb"))
-        assert devices == ["emulator-5554"]
-
-
-def test_auto_open_emulator_in_background_none():
-    # Calling auto_open_emulator_in_background with adb_bin=None returns safely
-    auto_open_emulator_in_background(adb_bin=None, port=8000)
+def test_is_web_bundle_stale_when_missing(tmp_path):
+    with patch("start_all.DIST_INDEX", tmp_path / "missing" / "index.html"):
+        assert is_web_bundle_stale() is True
 
 
 def test_kill_process_on_port_safely():
-    # Calling on an unused port should not throw
     kill_process_on_port(port=59998)
