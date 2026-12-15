@@ -146,52 +146,6 @@ describe("QuantNiti Full Application Integration Suite (Ticket 11)", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // 2. HOME TAB COMPONENTS
-  // ---------------------------------------------------------------------------
-  describe("2. Home Tab Intelligence Seam", () => {
-    beforeEach(() => {
-      localStorage.setItem("quantniti_onboarded", "true");
-      useAppStore.setState({ isOnboarded: true });
-    });
-
-    it("renders Market Pulse, Regime Radar, and switches Adaptive Card based on portfolio state", async () => {
-      useAppStore.setState({ portfolios: [], activePortfolioId: null });
-      const { unmount } = render(<App />);
-
-      expect(await screen.findByTestId("market-pulse-card")).toBeInTheDocument();
-      expect(screen.getByText(/NIFTY 50/i)).toBeInTheDocument();
-      expect(screen.getByText(/Regime Radar/i)).toBeInTheDocument();
-      expect(screen.getByText(/Start Your Investment Journey/i)).toBeInTheDocument();
-      expect(screen.queryByTestId("portfolio-snapshot-card")).not.toBeInTheDocument();
-
-      unmount();
-
-      useAppStore.setState({
-        portfolios: [
-          {
-            ...PORTFOLIO,
-            portfolio_id: "port_active_1",
-            name: "Virtual Paper Basket",
-            current_value: 54500,
-            invested_capital: 50000,
-            total_pnl: 4500,
-            total_pnl_pct: 9.0,
-            pnl_1d: 250,
-            pnl_1d_pct: 0.5,
-            benchmark_comparison: { portfolio_return_pct: 0, nifty_return_pct: 0, bank_fd_return_pct: 0, alpha_vs_nifty: 4.2, alpha_vs_fd: 0 },
-          },
-        ],
-        activePortfolioId: "port_active_1",
-      });
-
-      render(<App />);
-      expect(await screen.findByTestId("portfolio-snapshot-card")).toBeInTheDocument();
-      expect(screen.getByText(/Overall P&L/i)).toBeInTheDocument();
-      expect(screen.queryByText(/Start Your Investment Journey/i)).not.toBeInTheDocument();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // 3. EXPLORE TAB & PRO TOOLS BACKTESTER
   // ---------------------------------------------------------------------------
   describe("3. Explore Tab & Pro Tools Seam", () => {

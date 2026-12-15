@@ -1,0 +1,15 @@
+{
+  "updated_at": "2026-12-15T07:25:00Z",
+  "pytest_collected": 471,
+  "pytest_passed": 471,
+  "vitest_passed": 336,
+  "quarantined_files": [
+    "tests/legacy_quarantine/unit/test_review_service.py",
+    "tests/legacy_quarantine/unit/test_review_verification_agent.py",
+    "tests/legacy_quarantine/unit/test_basket_growth_calculator.py",
+    "tests/legacy_quarantine/integration/test_chat_api.py",
+    "tests/legacy_quarantine/integration/test_stream_api.py",
+    "tests/legacy_quarantine/frontend/integration/FullAppIntegration.test.tsx"
+  ],
+  "deleted_files": []
+}

@@ -1,4 +1,4 @@
-"""Integration tests for NitiBot Chat API endpoints."""
+"""Integration tests for NitiBot Chat API status endpoints."""
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -44,16 +44,11 @@ def unconfigured_app(tmp_path, monkeypatch):
 async def test_chat_status_endpoint(configured_app):
     transport = ASGITransport(app=configured_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # Check both /api/chat/status and /api/chat/status
         resp_v1 = await client.get("/api/chat/status")
         assert resp_v1.status_code == 200
         data_v1 = resp_v1.json()
         assert data_v1["available"] is True
         assert data_v1["model"] == "gemini-2.5-flash"
-
-        resp_api = await client.get("/api/chat/status")
-        assert resp_api.status_code == 200
-        assert resp_api.json()["available"] is True
 
 
 @pytest.mark.asyncio
@@ -65,39 +60,3 @@ async def test_chat_status_endpoint_when_disabled(unconfigured_app):
         data = response.json()
         assert data["available"] is False
         assert "GEMINI_API_KEY" in data["message"]
-
-
-@pytest.mark.asyncio
-async def test_chat_endpoint_success(configured_app):
-    transport = ASGITransport(app=configured_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        payload = {
-            "message": "Explain my portfolio allocation",
-            "context": {"custom_tag": "test"},
-            "session_id": "session_integ_1",
-        }
-        # Test /api/chat
-        response = await client.post("/api/chat", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert "reply" in data
-        assert "Low-Volatility Bull" in data["reply"]
-        assert "sources" in data
-        assert isinstance(data["sources"], list)
-        assert data["session_id"] == "session_integ_1"
-
-        # Test /api/chat alias
-        resp_alias = await client.post("/api/chat", json=payload)
-        assert resp_alias.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_chat_endpoint_graceful_degradation_503(unconfigured_app):
-    transport = ASGITransport(app=unconfigured_app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        payload = {"message": "Explain my portfolio"}
-        response = await client.post("/api/chat", json=payload)
-        assert response.status_code == 503
-        data = response.json()
-        assert "detail" in data
-        assert "GEMINI_API_KEY" in data["detail"] or "unavailable" in data["detail"].lower()

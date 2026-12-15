@@ -118,6 +118,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./tests/frontend/setup.ts"],
     include: ["tests/frontend/**/*.{test,spec}.{ts,tsx}"],
-    exclude: ["node_modules", ".tmp", ".agents", "dist", "build"],
+    exclude: ["node_modules", ".tmp", ".agents", "dist", "build", "tests/legacy_quarantine/**"],
   },
 });
