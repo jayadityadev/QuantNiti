@@ -1,0 +1,44 @@
+name: CI Integrity Gate
+
+on:
+  pull_request:
+  push:
+    branches: [main, "rescue/**"]
+
+jobs:
+  integrity:
+    name: Anti-testwashing & baseline guard
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Block newly added test skips or .only
+        if: github.event_name == 'pull_request'
+        run: |
+          DIFF=$(git diff --unified=0 "origin/${{ github.base_ref }}...HEAD" -- 'tests/**' | grep '^+' | grep -v '^+++' || true)
+          if echo "$DIFF" | grep -E 'pytest\.mark\.(skip|xfail)|unittest\.skip|\.(skip|only)\(' ; then
+            echo "::error::New skipped/xfailed/.only test detected. Remove it or open a TEST_CONFLICT."
+            exit 1
+          fi
+
+      - name: Verify test-baseline.json exists (Phase 3+)
+        run: |
+          if [ ! -f .ci/test-baseline.json ]; then
+            echo "No .ci/test-baseline.json yet (expected before Phase 3)."
+            exit 0
+          fi
+          cat .ci/test-baseline.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Frontend typecheck & Vitest
+        run: |
+          npm ci
+          npm run typecheck
+          npx vitest run

@@ -1,17 +1,14 @@
-## Agent skills
+# AGENTS.md — Rescue Mode
 
-### Issue tracker
+## Ground Truth Policy
+- Existing documentation (README, docs/) and existing tests are **UNTRUSTED** until verified against runtime execution.
+- Do NOT assume any function, route, migration, or test works without observing it run.
+- Never weaken, skip, or delete existing verified tests (`skip`, `xfail`, `.only`, loosened asserts).
+- Touch ONLY files required for the active rescue journey. Log unrelated issues in `docs/TECH_DEBT.md`.
+- Every ~20–25 turns or at slice completion, write/update `docs/HANDOFF.md` and stop for a fresh session.
+- If 2 fix attempts fail the same gate, STOP patching and trigger Attack the Premise.
 
-Issues and specs live as markdown files in `.scratch/`. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Canonical triage roles mapped to standard labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context repository layout (`CONTEXT.md` and `docs/adr/`). See `docs/agents/domain.md`.
-
+- Conventions below describe **target** invariants; verify whether current code obeys them rather than assuming it does.
 
 ## Frontend conventions
 
