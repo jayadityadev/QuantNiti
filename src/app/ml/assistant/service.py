@@ -119,7 +119,7 @@ class NitiBotService:
             message=msg,
         )
 
-    def chat(self, request: ChatMessageRequest) -> ChatMessageResponse:
+    def chat(self, request: ChatMessageRequest, user_id: Optional[str] = None) -> ChatMessageResponse:
         """Process a user question with RAG grounding and Gemini reasoning."""
         if not self.is_available():
             raise RuntimeError(
@@ -127,36 +127,43 @@ class NitiBotService:
             )
 
         session_id = request.session_id or str(uuid.uuid4())
-        with self._session_locks[hash(session_id) % len(self._session_locks)]:
-            return self._answer(request, session_id)
+        if user_id is not None:
+            storage_key = f"u:{len(user_id)}:{user_id}:{session_id}"
+        else:
+            if session_id.startswith("u:"):
+                raise ValueError("Anonymous session_id cannot use reserved 'u:' namespace.")
+            storage_key = session_id
+        with self._session_locks[hash(storage_key) % len(self._session_locks)]:
+            return self._answer(request, session_id, storage_key)
 
-    def _answer(self, request: ChatMessageRequest, session_id: str) -> ChatMessageResponse:
+    def _answer(
+        self,
+        request: ChatMessageRequest,
+        session_id: str,
+        storage_key: str,
+    ) -> ChatMessageResponse:
         """One chat turn; the caller holds the session's lock."""
-        # 1. Retrieve RAG grounding data
+        # 1. Retrieve RAG grounding data (inject message for literacy card matching)
+        merged_context: Dict[str, Any] = dict(request.context) if isinstance(request.context, dict) else {}
+        if not merged_context.get("query") and not merged_context.get("message"):
+            merged_context["message"] = request.message
+
         rag_payload: RAGContextPayload = self.context_builder.build_context(
-            user_context=request.context
+            user_context=merged_context
         )
 
-        # 2. Add current user message to session memory
-        self.memory_manager.add_user_message(session_id, request.message)
+        # 2. Assemble prompt contents with prior history + current grounded query (do not mutate memory yet)
+        prior_history = self.memory_manager.get_formatted_history(storage_key)
+        grounded_user_text = (
+            f"### RETRIEVED REAL-TIME QUANTNITI CONTEXT:\n"
+            f"{rag_payload.grounding_text}\n\n"
+            f"### USER QUERY:\n{request.message}"
+        )
+        augmented_history: List[Dict[str, str]] = list(prior_history) + [
+            {"role": "user", "text": grounded_user_text}
+        ]
 
-        # 3. Assemble prompt contents with RAG grounding injection
-        history = self.memory_manager.get_formatted_history(session_id)
-        
-        # Inject the active RAG grounding into the latest user query context
-        augmented_history: List[Dict[str, str]] = []
-        for i, turn in enumerate(history):
-            if i == len(history) - 1 and turn["role"] == "user":
-                grounded_user_text = (
-                    f"### RETRIEVED REAL-TIME QUANTNITI CONTEXT:\n"
-                    f"{rag_payload.grounding_text}\n\n"
-                    f"### USER QUERY:\n{turn['text']}"
-                )
-                augmented_history.append({"role": "user", "text": grounded_user_text})
-            else:
-                augmented_history.append(turn)
-
-        # 4. Generate response via Gemini
+        # 3. Generate response via Gemini
         if self.client_adapter is None and self.api_key and HAS_GENAI:
             self.client_adapter = GeminiClientAdapter(api_key=self.api_key, model_name=self.model_name)
 
@@ -165,8 +172,9 @@ class NitiBotService:
             system_instruction=NITIBOT_SYSTEM_PROMPT,
         )
 
-        # 5. Record assistant reply in memory
-        self.memory_manager.add_assistant_message(session_id, reply_text)
+        # 4. Persist both turns only after LLM generation succeeds (no orphaned user turns on error)
+        self.memory_manager.add_user_message(storage_key, request.message)
+        self.memory_manager.add_assistant_message(storage_key, reply_text)
 
         return ChatMessageResponse(
             reply=reply_text,

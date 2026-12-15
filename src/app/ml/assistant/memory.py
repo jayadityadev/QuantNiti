@@ -1,5 +1,6 @@
 """Session-scoped conversation memory for NitiBot."""
 
+from collections import OrderedDict
 import threading
 import time
 from dataclasses import dataclass, field
@@ -14,15 +15,16 @@ class MessageTurn:
 
 
 class ConversationMemoryManager:
-    """Manages session-scoped conversation history with sliding window and TTL."""
+    """Manages session-scoped conversation history with sliding window, TTL, and bounded LRU eviction."""
 
-    def __init__(self, max_turns: int = 10, ttl_seconds: int = 3600 * 2) -> None:
+    def __init__(self, max_turns: int = 10, ttl_seconds: int = 3600 * 2, max_sessions: int = 1000) -> None:
         self.max_turns = max_turns
         self.ttl_seconds = ttl_seconds
-        # session_id -> list of MessageTurn
-        self._sessions: Dict[str, List[MessageTurn]] = {}
+        self.max_sessions = max(1, max_sessions)
+        # session_id -> list of MessageTurn (ordered by recency for O(1) LRU eviction)
+        self._sessions: OrderedDict[str, List[MessageTurn]] = OrderedDict()
         # session_id -> last_activity_timestamp
-        self._last_accessed: Dict[str, float] = {}
+        self._last_accessed: dict[str, float] = {}
         # Shared by every chat request in the threadpool; the expiry sweep iterates the dicts.
         self._lock = threading.RLock()
 
@@ -36,11 +38,19 @@ class ConversationMemoryManager:
             self._sessions.pop(sid, None)
             self._last_accessed.pop(sid, None)
 
+    def _ensure_session_slot(self, session_id: str) -> None:
+        if session_id in self._sessions:
+            self._sessions.move_to_end(session_id)
+            return
+        while len(self._sessions) >= self.max_sessions:
+            oldest_sid, _ = self._sessions.popitem(last=False)
+            self._last_accessed.pop(oldest_sid, None)
+        self._sessions[session_id] = []
+
     def add_user_message(self, session_id: str, content: str) -> None:
         with self._lock:
             self._cleanup_expired()
-            if session_id not in self._sessions:
-                self._sessions[session_id] = []
+            self._ensure_session_slot(session_id)
             self._sessions[session_id].append(MessageTurn(role="user", content=content))
             self._last_accessed[session_id] = time.time()
             self._enforce_window(session_id)
@@ -48,8 +58,7 @@ class ConversationMemoryManager:
     def add_assistant_message(self, session_id: str, content: str) -> None:
         with self._lock:
             self._cleanup_expired()
-            if session_id not in self._sessions:
-                self._sessions[session_id] = []
+            self._ensure_session_slot(session_id)
             self._sessions[session_id].append(MessageTurn(role="assistant", content=content))
             self._last_accessed[session_id] = time.time()
             self._enforce_window(session_id)
@@ -64,7 +73,11 @@ class ConversationMemoryManager:
     def get_history(self, session_id: str) -> List[MessageTurn]:
         with self._lock:
             self._cleanup_expired()
-            return list(self._sessions.get(session_id, []))
+            if session_id in self._sessions:
+                self._sessions.move_to_end(session_id)
+                self._last_accessed[session_id] = time.time()
+                return list(self._sessions[session_id])
+            return []
 
     def clear_session(self, session_id: str) -> None:
         with self._lock:

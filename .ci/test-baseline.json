@@ -1,13 +1,12 @@
 {
-  "updated_at": "2026-12-15T08:03:00Z",
-  "pytest_collected": 482,
-  "pytest_passed": 482,
-  "vitest_passed": 337,
+  "updated_at": "2026-12-15T08:48:30Z",
+  "pytest_collected": 493,
+  "pytest_passed": 493,
+  "vitest_passed": 338,
   "quarantined_files": [
     "tests/legacy_quarantine/unit/test_review_service.py",
     "tests/legacy_quarantine/unit/test_review_verification_agent.py",
     "tests/legacy_quarantine/unit/test_basket_growth_calculator.py",
-    "tests/legacy_quarantine/integration/test_chat_api.py",
     "tests/legacy_quarantine/integration/test_stream_api.py",
     "tests/legacy_quarantine/frontend/integration/FullAppIntegration.test.tsx"
   ],

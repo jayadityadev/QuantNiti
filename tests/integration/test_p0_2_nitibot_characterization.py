@@ -123,6 +123,17 @@ async def test_post_chat_input_length_bounds(tmp_path, bind_db, auth_headers):
         )
         assert too_long_sid.status_code == 422
 
+        too_large_ctx = await client.post(
+            "/api/chat",
+            json={
+                "message": "Valid question",
+                "session_id": "bounds",
+                "context": {"blob": "a" * 70_000},
+            },
+            headers=auth_headers,
+        )
+        assert too_large_ctx.status_code == 422
+
 
 def test_conversation_memory_bounded_lru_eviction():
     manager = ConversationMemoryManager(max_turns=5, ttl_seconds=3600, max_sessions=3)

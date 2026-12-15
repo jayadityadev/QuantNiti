@@ -50,8 +50,9 @@ class RateLimiter:
 LOGIN_BY_ADDRESS = RateLimiter(max_calls=10, window_seconds=60)
 LOGIN_BY_ACCOUNT = RateLimiter(max_calls=8, window_seconds=300)
 REGISTER_BY_ADDRESS = RateLimiter(max_calls=5, window_seconds=600)
+CHAT_BY_USER = RateLimiter(max_calls=20, window_seconds=60)
 
-ALL_LIMITERS = (LOGIN_BY_ADDRESS, LOGIN_BY_ACCOUNT, REGISTER_BY_ADDRESS)
+ALL_LIMITERS = (LOGIN_BY_ADDRESS, LOGIN_BY_ACCOUNT, REGISTER_BY_ADDRESS, CHAT_BY_USER)
 
 
 def client_address(request: Request) -> str:

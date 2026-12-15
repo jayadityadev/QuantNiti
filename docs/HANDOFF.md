@@ -1,7 +1,7 @@
 # QuantNiti — Rescue Handoff
 
-**Updated:** 2026-12-15T08:03:00Z  
-**Active Branch:** `rescue/P0-1-fix`  
+**Updated:** 2026-12-15T08:48:30Z  
+**Active Branch:** `rescue/P0-2-fix`  
 **Baseline Tag:** `pre-rescue-baseline` (`c08c9a2`)
 
 ## Completed Phases & Slices
@@ -12,32 +12,34 @@
 | Phase 2: System Cartography | `rescue/phase-1-audit` | `7aa9dfd` | DONE |
 | Phase 3: Forensic Test Triage | `rescue/phase-3-test-triage` | `85ffb53` | DONE |
 | P0-1 Phase 4: Characterization Tests | `rescue/P0-1-tests` | `76154d8` | DONE |
-| P0-1 Phase 5: Strangler-Fig Repair | `rescue/P0-1-fix` | `8e3b183` | DONE |
+| P0-1 Phase 5: Strangler-Fig Repair | `rescue/P0-1-fix` | `8e3b183`, `8155488` | DONE |
+| P0-2 Phase 4: Characterization Tests | `rescue/P0-2-tests` | `b94fbd6` | DONE |
+| P0-2 Phase 5: Strangler-Fig Repair | `rescue/P0-2-fix` | pending commit | DONE |
 
-## Verified Test Counts (Latest Run on `rescue/P0-1-fix`)
+## Verified Test Counts (Latest Run on `rescue/P0-2-fix`)
 
-- **`uv run pytest -q`**: `482 passed` (exit code `0`)
+- **`uv run pytest -q`**: `493 passed` (exit code `0`)
 - **`npm run typecheck`**: `tsc --noEmit && tsc --noEmit -p tsconfig.test.json` (exit code `0`)
-- **`npx vitest run`**: `52 passed (52)` files, `337 passed (337)` tests (exit code `0`)
-- **`.ci/test-baseline.json`**: `pytest_collected=482`, `pytest_passed=482`, `vitest_passed=337`
+- **`npx vitest run`**: `53 passed (53)` files, `338 passed (338)` tests (exit code `0`)
+- **`.ci/test-baseline.json`**: `pytest_collected=493`, `pytest_passed=493`, `vitest_passed=338`
 
-## Browser UI Verification (P0-1)
+## Browser UI Verification (P0-2)
 
-- Verified `http://localhost:5173/static/dist/#/portfolio` via `browser` subagent on desktop (`1280x800`) and mobile (`390x844`):
+- Verified `http://localhost:5173/static/dist/#/home` via `browser` subagent on desktop (`1280x800`) and mobile (`390x844`):
   - Zero uncaught console or page errors.
   - Zero horizontal overflow on both viewports.
-  - Portfolio valuation summary, compounding trajectory Chart.js canvas, risk strip, and responsive holdings table rendered cleanly.
+  - `NitiBotModal` opens from desktop sidebar ("Ask NitiBot") and mobile FAB ("Ask NitiBot AI"), displaying the welcome message, horizontally contained suggestion chips, and accessible input form (`maxLength={4000}`).
 
-## Key Changes in P0-1 (`8e3b183`)
+## Key Changes in P0-2
 
-- **`src/app/ml/simulation/service.py`**: Separated `get_portfolio()` (`update_regime=False`, `allow_create=False`) and `_refresh_portfolio(..., persist=False, update_regime=False)` so ordinary MTM reads no longer mask regime shifts; added empty/zero-share target guard (`MarketDataUnavailableError` -> 503); added Hamilton integer-paise `divmod` fee apportionment for rebalance `TransactionRecord` rows.
-- **`src/app/ml/simulation/rebalance.py`**: Added `_aggregate_holdings_by_symbol`, consistent `resolved_prices` paise normalization, friction cash-reserve & iterative BUY trimming in `compute_rebalance_diff`, and integer-paise cost-basis + strict cash conservation in `execute_rebalance`.
-- **`src/app/data/storage.py` & `src/app/schemas/portfolio.py` & `src/app/api/app.py`**: Added `PortfolioNotFoundError` (`allow_create=False` anti-resurrection), `PrivateAttr` `_persisted_updated_at` optimistic concurrency control (`ConcurrentPortfolioUpdateError` -> HTTP 409) preserving the OpenAPI snapshot.
-- **`src/app/api/routes/portfolio.py`**: Attached `value_errors_as_bad_request` to `/portfolio/{id}/rebalance` and `/portfolio/{id}/rebalance/apply`.
-- **`src/frontend/pages/PortfolioPage.tsx`**: Added `serverPortfolios.refetch()` in `handleApplyRebalance` so compounding projections refresh with post-rebalance `current_value`.
+- **`src/app/api/routes/chat.py` & `src/app/auth/ratelimit.py`**: Enforced `CurrentUserDep` authentication (`401` for anonymous callers) and per-user sliding-window rate limit (`CHAT_BY_USER`: 20 req / 60s -> `429` with `Retry-After`); re-raised `HTTPException` cleanly and replaced raw `str(exc)` HTTP 500 detail with a generic safe message while logging redacted details server-side.
+- **`src/app/schemas/assistant.py`**: Added `@field_validator` caps on `ChatMessageRequest` (`message <= 25_000`, `session_id <= 128`, `context <= 65_536` UTF-8 bytes) without altering the OpenAPI snapshot.
+- **`src/app/ml/assistant/memory.py`**: Bounded `ConversationMemoryManager` with `OrderedDict` LRU eviction (`max_sessions=1000` default) alongside TTL expiry.
+- **`src/app/ml/assistant/service.py`**: Added collision-proof user-scoped `storage_key` (`u:<len>:<user_id>:<session_id>`) with reserved `u:` namespace guard for anonymous callers, injected `request.message` into RAG context for literacy card matching, and deferred memory writes until after `client_adapter.generate()` succeeds (no orphaned user turns on LLM error).
+- **`src/app/ml/assistant/context_builder.py`**: Added `_safe_float`/`_safe_int`/`_safe_dict` guards against malformed context values, fixed double-negative drawdown formatting (`-{abs(max_dd):.1f}% (-₹{abs(max_dd_inr):,.2f})`), replaced `"LightGBM Quantile Cones"` with `"Itô-CAPM Conformal Quantile Cones"`, and added the `Virtual Paper Portfolio` RAG pillar.
+- **`src/frontend/components/modals/NitiBotModal.tsx`**: Updated `sendChatMessage` to send structured `regime`, `basket`, and `portfolio` context objects and added `maxLength={4000}` on the chat input.
+- **`tests/integration/test_chat_api.py`**: Restored quarantined `test_chat_endpoint_success` and `test_chat_endpoint_graceful_degradation_503` with `auth_headers`, added `test_chat_endpoint_rejects_anonymous_401`, and removed `tests/legacy_quarantine/integration/test_chat_api.py`.
 
 ## Next Slice
 
-- **P0-2:** NitiBot AI Assistant (Auth, Rate Limit, Session Isolation, RAG Context)
-  1. Branch `rescue/P0-2-tests` from `rescue/P0-1-fix`, write failing characterization tests for P0-2, verify with Codex, and commit.
-  2. Branch `rescue/P0-2-fix`, repair P0-2, verify all gates + Codex review + browser UI check, and update `.ci/test-baseline.json` and `docs/HANDOFF.md`.
+- **P0-3:** Grow Wizard Custom Horizon Basket Generation (`rescue/P0-3-tests` -> `rescue/P0-3-fix` from `rescue/P0-2-fix`), followed by **Phase 6** documentation/finalization.

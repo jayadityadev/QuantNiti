@@ -41,9 +41,25 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
         message: query,
         session_id: nitibotSessionId,
         context: {
-          regime: regime?.regime,
-          basket_id: currentBasket?.basket_id,
-          portfolio_value: activePortfolio?.current_value,
+          ...(regime ? { regime } : {}),
+          ...(currentBasket ? { basket: currentBasket, basket_id: currentBasket.basket_id } : {}),
+          ...(activePortfolio
+            ? {
+                portfolio: {
+                  portfolio_id: activePortfolio.portfolio_id,
+                  name: activePortfolio.name,
+                  initial_capital: activePortfolio.initial_capital,
+                  cash: activePortfolio.cash,
+                  current_value: activePortfolio.current_value,
+                  total_pnl: activePortfolio.total_pnl,
+                  total_pnl_pct: activePortfolio.total_pnl_pct,
+                  risk_persona: activePortfolio.risk_persona,
+                  horizon: activePortfolio.horizon,
+                  holdings: activePortfolio.holdings,
+                },
+                portfolio_value: activePortfolio.current_value,
+              }
+            : {}),
         },
       },
       signal
@@ -241,6 +257,7 @@ export const NitiBotModal: React.FC<NitiBotModalProps> = ({ isOpen, onClose }) =
           <input
             type="text"
             value={input}
+            maxLength={4000}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about regimes, stocks, rebalancing..."
             disabled={isLoading}
