@@ -1,7 +1,7 @@
 # QuantNiti — Rescue Handoff
 
-**Updated:** 2026-12-15T08:48:30Z  
-**Active Branch:** `rescue/P0-2-fix`  
+**Updated:** 2026-12-15T16:06:00Z  
+**Active Branch:** `rescue/P0-3-fix`  
 **Baseline Tag:** `pre-rescue-baseline` (`c08c9a2`)
 
 ## Completed Phases & Slices
@@ -14,32 +14,32 @@
 | P0-1 Phase 4: Characterization Tests | `rescue/P0-1-tests` | `76154d8` | DONE |
 | P0-1 Phase 5: Strangler-Fig Repair | `rescue/P0-1-fix` | `8e3b183`, `8155488` | DONE |
 | P0-2 Phase 4: Characterization Tests | `rescue/P0-2-tests` | `b94fbd6` | DONE |
-| P0-2 Phase 5: Strangler-Fig Repair | `rescue/P0-2-fix` | pending commit | DONE |
+| P0-2 Phase 5: Strangler-Fig Repair | `rescue/P0-2-fix` | `7e174e4` | DONE |
+| P0-3 Phase 4: Characterization Tests | `rescue/P0-3-tests` | `2a55b95` | DONE |
+| P0-3 Phase 5: Strangler-Fig Repair | `rescue/P0-3-fix` | pending commit | DONE |
 
-## Verified Test Counts (Latest Run on `rescue/P0-2-fix`)
+## Verified Test Counts (Latest Run on `rescue/P0-3-fix`)
 
-- **`uv run pytest -q`**: `493 passed` (exit code `0`)
+- **`uv run pytest -q`**: `499 passed` (exit code `0`)
 - **`npm run typecheck`**: `tsc --noEmit && tsc --noEmit -p tsconfig.test.json` (exit code `0`)
-- **`npx vitest run`**: `53 passed (53)` files, `338 passed (338)` tests (exit code `0`)
-- **`.ci/test-baseline.json`**: `pytest_collected=493`, `pytest_passed=493`, `vitest_passed=338`
+- **`npx vitest run`**: `54 passed (54)` files, `341 passed (341)` tests (exit code `0`)
+- **`.ci/test-baseline.json`**: `pytest_collected=499`, `pytest_passed=499`, `vitest_passed=341`
 
-## Browser UI Verification (P0-2)
+## Browser UI Verification (P0-3)
 
-- Verified `http://localhost:5173/static/dist/#/home` via `browser` subagent on desktop (`1280x800`) and mobile (`390x844`):
-  - Zero uncaught console or page errors.
-  - Zero horizontal overflow on both viewports.
-  - `NitiBotModal` opens from desktop sidebar ("Ask NitiBot") and mobile FAB ("Ask NitiBot AI"), displaying the welcome message, horizontally contained suggestion chips, and accessible input form (`maxLength={4000}`).
+- Verified `http://localhost:5173/static/dist/#/grow` via `browser` subagent on desktop (`1280x800`) and mobile (`390x844`):
+  - Zero console or uncaught page errors.
+  - Zero horizontal overflow on both viewports (`1280x800` and `390x844`).
+  - `Step2Horizon` slider initialized to `6` (`6 Months (180 Days)`), dragged to `24` (`24 Months (2.0 Y)`), and submitted `POST /api/grow/recommend` returning `200 OK` with `24M` horizon and `8` assets on Step 4.
 
-## Key Changes in P0-2
+## Key Changes in P0-3
 
-- **`src/app/api/routes/chat.py` & `src/app/auth/ratelimit.py`**: Enforced `CurrentUserDep` authentication (`401` for anonymous callers) and per-user sliding-window rate limit (`CHAT_BY_USER`: 20 req / 60s -> `429` with `Retry-After`); re-raised `HTTPException` cleanly and replaced raw `str(exc)` HTTP 500 detail with a generic safe message while logging redacted details server-side.
-- **`src/app/schemas/assistant.py`**: Added `@field_validator` caps on `ChatMessageRequest` (`message <= 25_000`, `session_id <= 128`, `context <= 65_536` UTF-8 bytes) without altering the OpenAPI snapshot.
-- **`src/app/ml/assistant/memory.py`**: Bounded `ConversationMemoryManager` with `OrderedDict` LRU eviction (`max_sessions=1000` default) alongside TTL expiry.
-- **`src/app/ml/assistant/service.py`**: Added collision-proof user-scoped `storage_key` (`u:<len>:<user_id>:<session_id>`) with reserved `u:` namespace guard for anonymous callers, injected `request.message` into RAG context for literacy card matching, and deferred memory writes until after `client_adapter.generate()` succeeds (no orphaned user turns on LLM error).
-- **`src/app/ml/assistant/context_builder.py`**: Added `_safe_float`/`_safe_int`/`_safe_dict` guards against malformed context values, fixed double-negative drawdown formatting (`-{abs(max_dd):.1f}% (-₹{abs(max_dd_inr):,.2f})`), replaced `"LightGBM Quantile Cones"` with `"Itô-CAPM Conformal Quantile Cones"`, and added the `Virtual Paper Portfolio` RAG pillar.
-- **`src/frontend/components/modals/NitiBotModal.tsx`**: Updated `sendChatMessage` to send structured `regime`, `basket`, and `portfolio` context objects and added `maxLength={4000}` on the chat input.
-- **`tests/integration/test_chat_api.py`**: Restored quarantined `test_chat_endpoint_success` and `test_chat_endpoint_graceful_degradation_503` with `auth_headers`, added `test_chat_endpoint_rejects_anonymous_401`, and removed `tests/legacy_quarantine/integration/test_chat_api.py`.
+- **`src/app/schemas/basket.py`**: Added `parse_horizon_months` and `horizon_to_days` supporting `1M`–`36M` (rejecting `<1M`, `>36M`, and malformed inputs with `422`) while preserving the `BasketRecommendationRequest` OpenAPI contract snapshot.
+- **`src/app/ml/portfolio/growth_calculator.py`**: Added `interpolate_forecast_cone` (linear interpolation for `1M`–`12M`, compounded base + `sqrt(years)` spread for `>12M`–`36M`), `compute_empirical_directional_hit_rate` (causal 70/30 drift-momentum + `Beta(5,5)` shrinkage), `_interpolate_oos_hit_rate` (with 5-year OOS study provenance), `ESG_CONSCIOUS` drawdown limit, and removed the `₹500` annualized fee-savings floor so Trust Card savings scale proportionally with capital and horizon.
+- **`src/app/ml/portfolio/service.py`**: Added `RiskPersona.ESG_CONSCIOUS` candidate scoring (`0.55 * suitability + 0.45 * esg_composite` with `<55` penalty), `MarketDataUnavailableError` (`503`) guards on stock-history outages and empty allocations, interpolated `growth_base_pct`, and wired empirical hit-rate/lookback into `build_trust_card_pillars`.
+- **`src/frontend/components/grow/Step2Horizon.tsx`**: Synced `customMonths` and `isCustomMode` with the `horizon` prop (initializing to `6` instead of `9` on default `6M`, syncing back on preset clicks, clamping `[1, 36]`).
+- **`tests/unit/test_basket_growth_calculator.py` & `tests/integration/test_grow_service.py`**: Restored `test_build_trust_card_pillars` (removing `tests/legacy_quarantine/unit/test_basket_growth_calculator.py`) and updated `test_grow_service_invalid_inputs_raise_error` to probe `"0M"`, `"37M"`, `"5Y"`.
 
 ## Next Slice
 
-- **P0-3:** Grow Wizard Custom Horizon Basket Generation (`rescue/P0-3-tests` -> `rescue/P0-3-fix` from `rescue/P0-2-fix`), followed by **Phase 6** documentation/finalization.
+- **Phase 6:** Repo Cleaning & Docs Rebuild (final quarantine cleanup, architecture/README sync, and full verification).

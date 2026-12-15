@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, ChevronLeft, Check, Star, Sliders } from "lucide-react";
 import { TimeHorizon } from "../../store/useAppStore";
@@ -53,21 +53,33 @@ const HORIZON_OPTIONS: HorizonOption[] = [
   },
 ];
 
+const PRESET_HORIZONS = new Set<string>(["1M", "3M", "6M", "12M"]);
+
+function parseHorizonMonths(h: string): number {
+  const digits = h.replace(/\D/g, "");
+  const parsed = parseInt(digits, 10);
+  if (Number.isNaN(parsed)) return 6;
+  return Math.min(36, Math.max(1, parsed));
+}
+
 export const Step2Horizon: React.FC<Step2HorizonProps> = ({
   horizon,
   onHorizonChange,
   onNext,
   onBack,
 }) => {
-  const isPreset = ["1M", "3M", "6M", "12M"].includes(horizon);
-  const initialCustomMonths = !isPreset
-    ? parseInt(horizon.replace(/\D/g, "") || "9", 10)
-    : 9;
-  const [customMonths, setCustomMonths] = useState<number>(initialCustomMonths);
+  const isPreset = PRESET_HORIZONS.has(horizon);
+  const [customMonths, setCustomMonths] = useState<number>(() => parseHorizonMonths(horizon));
   const [isCustomMode, setIsCustomMode] = useState<boolean>(!isPreset);
 
+  useEffect(() => {
+    setCustomMonths(parseHorizonMonths(horizon));
+    setIsCustomMode(!PRESET_HORIZONS.has(horizon));
+  }, [horizon]);
+
   const handleCustomSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseInt(e.target.value, 10);
+    const raw = parseInt(e.target.value, 10);
+    const val = Number.isNaN(raw) ? 6 : Math.min(36, Math.max(1, raw));
     setCustomMonths(val);
     setIsCustomMode(true);
     onHorizonChange(`${val}M` as TimeHorizon);
@@ -75,6 +87,7 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
 
   const handleSelectPreset = (id: TimeHorizon) => {
     setIsCustomMode(false);
+    setCustomMonths(parseHorizonMonths(id));
     onHorizonChange(id);
   };
 
@@ -163,7 +176,8 @@ export const Step2Horizon: React.FC<Step2HorizonProps> = ({
             </span>
           </div>
           <span className="font-display text-xs sm:text-sm font-semibold px-3 py-1 rounded-input bg-paper-2 text-accent">
-            <span className="font-mono font-tabular">{customMonths}</span> Months (
+            <span className="font-mono font-tabular">{customMonths}</span>{" "}
+            {customMonths === 1 ? "Month" : "Months"} (
             <span className="font-mono font-tabular">
               {customMonths >= 12 ? (customMonths / 12).toFixed(1) : customMonths * 30}
             </span>{" "}

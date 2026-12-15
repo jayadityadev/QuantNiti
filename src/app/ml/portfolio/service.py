@@ -8,18 +8,24 @@ import pandas as pd
 from app.schemas.market import AssetClass
 from app.schemas.regime import MarketRegimeType
 from app.schemas.forecast import MultiHorizonGrowthForecast
-from app.schemas.basket import BasketAllocationItem, BasketRecommendationResponse, RiskPersona
-from app.data.service import MarketDataService
+from app.schemas.basket import (
+    BasketAllocationItem,
+    BasketRecommendationResponse,
+    RiskPersona,
+    horizon_to_days,
+    parse_horizon_months,
+)
+from app.data.service import MarketDataService, MarketDataUnavailableError
 from app.ml.forecasting.factors import extract_stock_factors
 from app.ml.forecasting.service import ExploreService
 from app.ml.forecasting.suitability import compute_regime_suitability
 from app.ml.portfolio.allocation import DiscreteAllocationEngine
 from app.ml.portfolio.growth_calculator import (
-    HORIZON_ATTR,
-    HORIZON_DAYS,
     build_benchmark_comparisons,
     build_trust_card_pillars,
     calculate_basket_growth_projections,
+    compute_empirical_directional_hit_rate,
+    interpolate_forecast_cone,
 )
 from app.ml.portfolio.hrp import (
     HRPOptimizer,
@@ -64,9 +70,8 @@ class GrowService:
         if capital < 1000.0 or capital > 10000000.0:
             raise ValueError(f"Capital ₹{capital:,.2f} is out of allowable range [₹1,000, ₹1,00,00,000]")
 
-        clean_h = str(horizon).upper().strip().replace(" ", "").replace("MONTHS", "M").replace("MONTH", "M")
-        if clean_h not in HORIZON_DAYS:
-            raise ValueError(f"Horizon '{horizon}' invalid. Must be a valid timeframe: 1M, 3M, 6M, 12M.")
+        clean_h, horizon_months = parse_horizon_months(horizon)
+        horizon_days = horizon_to_days(clean_h)
 
         # 1. Current Market Regime
         regime_info = self.regime_service.get_current_regime()
@@ -98,6 +103,10 @@ class GrowService:
                 elif risk_persona == RiskPersona.AGGRESSIVE:
                     mom = factors.get("momentum_6m", 0.0)
                     score = suit.score + (mom * 50.0)
+                elif risk_persona == RiskPersona.ESG_CONSCIOUS:
+                    esg_meta = get_esg_score_for_symbol(sym)
+                    esg_comp = float(esg_meta["esg_composite"]) if esg_meta and "esg_composite" in esg_meta else 50.0
+                    score = (0.55 * suit.score) + (0.45 * esg_comp) - (15.0 if esg_comp < 55.0 else 0.0)
                 else:  # BALANCED
                     score = suit.score
 
@@ -109,7 +118,7 @@ class GrowService:
                     "score": score,
                     "suitability_score": suit.score,
                 })
-            except Exception:
+            except (MarketDataUnavailableError, ValueError, LookupError):
                 continue
 
         scored_candidates.sort(key=lambda x: x["score"], reverse=True)
@@ -146,19 +155,35 @@ class GrowService:
             # Fallback if sector limit was too strict
             selected_candidates = scored_candidates[:6]
 
+        if not selected_candidates:
+            raise MarketDataUnavailableError(
+                "Insufficient market history to construct an optimized portfolio basket."
+            )
+
         # Generate growth forecasts and fetch quotes ONLY for selected candidates
         stock_forecasts: Dict[str, MultiHorizonGrowthForecast] = {}
+        valid_candidates = []
         for cand in selected_candidates:
             sym = cand["symbol"]
-            quote = self.market_service.get_latest_quote(sym)
-            fc = self.explore_service.get_growth_forecast(sym)
-            cand["current_price"] = quote.current_price
-            cand["forecast"] = fc
-            stock_forecasts[sym] = fc
+            try:
+                quote = self.market_service.get_latest_quote(sym)
+                fc = self.explore_service.get_growth_forecast(sym)
+                cand["current_price"] = quote.current_price
+                cand["forecast"] = fc
+                stock_forecasts[sym] = fc
+                valid_candidates.append(cand)
+            except (MarketDataUnavailableError, ValueError, LookupError):
+                continue
+
+        selected_candidates = valid_candidates
+        if not selected_candidates:
+            raise MarketDataUnavailableError(
+                "Insufficient market quotes or forecasts to construct an optimized portfolio basket."
+            )
 
         selected_symbols = [c["symbol"] for c in selected_candidates]
 
-        # 3. Build returns DataFrame for HRP optimization
+        # 3. Build returns DataFrame for HRP optimization and empirical reliability
         returns_dict = {}
         for sym in selected_symbols:
             df = self.market_service.get_history(sym)
@@ -168,9 +193,14 @@ class GrowService:
                 ret_s = df["return_pct"].dropna()
             else:
                 ret_s = df["close"].pct_change().dropna()
-            returns_dict[sym] = ret_s.iloc[-250:]
+            returns_dict[sym] = ret_s
 
-        returns_df = pd.DataFrame(returns_dict).dropna()
+        full_returns_df = pd.DataFrame(returns_dict).dropna()
+        if full_returns_df.empty:
+            raise MarketDataUnavailableError(
+                "Insufficient aligned return history to optimize portfolio weights."
+            )
+        returns_df = full_returns_df.iloc[-250:]
 
         # 4. HRP Optimization with tail-risk diagnostics
         raw_weights, port_cvar, port_dr, dendrogram = self.hrp_optimizer.optimize_with_diagnostics(
@@ -188,6 +218,11 @@ class GrowService:
         else:
             tot_w = sum(pruned_weights.values())
             norm_weights = {k: float(v / tot_w) for k, v in pruned_weights.items()} if tot_w > 0 else pruned_weights
+
+        if not norm_weights:
+            raise MarketDataUnavailableError(
+                "Unable to compute valid portfolio weights from available market data."
+            )
 
         port_cvar = compute_portfolio_cvar(returns_df, norm_weights, confidence=0.95)
         port_dr = compute_diversification_ratio(returns_df, norm_weights)
@@ -210,7 +245,6 @@ class GrowService:
             liquidbees_price=liquidbees_price,
         )
 
-        attr_name = HORIZON_ATTR.get(clean_h, "m6")
         allocations: List[BasketAllocationItem] = []
         for cand in selected_candidates:
             sym = cand["symbol"]
@@ -223,7 +257,7 @@ class GrowService:
             allocated_amt = discrete_res.allocated_amounts.get(sym, 0.0)
             act_w = discrete_res.actual_weights.get(sym, 0.0)
 
-            cone = getattr(cand["forecast"], attr_name)
+            _, growth_base_pct, _ = interpolate_forecast_cone(cand["forecast"], horizon_months)
             esg_meta = get_esg_score_for_symbol(sym)
             esg_comp = float(esg_meta["esg_composite"]) if esg_meta and "esg_composite" in esg_meta else 50.0
 
@@ -239,11 +273,16 @@ class GrowService:
                     allocated_amount=allocated_amt,
                     actual_weight=act_w,
                     current_price=price,
-                    growth_base_pct=cone.base_pct,
+                    growth_base_pct=round(growth_base_pct, 2),
                     regime_suitability_score=cand["suitability_score"],
                     asset_class=str(cand.get("asset_class", "EQUITY")),
                     esg_composite=esg_comp,
                 )
+            )
+
+        if not any(a.symbol != "LIQUIDBEES" and a.weight > 0.0 for a in allocations):
+            raise MarketDataUnavailableError(
+                "Unable to construct non-empty basket allocations from available market data."
             )
 
         # Append LIQUIDBEES residual sweep position if allocated
@@ -261,7 +300,7 @@ class GrowService:
                     allocated_amount=discrete_res.allocated_amounts.get("LIQUIDBEES", 0.0),
                     actual_weight=discrete_res.actual_weights.get("LIQUIDBEES", 0.0),
                     current_price=liquidbees_price,
-                    growth_base_pct=round(6.8 * (HORIZON_DAYS.get(clean_h, 180) / 365.0), 2),
+                    growth_base_pct=round(6.8 * (horizon_days / 365.0), 2),
                     regime_suitability_score=100.0,
                     asset_class=AssetClass.FIXED_INCOME,
                     esg_composite=50.0,
@@ -296,6 +335,9 @@ class GrowService:
         )
 
         # 8. 4-Pillar Explainable AI Trust Card
+        emp_hit_rate, emp_lookback_years = compute_empirical_directional_hit_rate(
+            full_returns_df, norm_weights, horizon_months
+        )
         trust_card = build_trust_card_pillars(
             regime=active_regime,
             regime_confidence=regime_conf,
@@ -304,6 +346,8 @@ class GrowService:
             horizon=clean_h,
             risk_persona=risk_persona,
             stress_drawdown_pct=projections.max_stress_drawdown_pct,
+            empirical_hit_rate_pct=emp_hit_rate,
+            lookback_years=emp_lookback_years,
         )
         if capital < 25000.0 or discrete_res.cash_buffer_pct > 15.0:
             trust_card.regime_context.summary += (
@@ -314,7 +358,7 @@ class GrowService:
 
         # 9. Benchmark Comparisons (Basket vs NIFTY 50 vs 7% Bank FD)
         # NIFTY baseline return estimate
-        nifty_days = HORIZON_DAYS.get(clean_h, 180)
+        nifty_days = horizon_days
         nifty_annual_baseline = 12.0 if active_regime == MarketRegimeType.LOW_VOLATILITY_BULL else 5.0
         nifty_horizon_return = round(nifty_annual_baseline * (nifty_days / 365.0), 2)
 

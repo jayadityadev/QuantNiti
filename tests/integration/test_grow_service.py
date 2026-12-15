@@ -107,8 +107,9 @@ def test_grow_service_invalid_inputs_raise_error(grow_service: GrowService):
     with pytest.raises(ValueError):
         grow_service.recommend_basket(capital=-100.0, horizon="6M", risk_persona=RiskPersona.BALANCED)
 
-    with pytest.raises(ValueError):
-        grow_service.recommend_basket(capital=50000.0, horizon="24M", risk_persona=RiskPersona.BALANCED)
+    for bad_horizon in ("0M", "37M", "5Y"):
+        with pytest.raises(ValueError):
+            grow_service.recommend_basket(capital=50000.0, horizon=bad_horizon, risk_persona=RiskPersona.BALANCED)
 
 
 def test_grow_service_esg_portfolio_score_and_persona(grow_service: GrowService):

@@ -1,6 +1,9 @@
 """Basket Growth, Drawdown & Trust Card Calculator."""
 
-from typing import Dict, List, Optional
+import math
+from typing import Dict, List, Optional, Tuple
+import numpy as np
+import pandas as pd
 
 from app.schemas.regime import MarketRegimeType
 from app.schemas.forecast import MultiHorizonGrowthForecast
@@ -14,6 +17,8 @@ from app.schemas.basket import (
     TrustCardPillarReliability,
     TrustCardPillarSavings,
     TrustCardPillars,
+    horizon_to_days,
+    parse_horizon_months,
 )
 
 HORIZON_DAYS = {
@@ -34,6 +39,7 @@ PERSONA_DRAWDOWN_LIMITS = {
     RiskPersona.CONSERVATIVE: -4.5,
     RiskPersona.BALANCED: -7.5,
     RiskPersona.AGGRESSIVE: -14.0,
+    RiskPersona.ESG_CONSCIOUS: -7.5,
 }
 
 # Measured walk-forward out-of-sample directional hit rates (%) by horizon
@@ -45,6 +51,96 @@ WALK_FORWARD_OOS_HIT_RATES = {
 }
 
 
+def interpolate_forecast_cone(
+    fc: MultiHorizonGrowthForecast,
+    months: int,
+) -> Tuple[float, float, float]:
+    """Interpolate (<=12M) or compound-scale (>12M) a stock's 3-tier forecast cone for `months`."""
+    anchors = {1: fc.m1, 3: fc.m3, 6: fc.m6, 12: fc.m12}
+    if months in anchors:
+        c = anchors[months]
+        return float(c.pessimistic_pct), float(c.base_pct), float(c.optimistic_pct)
+
+    if months < 12:
+        knots = (1, 3, 6, 12)
+        lo_m = max(k for k in knots if k < months)
+        hi_m = min(k for k in knots if k > months)
+        frac = (months - lo_m) / float(hi_m - lo_m)
+        c_lo, c_hi = anchors[lo_m], anchors[hi_m]
+        pess = c_lo.pessimistic_pct + frac * (c_hi.pessimistic_pct - c_lo.pessimistic_pct)
+        base = c_lo.base_pct + frac * (c_hi.base_pct - c_lo.base_pct)
+        opt = c_lo.optimistic_pct + frac * (c_hi.optimistic_pct - c_lo.optimistic_pct)
+        return float(pess), float(base), float(opt)
+
+    years = months / 12.0
+    c12 = fc.m12
+    r12 = max(c12.base_pct / 100.0, -0.95)
+    base = ((1.0 + r12) ** years - 1.0) * 100.0
+    down_spread = max(0.0, c12.base_pct - c12.pessimistic_pct) * math.sqrt(years)
+    up_spread = max(0.0, c12.optimistic_pct - c12.base_pct) * math.sqrt(years)
+    pess = max(-95.0, base - down_spread)
+    opt = base + up_spread
+    if pess > base:
+        pess = base
+    if opt < base:
+        opt = base
+    return float(pess), float(base), float(opt)
+
+
+def compute_empirical_directional_hit_rate(
+    returns_df: pd.DataFrame,
+    weights: Dict[str, float],
+    horizon_months: int,
+) -> Tuple[Optional[float], int]:
+    """Compute strictly causal rolling trailing-vs-forward directional hit rate on portfolio returns."""
+    if returns_df is None or returns_df.empty or not weights:
+        return None, 1
+
+    cols = [sym for sym in weights if sym in returns_df.columns]
+    if not cols:
+        return None, 1
+
+    w_arr = np.array([max(0.0, float(weights[c])) for c in cols], dtype=np.float64)
+    w_sum = float(w_arr.sum())
+    if w_sum <= 0.0:
+        return None, 1
+    w_arr = w_arr / w_sum
+
+    port_ret = returns_df[cols].fillna(0.0).to_numpy(dtype=np.float64) @ w_arr
+    n_obs = len(port_ret)
+    lookback_years = max(1, int(round(n_obs / 252.0)))
+
+    fwd_days = min(max(21, horizon_months * 21), max(21, n_obs // 4))
+    warmup = min(126, max(63, n_obs // 5))
+    mom_window = min(63, warmup)
+    if n_obs < warmup + fwd_days + 20:
+        return None, lookback_years
+
+    log_ret = np.log1p(np.clip(port_ret, -0.95, None))
+    csum = np.concatenate(([0.0], np.cumsum(log_ret)))
+
+    hits = 0
+    total = 0
+    for t in range(warmup, n_obs - fwd_days + 1):
+        exp_mu = csum[t] / float(t)
+        mom_mu = (csum[t] - csum[t - mom_window]) / float(mom_window)
+        signal = 0.70 * exp_mu + 0.30 * mom_mu
+        forward = csum[t + fwd_days] - csum[t]
+        if signal == 0.0 or forward == 0.0:
+            continue
+        if (signal > 0.0 and forward > 0.0) or (signal < 0.0 and forward < 0.0):
+            hits += 1
+        total += 1
+
+    if total < 20:
+        return None, lookback_years
+
+    raw_rate = hits / float(total)
+    n_eff = max(1.0, total / float(fwd_days))
+    shrunk_rate = (raw_rate * n_eff + 5.0 * 0.5) / (n_eff + 5.0)
+    return round(shrunk_rate * 100.0, 1), lookback_years
+
+
 def calculate_basket_growth_projections(
     allocations: Dict[str, float],
     stock_forecasts: Dict[str, MultiHorizonGrowthForecast],
@@ -54,22 +150,7 @@ def calculate_basket_growth_projections(
     regime: MarketRegimeType = MarketRegimeType.LOW_VOLATILITY_BULL,
 ) -> BasketGrowthProjections:
     """Calculate 3-tier expected rupee growth cones and stress drawdown for the basket."""
-    # Map custom horizon (e.g. '9M', '18M', '24M') to closest cone or scaled
-    clean_h = str(horizon).upper().replace(" ", "").replace("MONTHS", "M").replace("MONTH", "M")
-    if clean_h in HORIZON_ATTR:
-        attr = HORIZON_ATTR[clean_h]
-    else:
-        # Extract integer months
-        digits = "".join(filter(str.isdigit, clean_h))
-        m_count = int(digits) if digits else 6
-        if m_count <= 2:
-            attr = "m1"
-        elif m_count <= 4:
-            attr = "m3"
-        elif m_count <= 8:
-            attr = "m6"
-        else:
-            attr = "m12"
+    clean_h, months = parse_horizon_months(horizon)
     
     total_weight = sum(allocations.values())
     if total_weight <= 0:
@@ -83,10 +164,10 @@ def calculate_basket_growth_projections(
         norm_w = weight / total_weight
         fc = stock_forecasts.get(sym)
         if fc:
-            cone = getattr(fc, attr)
-            weighted_pess += norm_w * cone.pessimistic_pct
-            weighted_base += norm_w * cone.base_pct
-            weighted_opt += norm_w * cone.optimistic_pct
+            c_pess, c_base, c_opt = interpolate_forecast_cone(fc, months)
+            weighted_pess += norm_w * c_pess
+            weighted_base += norm_w * c_base
+            weighted_opt += norm_w * c_opt
         else:
             # Fallback default expected return
             weighted_pess += norm_w * 2.0
@@ -138,13 +219,26 @@ def calculate_basket_growth_projections(
 
     return BasketGrowthProjections(
         capital=capital,
-        horizon=horizon,
+        horizon=clean_h,
         optimistic=opt_tier,
         base=base_tier,
         pessimistic=pess_tier,
         max_stress_drawdown_pct=max_dd_pct,
         max_stress_drawdown_rupees=max_dd_rupees,
     )
+
+
+def _interpolate_oos_hit_rate(months: int) -> float:
+    """Interpolate reference walk-forward OOS hit rate across 1M–12M (clamped at 12M)."""
+    anchors = [(1, 56.2), (3, 58.4), (6, 59.5), (12, 63.8)]
+    if months <= 1:
+        return anchors[0][1]
+    if months >= 12:
+        return anchors[-1][1]
+    for (m0, r0), (m1, r1) in zip(anchors, anchors[1:]):
+        if m0 <= months <= m1:
+            return round(r0 + ((months - m0) / float(m1 - m0)) * (r1 - r0), 1)
+    return 59.5
 
 
 def build_trust_card_pillars(
@@ -156,6 +250,7 @@ def build_trust_card_pillars(
     risk_persona: RiskPersona = RiskPersona.BALANCED,
     stress_drawdown_pct: float = -7.5,
     empirical_hit_rate_pct: Optional[float] = None,
+    lookback_years: Optional[int] = None,
 ) -> TrustCardPillars:
     """Synthesize the 4-Pillar Explainable AI Trust Card."""
     # Pillar 1: Market Regime Context
@@ -174,17 +269,30 @@ def build_trust_card_pillars(
         summary=summary_1,
     )
 
-    # Pillar 2: Historical Model Reliability (Walk-forward OOS)
-    clean_h = str(horizon).upper().strip().replace(" ", "").replace("MONTHS", "M").replace("MONTH", "M")
-    default_oos_hit_rate = WALK_FORWARD_OOS_HIT_RATES.get(clean_h, 59.5)
-    hit_rate = round(float(empirical_hit_rate_pct), 1) if empirical_hit_rate_pct is not None else default_oos_hit_rate
+    # Pillar 2: Historical Model Reliability (Empirical causal hit rate or interpolated OOS)
+    clean_h, months = parse_horizon_months(horizon)
+    days = horizon_to_days(clean_h)
+    eff_lookback = int(lookback_years) if lookback_years is not None else 5
+
+    if empirical_hit_rate_pct is not None:
+        hit_rate = round(float(empirical_hit_rate_pct), 1)
+        rel_summary = (
+            f"{hit_rate}% empirical rolling directional accuracy across {eff_lookback}-year "
+            f"historical portfolio returns ({clean_h} horizon)."
+        )
+    else:
+        oos_study_years = 5
+        eff_lookback = oos_study_years
+        hit_rate = _interpolate_oos_hit_rate(months)
+        rel_summary = (
+            f"{hit_rate}% Walk-forward OOS directional prediction accuracy "
+            f"across {oos_study_years}-year rolling out-of-sample tests on NIFTY 50 universe."
+        )
+
     pillar_2 = TrustCardPillarReliability(
         backtested_hit_rate_pct=hit_rate,
-        lookback_years=5,
-        summary=(
-            f"{hit_rate}% Walk-forward OOS directional prediction accuracy "
-            f"across 5-year rolling out-of-sample tests on NIFTY 50 universe."
-        ),
+        lookback_years=eff_lookback,
+        summary=rel_summary,
     )
 
     # Pillar 3: Drawdown Guardrail
@@ -195,19 +303,17 @@ def build_trust_card_pillars(
         summary=f"Hierarchical risk parity bounds potential tail losses to max {stress_drawdown_pct:.1f}% (₹{abs(stress_loss):,.0f}) under historical stress scenarios.",
     )
 
-    # Pillar 4: Disintermediation Cost Savings
-    days = HORIZON_DAYS.get(horizon, 180)
+    # Pillar 4: Disintermediation Cost Savings (strictly proportional to capital and horizon)
     annual_factor = days / 365.0
     traditional_fee_pct = 2.0
-    # Annualized savings over a typical 2% wealth management advisor / AMC fee
     savings_rupees = round(capital * (traditional_fee_pct / 100.0) * annual_factor, 2)
-    savings_rupees = max(savings_rupees, 500.0 * annual_factor)
+    savings_display = f"{savings_rupees:,.2f}" if savings_rupees < 100.0 else f"{savings_rupees:,.0f}"
 
     pillar_4 = TrustCardPillarSavings(
         commission_fee_pct=0.0,
         traditional_fee_pct=traditional_fee_pct,
-        estimated_annual_savings_rupees=round(savings_rupees, 2),
-        summary=f"0% commission direct equity model saves ~₹{savings_rupees:,.0f} over traditional 2.0% bank wealth management fees.",
+        estimated_annual_savings_rupees=savings_rupees,
+        summary=f"0% commission direct equity model saves ~₹{savings_display} over {clean_h} vs traditional 2.0% bank wealth management fees.",
     )
 
     return TrustCardPillars(
@@ -226,7 +332,8 @@ def build_benchmark_comparisons(
     stress_drawdown_pct: float = -7.5,
 ) -> List[BenchmarkComparisonItem]:
     """Generate side-by-side growth comparison vs 7% Bank FD and NIFTY 50."""
-    days = HORIZON_DAYS.get(horizon, 180)
+    clean_h, _ = parse_horizon_months(horizon)
+    days = horizon_to_days(clean_h)
     
     # 1. AI Optimized Basket
     basket_val = round(capital * (1.0 + basket_base_return_pct / 100.0), 2)

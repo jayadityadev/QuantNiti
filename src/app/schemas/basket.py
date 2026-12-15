@@ -1,10 +1,47 @@
 """AI portfolio basket and trust card schemas."""
 
 from enum import Enum
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.regime import MarketRegimeType
+
+_PRESET_HORIZON_DAYS: Dict[str, int] = {
+    "1M": 30,
+    "3M": 90,
+    "6M": 180,
+    "12M": 365,
+}
+_HORIZON_PATTERN = re.compile(r"^(\d+)M$")
+
+
+def parse_horizon_months(horizon: str) -> Tuple[str, int]:
+    """Normalize and validate an investment horizon string in [1M, 36M]."""
+    raw = str(horizon).strip().upper().replace(" ", "")
+    if raw.endswith("MONTHS"):
+        raw = raw[:-6] + "M"
+    elif raw.endswith("MONTH"):
+        raw = raw[:-5] + "M"
+    match = _HORIZON_PATTERN.match(raw)
+    if not match:
+        raise ValueError(
+            f"Invalid horizon '{horizon}'. Allowed values are 1M to 36M (1 to 36 months)."
+        )
+    months = int(match.group(1))
+    if months < 1 or months > 36:
+        raise ValueError(
+            f"Invalid horizon '{horizon}'. Allowed values are 1M to 36M (1 to 36 months)."
+        )
+    return f"{months}M", months
+
+
+def horizon_to_days(horizon: str) -> int:
+    """Convert a validated horizon (1M–36M) to calendar days."""
+    clean_h, months = parse_horizon_months(horizon)
+    if clean_h in _PRESET_HORIZON_DAYS:
+        return _PRESET_HORIZON_DAYS[clean_h]
+    return int(round(months * 365.0 / 12.0))
 
 
 class RiskPersona(str, Enum):
@@ -97,9 +134,7 @@ class BasketRecommendationRequest(BaseModel):
     @field_validator("horizon")
     @classmethod
     def validate_horizon(cls, v: str) -> str:
-        clean = str(v).strip().upper()
-        if clean not in {"1M", "3M", "6M", "12M"}:
-            raise ValueError(f"Invalid horizon '{v}'. Allowed values are: 1M, 3M, 6M, 12M.")
+        clean, _ = parse_horizon_months(v)
         return clean
 
 

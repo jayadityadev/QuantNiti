@@ -1,10 +1,12 @@
 """Unit tests for Basket Growth, Drawdown & Benchmark Calculator."""
 
 import pytest
+from app.schemas.regime import MarketRegimeType
 from app.schemas.forecast import HorizonForecastCone, MultiHorizonGrowthForecast
 from app.schemas.basket import RiskPersona
 from app.ml.portfolio.growth_calculator import (
     build_benchmark_comparisons,
+    build_trust_card_pillars,
     calculate_basket_growth_projections,
 )
 
@@ -96,3 +98,62 @@ def test_build_benchmark_comparisons():
     assert fd_comp.projected_return_pct == pytest.approx(3.5, rel=0.1)
     assert fd_comp.projected_value > capital
     assert fd_comp.projected_gain_rupees > 0.0
+
+
+def test_build_trust_card_pillars():
+    """Trust Card must contain all 4 explainability pillars with honest hit-rate and proportional savings."""
+    capital = 100000.0
+    trust_card = build_trust_card_pillars(
+        regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+        regime_confidence=0.82,
+        allocations={"RELIANCE": 0.5, "TCS": 0.5},
+        capital=capital,
+        horizon="6M",
+        risk_persona=RiskPersona.BALANCED,
+        stress_drawdown_pct=-6.5,
+        empirical_hit_rate_pct=62.4,
+        lookback_years=5,
+    )
+
+    # Pillar 1: Regime Context
+    assert trust_card.regime_context.regime == MarketRegimeType.LOW_VOLATILITY_BULL
+    assert trust_card.regime_context.confidence == 0.82
+    assert "Low-Volatility Bull" in trust_card.regime_context.summary
+
+    # Pillar 2: Model Reliability (honors empirical hit rate within ±0.1%)
+    assert trust_card.model_reliability.backtested_hit_rate_pct == pytest.approx(62.4, abs=0.1)
+    assert trust_card.model_reliability.lookback_years >= 3
+
+    # Default interpolated OOS hit rate when empirical is not provided
+    fallback_tc = build_trust_card_pillars(
+        regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+        regime_confidence=0.82,
+        allocations={"RELIANCE": 0.5, "TCS": 0.5},
+        capital=capital,
+        horizon="9M",
+        risk_persona=RiskPersona.BALANCED,
+        stress_drawdown_pct=-6.5,
+    )
+    assert 59.5 <= fallback_tc.model_reliability.backtested_hit_rate_pct <= 63.8
+
+    # Pillar 3: Drawdown Guardrail
+    assert trust_card.drawdown_guardrail.max_drawdown_limit_pct == -6.5
+    assert trust_card.drawdown_guardrail.stress_loss_rupees == pytest.approx(-6500.0, rel=1e-4)
+
+    # Pillar 4: Disintermediation Savings (strictly proportional to capital and horizon, no ₹500 floor)
+    assert trust_card.disintermediation_savings.commission_fee_pct == 0.0
+    assert trust_card.disintermediation_savings.traditional_fee_pct >= 1.5
+    expected_100k_6m = round(100000.0 * 0.02 * (180 / 365.0), 2)
+    assert trust_card.disintermediation_savings.estimated_annual_savings_rupees == pytest.approx(expected_100k_6m, abs=0.05)
+
+    small_tc = build_trust_card_pillars(
+        regime=MarketRegimeType.LOW_VOLATILITY_BULL,
+        regime_confidence=0.82,
+        allocations={"RELIANCE": 0.5, "TCS": 0.5},
+        capital=1000.0,
+        horizon="6M",
+        risk_persona=RiskPersona.BALANCED,
+        stress_drawdown_pct=-6.5,
+    )
+    expected_1k_6m = round(1000.0 * 0.02 * (180 / 365.0), 2)
+    assert small_tc.disintermediation_savings.estimated_annual_savings_rupees == pytest.approx(expected_1k_6m, abs=0.05)
