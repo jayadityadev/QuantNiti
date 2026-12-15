@@ -105,7 +105,9 @@ def check_doc(doc_path: Path, repo_root: Path = REPO_ROOT) -> tuple[int, list[st
         checked += 1
         target_from_root = (repo_root / candidate).resolve()
         target_from_doc = (doc_path.parent / candidate).resolve()
-        exists = target_from_root.exists() or (is_md_link and target_from_doc.exists())
+        # Markdown links resolve relative to the document's directory (GitHub/renderer semantics);
+        # inline code paths resolve relative to the repository root.
+        exists = target_from_doc.exists() if is_md_link else target_from_root.exists()
         if not exists:
             missing.append(f"{rel_doc}:{line_no}: missing path '{candidate}'")
 

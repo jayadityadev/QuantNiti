@@ -1,6 +1,6 @@
 # QuantNiti — System Architecture
 
-> Derived from [`docs/SYSTEM_MAP.md`](docs/SYSTEM_MAP.md) and verified post-rescue code on `rescue/phase-6-cleanup-docs` (including `P0-1`, `P0-2`, and `P0-3` fixes). For the full HTTP schema, see [`docs/openapi.json`](docs/openapi.json).
+> Derived from [`docs/SYSTEM_MAP.md`](SYSTEM_MAP.md) and verified post-rescue code on `rescue/phase-6-cleanup-docs` (including `P0-1`, `P0-2`, and `P0-3` fixes). For the full HTTP schema, see [`docs/openapi.json`](openapi.json).
 
 ---
 
@@ -107,4 +107,4 @@ All 13 route modules mount under `/api` (plus static, SPA, PWA, and APK endpoint
 
 ## 6. Known Limitations & Deferred Work
 
-Remaining `P1`/`P2` defects, runtime-unused modules retained for active tests (`src/app/data/liquidity.py`), and quarantined legacy tests (`tests/legacy_quarantine/`) are tracked in [`docs/DEFECT_LEDGER.md`](docs/DEFECT_LEDGER.md) and [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md).
+Remaining `P1`/`P2` defects, runtime-unused modules retained for active tests (`src/app/data/liquidity.py`), and quarantined legacy tests (`tests/legacy_quarantine/`) are tracked in [`docs/DEFECT_LEDGER.md`](DEFECT_LEDGER.md) and [`docs/TECH_DEBT.md`](TECH_DEBT.md).

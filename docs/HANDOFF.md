@@ -17,7 +17,7 @@
 | P0-2 Phase 5: Strangler-Fig Repair | `rescue/P0-2-fix` | `7e174e4` | DONE |
 | P0-3 Phase 4: Characterization Tests | `rescue/P0-3-tests` | `2a55b95` | DONE |
 | P0-3 Phase 5: Strangler-Fig Repair | `rescue/P0-3-fix` | `6a74d88` | DONE |
-| Phase 6: Repo Cleaning & Docs Rebuild | `rescue/phase-6-cleanup-docs` | pending commit | DONE |
+| Phase 6: Repo Cleaning & Docs Rebuild | `rescue/phase-6-cleanup-docs` | `cf6c8bd` (+ review fixes) | DONE |
 
 ## Verified Test & Integrity Gates (Latest Run on `rescue/phase-6-cleanup-docs`)
 

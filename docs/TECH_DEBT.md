@@ -3,7 +3,7 @@
 **Updated:** 2026-12-15  
 **Branch:** `rescue/phase-6-cleanup-docs`
 
-This ledger records runtime-unused modules retained for active test coverage, quarantined legacy tests, and P1/P2 defects documented in [`docs/DEFECT_LEDGER.md`](docs/DEFECT_LEDGER.md) that remain outside the P0 rescue scope.
+This ledger records runtime-unused modules retained for active test coverage, quarantined legacy tests, and P1/P2 defects documented in [`docs/DEFECT_LEDGER.md`](DEFECT_LEDGER.md) that remain outside the P0 rescue scope.
 
 ---
 
@@ -22,7 +22,7 @@ Tracked in `.ci/test-baseline.json` and excluded via `pyproject.toml` (`norecurs
 
 ## 3. Deferred Defects (P1 / P2)
 
-See [`docs/DEFECT_LEDGER.md`](docs/DEFECT_LEDGER.md) for full reproduction steps and affected files:
+See [`docs/DEFECT_LEDGER.md`](DEFECT_LEDGER.md) for full reproduction steps and affected files:
 
 - **P1-4:** Smart Alerts & Web Push Subscriptions (dummy VAPID key, write-only `push_subscriptions`, `HoldingRecord` missing `target_weight`).
 - **P1-5:** Market Cache Poisoning, Outage 500s & Live SSE Stream Coverage / Threadpool Starvation.
