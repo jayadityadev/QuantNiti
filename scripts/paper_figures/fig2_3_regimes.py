@@ -106,8 +106,8 @@ ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
 ax.legend(frameon=True, facecolor="white", edgecolor="#CBD5E1", loc="upper left")
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig2_gmm_regime_clusters.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig2_gmm_regime_clusters.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig2_gmm_regime_clusters.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig2_gmm_regime_clusters.pdf", bbox_inches='tight')
 print("Successfully generated Figure 2: fig2_gmm_regime_clusters")
 
 # -------------------------------------------------------------
@@ -150,6 +150,6 @@ ax_bot.set_xlabel("Historical Date")
 ax_bot.grid(True, linestyle=":", alpha=0.5)
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig3_nifty_regime_timeline.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig3_nifty_regime_timeline.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig3_nifty_regime_timeline.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig3_nifty_regime_timeline.pdf", bbox_inches='tight')
 print("Successfully generated Figure 3: fig3_nifty_regime_timeline")

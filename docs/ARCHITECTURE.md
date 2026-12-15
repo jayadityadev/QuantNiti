@@ -22,7 +22,7 @@
 
 ### 2.1 Lifespan, Middleware & Dependency Injection
 
-- **Configuration (`src/app/core/config.py`):** `Settings` loads process env over `.env` (unless `QUANTNITI_DISABLE_DOTENV=1`). In non-production, an unset `SECRET_KEY`/`JWT_SECRET` generates a `0600` secret file at `./data/.jwt_secret`; in `production`, `SECRET_KEY` is mandatory.
+- **Configuration (`src/app/core/config.py`):** `Settings` loads process env over `.env` (unless `QUANTNITI_DISABLE_DOTENV=1`). In non-production, an unset `SECRET_KEY`/`JWT_SECRET` generates a persistent `0600` secret file at `./data/.jwt_secret`; in `production`, `SECRET_KEY` (or `JWT_SECRET`) is mandatory.
 - **Startup Lifespan (`src/app/api/app.py`, `src/app/db/migrate.py`):** Runs `upgrade_to_head()` on startup. Failures raise in `production` and log in non-production.
 - **Middleware Stack (outermost to innermost):**
   1. `ServerErrorMiddleware` with `global_exception_handler` (JSON `500`)

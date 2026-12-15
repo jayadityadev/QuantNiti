@@ -2,7 +2,7 @@
 Generate Figure 7: Wealth Compounding Trajectory & Analytical Tipping Point Solver.
 Visualizes SIP compounding with 10% Step-Up and identifies the exact analytical month t*
 where monthly interest gain exceeds monthly out-of-pocket investment deposit.
-Outputs to docs/research_paper/figures/fig7_compounding_tipping_point.png and .pdf
+Outputs to docs/archive/research_paper/figures/fig7_compounding_tipping_point.png and .pdf
 """
 import sys
 from pathlib import Path
@@ -75,6 +75,6 @@ ax.set_xticks(range(0, 11))
 ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=8)
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig7_compounding_tipping_point.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig7_compounding_tipping_point.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig7_compounding_tipping_point.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig7_compounding_tipping_point.pdf", bbox_inches='tight')
 print("Successfully generated Figure 7: fig7_compounding_tipping_point")

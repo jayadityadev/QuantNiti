@@ -38,11 +38,14 @@ npm run dev
 
 ### Production Server & Docker
 
+Build the frontend bundle first (`src/app/static/dist/`) when running the production runner directly:
+
 ```bash
+npm run build
 uv run python scripts/serve_production.py
 ```
 
-Or with Docker Compose (`Dockerfile`, `docker-compose.yml`, `Caddyfile`):
+Or with Docker Compose (`Dockerfile`, `docker-compose.yml`, `Caddyfile`) — ensure non-empty `SECRET_KEY` and `DATABASE_URL` are set in `.env` (both are blank in `.env.example`):
 
 ```bash
 docker compose up -d --build
@@ -84,7 +87,7 @@ Defined in `src/app/core/config.py`, `.env.example`, `start_all.py`, and `script
 | Variable | Default | Description |
 |---|---|---|
 | `ENVIRONMENT` | `development` | Runtime mode: `development`, `test`, or `production`. |
-| `SECRET_KEY` / `JWT_SECRET` | Auto-generated in non-prod | HS256 JWT signing key. Required in `production`; in non-prod an ephemeral secret is written to `JWT_SECRET_FILE`. |
+| `SECRET_KEY` / `JWT_SECRET` | Auto-generated in non-prod | HS256 JWT signing key. Required in `production` (either `SECRET_KEY` or `JWT_SECRET`); in non-prod a persistent secret is generated once at `JWT_SECRET_FILE`. |
 | `JWT_SECRET_FILE` | `./data/.jwt_secret` | File path for the auto-generated non-prod JWT secret. |
 | `JWT_ALGORITHM` | `HS256` | JWT signing algorithm. |
 | `JWT_ACCESS_EXPIRE_MINUTES` | `60` | Access token TTL in minutes. |
@@ -92,7 +95,7 @@ Defined in `src/app/core/config.py`, `.env.example`, `start_all.py`, and `script
 | `DATABASE_URL` | `None` (SQLite `./data/quantniti.db`) | PostgreSQL (`postgresql://`) or SQLite connection URL. |
 | `ADMIN_API_KEY` | `None` (disabled) | Required `X-Admin-Key` header for `POST /api/market/sync` and `POST /api/regime/train`. |
 | `GEMINI_API_KEY` | `None` | Google Gemini API key for NitiBot (`POST /api/chat`) and Tier-3 review verification. |
-| `QUANTNITI_DISABLE_DOTENV` | `0` | Set to `1` to ignore `.env` (used by tests and OpenAPI export). |
+| `QUANTNITI_DISABLE_DOTENV` | `0` | Set to `1` to ignore `.env` in `src/app/core/config.py` (note: `start_all.py` reads `.env` directly). |
 | `HOST` | `0.0.0.0` (`scripts/serve_production.py`) | Server bind host. |
 | `PORT` | `8000` | Server bind port. |
 | `WEB_CONCURRENCY` / `WORKERS` | `1` | Uvicorn worker count in `scripts/serve_production.py`. |

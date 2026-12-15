@@ -1,7 +1,7 @@
 """
 Generate Figure 4: HRP Correlation Distance Dendrogram and Asset Clustering.
 Redesigned with increased width, readable font sizes, proper label margins, and no overlap.
-Outputs to docs/research_paper/figures/fig4_hrp_dendrogram.png and .pdf
+Outputs to docs/archive/research_paper/figures/fig4_hrp_dendrogram.png and .pdf
 """
 import sys
 from pathlib import Path
@@ -92,6 +92,6 @@ cbar.ax.tick_params(labelsize=8.0)
 cbar.set_label("Pearson Correlation ($\\rho_{i,j}$)", fontsize=8.5)
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig4_hrp_dendrogram.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig4_hrp_dendrogram.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig4_hrp_dendrogram.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig4_hrp_dendrogram.pdf", bbox_inches='tight')
 print("Successfully regenerated Figure 4 with high readability and 45-degree angled labels!")

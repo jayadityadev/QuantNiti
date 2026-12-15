@@ -1,7 +1,7 @@
 """
 Generate Figure 6: Out-of-Sample Cumulative Wealth Comparison (HRP vs MVO vs Equal-Weight 1/N).
 Generates simulated/backtested performance across market stress and expansion.
-Outputs to docs/research_paper/figures/fig6_backtest_cumulative_returns.png and .pdf
+Outputs to docs/archive/research_paper/figures/fig6_backtest_cumulative_returns.png and .pdf
 """
 import sys
 from pathlib import Path
@@ -103,6 +103,6 @@ ax_dd.set_ylim(-35, 2)
 ax_dd.legend(loc="lower left", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=7.2)
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig6_backtest_cumulative_returns.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig6_backtest_cumulative_returns.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig6_backtest_cumulative_returns.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig6_backtest_cumulative_returns.pdf", bbox_inches='tight')
 print("Successfully generated Figure 6: fig6_backtest_cumulative_returns")

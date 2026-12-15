@@ -2,7 +2,7 @@
 Generate Figure 5: Multi-Horizon Probabilistic Quantile Forecasting Cones.
 Visualizes Q10 (Pessimistic), Q50 (Base Median), and Q90 (Optimistic) growth cones
 over 1M, 3M, 6M, and 12M investment horizons with strict isotonic monotonicity.
-Outputs to docs/research_paper/figures/fig5_quantile_forecast_cones.png and .pdf
+Outputs to docs/archive/research_paper/figures/fig5_quantile_forecast_cones.png and .pdf
 """
 import sys
 from pathlib import Path
@@ -80,6 +80,6 @@ ax.text(days[-1] + 4, p10_series[-1], f"₹{p10_series[-1]:,.0f}", va="center", 
 ax.set_xlim(-10, 280)
 
 plt.tight_layout()
-plt.savefig("docs/research_paper/figures/fig5_quantile_forecast_cones.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig5_quantile_forecast_cones.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig5_quantile_forecast_cones.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig5_quantile_forecast_cones.pdf", bbox_inches='tight')
 print("Successfully generated Figure 5: fig5_quantile_forecast_cones")

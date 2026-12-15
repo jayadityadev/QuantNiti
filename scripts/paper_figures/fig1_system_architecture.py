@@ -1,7 +1,7 @@
 """
 Generate Figure 1: Clean, uncluttered system architecture diagram for QuantNiti IEEE paper.
 Engineered with spacious cards, bold readable typography, zero text overlaps, and professional IEEE color palette.
-Outputs to docs/research_paper/figures/fig1_system_architecture.png and .pdf
+Outputs to docs/archive/research_paper/figures/fig1_system_architecture.png and .pdf
 """
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -185,6 +185,6 @@ ax.set_xlim(0, 10.9)
 ax.set_ylim(0, 5.8)
 
 plt.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.01)
-plt.savefig("docs/research_paper/figures/fig1_system_architecture.png", dpi=300, bbox_inches='tight')
-plt.savefig("docs/research_paper/figures/fig1_system_architecture.pdf", bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig1_system_architecture.png", dpi=300, bbox_inches='tight')
+plt.savefig("docs/archive/research_paper/figures/fig1_system_architecture.pdf", bbox_inches='tight')
 print("Successfully generated clean, uncluttered Figure 1!")
