@@ -44,5 +44,5 @@ figures = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-norecursedirs = ["tests/legacy_quarantine", ".scratch"]
+norecursedirs = ["tests/legacy_quarantine"]
 

@@ -32,6 +32,11 @@ jobs:
           fi
           cat .ci/test-baseline.json
 
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Verify doc path integrity
+        run: uv run python scripts/check_doc_paths.py
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
