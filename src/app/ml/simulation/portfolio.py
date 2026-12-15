@@ -202,7 +202,7 @@ def calculate_day_over_day_mtm(
 
     active_reg = current_regime or portfolio.current_regime
 
-    return PortfolioState(
+    next_state = PortfolioState(
         portfolio_id=portfolio.portfolio_id,
         name=portfolio.name,
         initial_capital=portfolio.initial_capital,
@@ -222,6 +222,8 @@ def calculate_day_over_day_mtm(
         created_at=portfolio.created_at,
         as_of_date=date_str,
     )
+    next_state._persisted_updated_at = portfolio._persisted_updated_at
+    return next_state
 
 
 def update_portfolio_mark_to_market(

@@ -1,7 +1,7 @@
 """Virtual portfolio and rebalance schemas."""
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from app.schemas.regime import MarketRegimeType
 from app.schemas.basket import RiskPersona
@@ -54,6 +54,7 @@ class PortfolioState(BaseModel):
     horizon: str
     created_at: str
     as_of_date: str
+    _persisted_updated_at: Optional[str] = PrivateAttr(default=None)
 
 
 class RebalanceItemDiff(BaseModel):

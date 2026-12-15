@@ -24,6 +24,7 @@ from app.api.routes.reviews import router as reviews_router
 from app.api.routes.stream import router as stream_router
 from app.core.config import settings
 from app.data.service import MarketDataService, MarketDataUnavailableError
+from app.data.storage import ConcurrentPortfolioUpdateError
 from app.data.streaming import MarketTickStream
 from app.db.migrate import upgrade_to_head
 from app.ml.alerts.service import AlertService
@@ -124,6 +125,13 @@ def create_app(
         return JSONResponse(
             status_code=404,
             content={"detail": f"Portfolio with ID '{exc.portfolio_id}' was not found."},
+        )
+
+    @app.exception_handler(ConcurrentPortfolioUpdateError)
+    async def concurrent_portfolio_update_handler(request: Request, exc: ConcurrentPortfolioUpdateError):
+        return JSONResponse(
+            status_code=409,
+            content={"detail": str(exc)},
         )
 
     # Attach Services to state

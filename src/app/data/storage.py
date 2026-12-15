@@ -31,6 +31,22 @@ def max_drawdown(values: List[float]) -> float:
     return worst
 
 
+class PortfolioNotFoundError(KeyError):
+    """No stored portfolio has this id."""
+
+    def __init__(self, portfolio_id: str):
+        super().__init__(f"Portfolio '{portfolio_id}' not found.")
+        self.portfolio_id = portfolio_id
+
+
+class ConcurrentPortfolioUpdateError(RuntimeError):
+    """Portfolio was modified concurrently by another request or worker."""
+
+    def __init__(self, portfolio_id: str):
+        super().__init__(f"Portfolio '{portfolio_id}' was modified concurrently; please retry.")
+        self.portfolio_id = portfolio_id
+
+
 class PortfolioRepository:
     """Relational persistence repository for QuantNiti Virtual Portfolios."""
 
@@ -43,12 +59,19 @@ class PortfolioRepository:
         record = session.get(PortfolioRecord, portfolio_id)
         return record if record is not None and record.owner_id == owner_id else None
 
-    def save_portfolio(self, portfolio: PortfolioState, owner_id: str) -> float:
+    def save_portfolio(
+        self,
+        portfolio: PortfolioState,
+        owner_id: str,
+        *,
+        allow_create: bool = True,
+        extra_transactions: Optional[List[Dict[str, Any]]] = None,
+    ) -> float:
         """Persist or update a portfolio of `owner_id`: record, holdings, transactions, daily snapshot.
 
         Returns the stored max drawdown (see below), which the caller's state may not carry.
         """
-        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
         date_str = portfolio.as_of_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
         with self.SessionLocal() as session:
@@ -57,6 +80,8 @@ class PortfolioRepository:
             if record is not None and record.owner_id != owner_id:
                 raise ValueError("Portfolio belongs to another user.")
             is_new = record is None
+            if is_new and not allow_create:
+                raise PortfolioNotFoundError(portfolio.portfolio_id)
 
             if is_new:
                 record = PortfolioRecord(
@@ -87,22 +112,57 @@ class PortfolioRepository:
                 session.add(record)
                 session.flush()
             else:
-                record.name = portfolio.name
-                record.cash = portfolio.cash
-                record.invested_capital = portfolio.invested_capital
-                record.current_value = portfolio.current_value
-                record.total_pnl = portfolio.total_pnl
-                record.total_pnl_pct = portfolio.total_pnl_pct
-                record.pnl_1d = portfolio.pnl_1d
-                record.pnl_1d_pct = portfolio.pnl_1d_pct
-                record.current_regime = getattr(portfolio.current_regime, "value", str(portfolio.current_regime))
-                record.updated_at = now_str
-                record.as_of_date = date_str
-                if portfolio.benchmark_comparison:
-                    record.benchmark_nifty_return = portfolio.benchmark_comparison.nifty_return_pct
-                    record.benchmark_fd_return = portfolio.benchmark_comparison.bank_fd_return_pct
-                    record.alpha_vs_nifty = portfolio.benchmark_comparison.alpha_vs_nifty
-                    record.alpha_vs_fd = portfolio.benchmark_comparison.alpha_vs_fd
+                if portfolio._persisted_updated_at is None and not allow_create:
+                    raise ConcurrentPortfolioUpdateError(portfolio.portfolio_id)
+                if portfolio._persisted_updated_at is not None:
+                    update_values = {
+                        "name": portfolio.name,
+                        "cash": portfolio.cash,
+                        "invested_capital": portfolio.invested_capital,
+                        "current_value": portfolio.current_value,
+                        "total_pnl": portfolio.total_pnl,
+                        "total_pnl_pct": portfolio.total_pnl_pct,
+                        "pnl_1d": portfolio.pnl_1d,
+                        "pnl_1d_pct": portfolio.pnl_1d_pct,
+                        "current_regime": getattr(portfolio.current_regime, "value", str(portfolio.current_regime)),
+                        "updated_at": now_str,
+                        "as_of_date": date_str,
+                    }
+                    if portfolio.benchmark_comparison:
+                        update_values["benchmark_nifty_return"] = portfolio.benchmark_comparison.nifty_return_pct
+                        update_values["benchmark_fd_return"] = portfolio.benchmark_comparison.bank_fd_return_pct
+                        update_values["alpha_vs_nifty"] = portfolio.benchmark_comparison.alpha_vs_nifty
+                        update_values["alpha_vs_fd"] = portfolio.benchmark_comparison.alpha_vs_fd
+                    updated_rows = (
+                        session.query(PortfolioRecord)
+                        .filter_by(
+                            id=portfolio.portfolio_id,
+                            owner_id=owner_id,
+                            updated_at=portfolio._persisted_updated_at,
+                        )
+                        .update(update_values, synchronize_session=False)
+                    )
+                    if updated_rows == 0:
+                        raise ConcurrentPortfolioUpdateError(portfolio.portfolio_id)
+                    session.expire(record)
+                    record = session.get(PortfolioRecord, portfolio.portfolio_id)
+                else:
+                    record.name = portfolio.name
+                    record.cash = portfolio.cash
+                    record.invested_capital = portfolio.invested_capital
+                    record.current_value = portfolio.current_value
+                    record.total_pnl = portfolio.total_pnl
+                    record.total_pnl_pct = portfolio.total_pnl_pct
+                    record.pnl_1d = portfolio.pnl_1d
+                    record.pnl_1d_pct = portfolio.pnl_1d_pct
+                    record.current_regime = getattr(portfolio.current_regime, "value", str(portfolio.current_regime))
+                    record.updated_at = now_str
+                    record.as_of_date = date_str
+                    if portfolio.benchmark_comparison:
+                        record.benchmark_nifty_return = portfolio.benchmark_comparison.nifty_return_pct
+                        record.benchmark_fd_return = portfolio.benchmark_comparison.bank_fd_return_pct
+                        record.alpha_vs_nifty = portfolio.benchmark_comparison.alpha_vs_nifty
+                        record.alpha_vs_fd = portfolio.benchmark_comparison.alpha_vs_fd
 
                 # Remove existing holdings to replace with updated state
                 session.query(HoldingRecord).filter_by(portfolio_id=portfolio.portfolio_id).delete()
@@ -146,6 +206,22 @@ class PortfolioRepository:
                             notes="Initial basket activation",
                         )
                         session.add(tx)
+
+            if extra_transactions:
+                for tx_data in extra_transactions:
+                    tx = TransactionRecord(
+                        id=f"tx_{uuid.uuid4().hex[:12]}",
+                        portfolio_id=portfolio.portfolio_id,
+                        symbol=str(tx_data["symbol"]),
+                        action=str(tx_data["action"]),
+                        shares=int(tx_data["shares"]),
+                        price=float(tx_data["price"]),
+                        amount=float(tx_data["amount"]),
+                        fee=float(tx_data.get("fee", 0.0)),
+                        timestamp=now_str,
+                        notes=str(tx_data.get("notes", "Rebalance execution")),
+                    )
+                    session.add(tx)
 
             # Capture Daily Snapshot
             existing_snap = (
@@ -192,6 +268,7 @@ class PortfolioRepository:
             stored_drawdown = record.max_drawdown_pct
 
             session.commit()
+            portfolio._persisted_updated_at = now_str
             return stored_drawdown
 
     def _build_portfolio_state(self, session: Session, record: PortfolioRecord) -> PortfolioState:
@@ -252,7 +329,7 @@ class PortfolioRepository:
                 persona = p
                 break
 
-        return PortfolioState(
+        state = PortfolioState(
             portfolio_id=record.id,
             name=record.name,
             initial_capital=record.initial_capital,
@@ -273,6 +350,8 @@ class PortfolioRepository:
             created_at=record.created_at,
             as_of_date=record.as_of_date,
         )
+        state._persisted_updated_at = record.updated_at
+        return state
 
     def get_portfolio(self, portfolio_id: str, owner_id: str) -> Optional[PortfolioState]:
         """Fetch complete portfolio state by ID, if `owner_id` owns it."""

@@ -11,8 +11,8 @@ from app.schemas.portfolio import (
     PortfolioState,
     RebalanceAlert,
 )
-from app.data.service import MarketDataService
-from app.data.storage import PortfolioRepository
+from app.data.service import MarketDataService, MarketDataUnavailableError
+from app.data.storage import PortfolioNotFoundError, PortfolioRepository
 from app.ml.portfolio.service import GrowService
 from app.ml.regime.service import RegimeService
 from app.ml.simulation.portfolio import (
@@ -24,14 +24,6 @@ from app.ml.simulation.rebalance import (
     execute_rebalance,
     generate_broker_order_sheet,
 )
-
-
-class PortfolioNotFoundError(KeyError):
-    """No stored portfolio has this id."""
-
-    def __init__(self, portfolio_id: str):
-        super().__init__(f"Portfolio '{portfolio_id}' not found.")
-        self.portfolio_id = portfolio_id
 
 
 def _serialised(method):
@@ -104,12 +96,15 @@ class PortfolioService:
         drawdown = self.repository.save_portfolio(portfolio, owner_id)
         return portfolio.model_copy(update={"max_drawdown_pct": drawdown})
 
-    @_serialised
-    def get_portfolio(self, portfolio_id: str, owner_id: str) -> PortfolioState:
-        """Retrieve a portfolio of `owner_id` and refresh its mark-to-market valuations.
-
-        A portfolio that does not exist and one owned by someone else look the same: not found.
-        """
+    def _refresh_portfolio(
+        self,
+        portfolio_id: str,
+        owner_id: str,
+        *,
+        persist: bool = True,
+        update_regime: bool = True,
+    ) -> PortfolioState:
+        """Load `portfolio_id` for `owner_id` and compute mark-to-market valuations."""
         portfolio = self.repository.get_portfolio(portfolio_id, owner_id)
         if not portfolio:
             raise PortfolioNotFoundError(portfolio_id)
@@ -152,7 +147,11 @@ class PortfolioService:
             except Exception:
                 pass
 
-        current_regime = self.regime_service.get_current_regime().regime
+        next_regime = (
+            self.regime_service.get_current_regime().regime
+            if update_regime
+            else portfolio.current_regime
+        )
 
         updated = update_portfolio_mark_to_market(
             portfolio=portfolio,
@@ -161,23 +160,44 @@ class PortfolioService:
             benchmark_index_price=nifty_curr_price,
             benchmark_initial_price=nifty_init_price,
             elapsed_days=elapsed_days,
-            current_regime=current_regime,
+            current_regime=next_regime,
         )
 
-        drawdown = self.repository.save_portfolio(updated, owner_id)
-        return updated.model_copy(update={"max_drawdown_pct": drawdown})
+        if persist:
+            drawdown = self.repository.save_portfolio(updated, owner_id, allow_create=False)
+            return updated.model_copy(update={"max_drawdown_pct": drawdown})
+        return updated
 
-    def get_rebalance_diff(self, portfolio_id: str, owner_id: str) -> RebalanceAlert:
-        """Evaluate and return regime-shift rebalance recommendations."""
-        portfolio = self.get_portfolio(portfolio_id, owner_id)
+    @_serialised
+    def get_portfolio(self, portfolio_id: str, owner_id: str) -> PortfolioState:
+        """Retrieve a portfolio of `owner_id` and refresh its mark-to-market valuations.
+
+        A portfolio that does not exist and one owned by someone else look the same: not found.
+        """
+        return self._refresh_portfolio(portfolio_id, owner_id, persist=True, update_regime=False)
+
+    def _build_rebalance_diff(self, portfolio: PortfolioState) -> RebalanceAlert:
+        """Compute rebalance diff against GrowService target basket without overwriting stored regime."""
         active_regime = self.regime_service.get_current_regime().regime
 
-        # Synthesize target basket for the current regime and current portfolio value
         rec = self.grow_service.recommend_basket(
             capital=portfolio.current_value,
             horizon=portfolio.horizon,
             risk_persona=portfolio.risk_persona,
         )
+
+        has_valid_targets = any(
+            item.symbol != "LIQUIDBEES"
+            and (
+                (getattr(item, "shares", None) is not None and getattr(item, "shares", 0) > 0)
+                or (getattr(item, "shares", None) is None and getattr(item, "weight", 0.0) > 0.0)
+            )
+            for item in rec.allocations
+        )
+        if not rec.allocations or not has_valid_targets:
+            raise MarketDataUnavailableError(
+                "Unable to compute rebalance targets: market data unavailable."
+            )
 
         target_allocations = [
             {
@@ -186,6 +206,9 @@ class PortfolioService:
                 "sector": item.sector,
                 "weight": item.weight,
                 "price": item.current_price,
+                "shares": getattr(item, "shares", None)
+                if getattr(item, "shares", None) is not None
+                else getattr(item, "shares_approx", None),
             }
             for item in rec.allocations
         ]
@@ -197,21 +220,69 @@ class PortfolioService:
             if h.symbol not in latest_prices:
                 latest_prices[h.symbol] = h.current_price
 
-        return compute_rebalance_diff(
+        diff_alert = compute_rebalance_diff(
             portfolio=portfolio,
             target_allocations=target_allocations,
             current_regime=active_regime,
             latest_prices=latest_prices,
         )
+        if portfolio.holdings and not any(
+            item.target_shares > 0 and item.symbol != "LIQUIDBEES" for item in diff_alert.items
+        ):
+            raise MarketDataUnavailableError(
+                "Unable to compute rebalance targets: no executable equity shares."
+            )
+        return diff_alert
+
+    @_serialised
+    def get_rebalance_diff(self, portfolio_id: str, owner_id: str) -> RebalanceAlert:
+        """Evaluate and return regime-shift rebalance recommendations."""
+        portfolio = self._refresh_portfolio(portfolio_id, owner_id, persist=False, update_regime=False)
+        return self._build_rebalance_diff(portfolio)
 
     @_serialised
     def apply_rebalance(self, portfolio_id: str, owner_id: str) -> PortfolioState:
         """Apply recommended rebalance and update portfolio state."""
-        diff_alert = self.get_rebalance_diff(portfolio_id, owner_id)
-        portfolio = self.get_portfolio(portfolio_id, owner_id)
+        portfolio = self._refresh_portfolio(portfolio_id, owner_id, persist=False, update_regime=False)
+        diff_alert = self._build_rebalance_diff(portfolio)
 
         rebalanced = execute_rebalance(portfolio=portfolio, rebalance_alert=diff_alert)
-        drawdown = self.repository.save_portfolio(rebalanced, owner_id)
+
+        traded_items = [
+            item for item in diff_alert.items if item.action in ("BUY", "SELL") and item.shares_diff != 0
+        ]
+        amt_paise = [round(item.estimated_amount * 100) for item in traded_items]
+        total_amt_paise = sum(amt_paise)
+        total_paise = max(0, round(diff_alert.estimated_friction_inr * 100))
+        if traded_items and total_amt_paise > 0:
+            quotas = [divmod(total_paise * a, total_amt_paise) for a in amt_paise]
+            floor_paise = [q for q, _ in quotas]
+            remainder = total_paise - sum(floor_paise)
+            by_rem = sorted(range(len(traded_items)), key=lambda i: quotas[i][1], reverse=True)
+            for idx in by_rem[:remainder]:
+                floor_paise[idx] += 1
+        else:
+            floor_paise = [0 for _ in traded_items]
+
+        extra_transactions = [
+            {
+                "symbol": item.symbol,
+                "action": item.action,
+                "shares": abs(item.shares_diff),
+                "price": item.current_price,
+                "amount": item.estimated_amount,
+                "fee": round(floor_paise[idx] / 100.0, 2),
+                "notes": f"Rebalance execution ({diff_alert.new_regime.value})",
+            }
+            for idx, item in enumerate(traded_items)
+        ]
+
+        drawdown = self.repository.save_portfolio(
+            rebalanced,
+            owner_id,
+            allow_create=False,
+            extra_transactions=extra_transactions,
+        )
         return rebalanced.model_copy(update={"max_drawdown_pct": drawdown})
 
     def get_order_sheet(self, portfolio_id: str, owner_id: str) -> BrokerOrderSheet:

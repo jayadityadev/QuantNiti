@@ -83,6 +83,7 @@ def delete_portfolio_endpoint(
 @router.get(
     "/portfolio/{portfolio_id}/rebalance",
     response_model=RebalanceAlert,
+    dependencies=[Depends(value_errors_as_bad_request)],
     summary="Get Regime-Shift Rebalance diff recommendations",
 )
 def get_rebalance_diff_endpoint(
@@ -97,6 +98,7 @@ def get_rebalance_diff_endpoint(
 @router.post(
     "/portfolio/{portfolio_id}/rebalance/apply",
     response_model=PortfolioState,
+    dependencies=[Depends(value_errors_as_bad_request)],
     summary="Apply recommended rebalance to portfolio holdings",
 )
 def apply_rebalance_endpoint(

@@ -149,6 +149,7 @@ export const PortfolioPage: React.FC = () => {
     const updated = await rebalanceAction.run(activePortfolio.portfolio_id);
     if (!updated || !isStillSignedInAs(askingUserId)) return;
     setPortfolios(currentPortfolios().map((p) => (p.portfolio_id === updated.portfolio_id ? (updated as PortfolioData) : p)));
+    serverPortfolios.refetch();
     rebalance.refetch();
   };
 
