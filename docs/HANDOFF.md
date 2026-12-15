@@ -17,14 +17,14 @@
 | P0-2 Phase 5: Strangler-Fig Repair | `rescue/P0-2-fix` | `7e174e4` | DONE |
 | P0-3 Phase 4: Characterization Tests | `rescue/P0-3-tests` | `2a55b95` | DONE |
 | P0-3 Phase 5: Strangler-Fig Repair | `rescue/P0-3-fix` | `6a74d88` | DONE |
-| Phase 6: Repo Cleaning & Docs Rebuild | `rescue/phase-6-cleanup-docs` | `cf6c8bd` (+ review fixes) | DONE |
+| Phase 6: Repo Cleaning & Docs Rebuild | `rescue/phase-6-cleanup-docs` | `cf6c8bd`, `528abc1`, `a50380b`, `006cd57` | DONE |
 
 ## Verified Test & Integrity Gates (Latest Run on `rescue/phase-6-cleanup-docs`)
 
 - **`uv run pytest -q`**: `499 passed` (exit code `0`)
 - **`npm run typecheck`**: `tsc --noEmit && tsc --noEmit -p tsconfig.test.json` (exit code `0`)
 - **`npx vitest run`**: `54 passed (54)` files, `341 passed (341)` tests (exit code `0`)
-- **`uv run python scripts/check_doc_paths.py`**: `OK: verified 110 path references across 2 docs` (exit code `0`)
+- **`uv run python scripts/check_doc_paths.py`**: `OK: verified 112 path references across 2 docs` (exit code `0`)
 - **`.ci/test-baseline.json`**: `pytest_collected=499`, `pytest_passed=499`, `vitest_passed=341`
 
 ## Key Changes in Phase 6
