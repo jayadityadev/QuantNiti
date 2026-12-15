@@ -38,7 +38,7 @@ KNOWN_ROOT_FILES = {
     "vite.config.ts",
     ".env.example",
 }
-SKIP_PREFIXES = ("data/", "./data/", "build/", "node_modules/", ".venv/")
+SKIP_PREFIXES = ("data/", "./data/", "build/", "node_modules/", ".venv/", "src/app/static/dist/")
 
 MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")

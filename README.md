@@ -38,14 +38,14 @@ npm run dev
 
 ### Production Server & Docker
 
-Build the frontend bundle first (`src/app/static/dist/`) when running the production runner directly:
+Build the frontend bundle first (`src/app/static/dist/`) and set `ENVIRONMENT=production` when running the production runner directly (note that `.env.example` defaults to `ENVIRONMENT=development`):
 
 ```bash
 npm run build
-uv run python scripts/serve_production.py
+ENVIRONMENT=production SECRET_KEY=<your-secret> DATABASE_URL=<your-db-url> uv run python scripts/serve_production.py
 ```
 
-Or with Docker Compose (`Dockerfile`, `docker-compose.yml`, `Caddyfile`) — ensure non-empty `SECRET_KEY` and `DATABASE_URL` are set in `.env` (both are blank in `.env.example`):
+Or with Docker Compose (`Dockerfile`, `docker-compose.yml`, `Caddyfile`) — ensure `ENVIRONMENT=production`, non-empty `SECRET_KEY`, and `DATABASE_URL` are set in `.env` (`.env.example` defaults `ENVIRONMENT=development` and leaves the secrets blank):
 
 ```bash
 docker compose up -d --build
